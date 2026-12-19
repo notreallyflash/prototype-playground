@@ -3,7 +3,7 @@
 The central tracker for Trail: milestones, requirements, priorities, dependencies, acceptance criteria, completed work and deferred items. **Changes need the owner's approval.**
 
 - **Sources:** the original brief ("Designers, you need a prototype playground"), especially its section 5 (Definition of Done), and the decisions in [docs/DECISIONS.md](docs/DECISIONS.md) (`D-` accepted, `C-` proposed, `P-` pending).
-- **Last updated:** 2026-12-19 (pre-sync review: verification re-run, README replaced; awaiting owner review).
+- **Last updated:** 2026-12-19 (M1 foundation merged into `main` through PR #1; verification evidence updated).
 
 ## Legend
 
@@ -19,7 +19,7 @@ The central tracker for Trail: milestones, requirements, priorities, dependencie
   - `A`: added by us
 - **Priority:** `P0` is needed for the milestone; `P1` is wanted for the milestone; `P2` is nice to have.
 
-Every item marked Done is still **awaiting owner review**. The only commit so far is the initial README (`8535b5b`); the foundation is uncommitted in the working tree, being prepared for its first GitHub sync. The owner commits (D-04).
+The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026-12-19 as merge commit `d9310d2`. Git operations stay under the owner's control (D-04). That handover's commit, push and merge were done by Claude with the owner's explicit authorisation. The merge puts the code in `main`, but it isn't the owner's M1 sign-off: that is still the "Owner review of the foundation" row below.
 
 ---
 
@@ -237,7 +237,7 @@ npm run check:ui -- --no-build  # browser checks against that build (drop --no-b
 - gallery search (fast typing keeps every character), tag filter, the no-match message, and view-transition filtering (instant with reduced motion);
 - Motion Tuner: icon-only Replay and Controls on mobile and a labelled Replay on desktop, checked by rendering (see below), each with its accessible name; the animation really runs (computed transform changes); the in-flow drawer keeps the object visible; presets, the CSS readout, persistence across reload, Reset; 60 random curves with y in 0–1; manual y range −0.5 to 1.5; reduced motion.
 
-Recorded runs (working tree, uncommitted, Node 22.23.5, Windows 11; `check:ui` ran against the build produced by the `verify` run just before it):
+Recorded runs (Node 22.23.5, Windows 11). Runs up to 2026-12-19 20:13 UTC used the uncommitted working tree; later runs say what they ran on. `check:ui -- --no-build` ran against the build from the `verify` run just before it, while a plain `check:ui` builds first:
 
 | Date | Command | Result |
 |---|---|---|
@@ -246,6 +246,9 @@ Recorded runs (working tree, uncommitted, Node 22.23.5, Windows 11; `check:ui` r
 | 2026-12-17 (11:54 UTC) | `npm run check:ui -- --no-build` | Passed: 50/50 checks, Chromium 160.0.8195.19 (headless), viewports 375×740 and 1280×800 |
 | 2026-12-19 | `npm run verify` | Passed (pre-sync re-run, no code changes since 2026-12-17): metadata OK (1 prototype), lint clean, types OK, production build OK; `npm audit`: 0 vulnerabilities |
 | 2026-12-19 (20:13 UTC) | `npm run check:ui -- --no-build` | Passed: 50/50 checks, Chromium 160.0.8195.19 (headless), viewports 375×740 and 1280×800 |
+| 2026-12-19 (20:25 UTC) | Clean clone of `chore/m1-foundation` at `a8ccf69`: `npm ci`, `npm run verify`, `npm run check:ui -- --no-build` | Passed: install from the lockfile, verify OK, 50/50 checks. Chromium was already installed on this machine, so `npx playwright install chromium` was not exercised |
+| 2026-12-19 | `npm run verify` on the PR #1 head content (`eae20a1`: foundation plus README setup and a CLAUDE.md lesson) | Passed: metadata OK (1 prototype), lint clean, types OK, production build OK |
+| 2026-12-19 (20:32 UTC) | `npm run check:ui` (with its own build) on the same content | Passed: 50/50 checks, Chromium 160.0.8195.19 (headless), viewports 375×740 and 1280×800. `main` after the merge (`d9310d2`) has the identical tree |
 
 **The six checks added since the earlier 44/44 run** (same date; superseded by the 50/50 run at 11:54 UTC):
 - **Theme selector (+3):**
@@ -311,6 +314,7 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 |---|---|---|---|
 | 2026-12-17 | M1 foundation implemented (see the M1 table) | Claude-assisted, uncommitted | `npm run verify` passed; owner review pending |
 | 2026-12-17 | Audit fixes: shared discovery (C-09), CLI argument errors, repo hygiene (C-11), icon-only mobile buttons (D-14), gallery transitions (C-10), non-overshooting Randomize (D-12), theme selector with System (D-13), sheet default and drawer exception (D-11), `check:ui` | Claude-assisted, uncommitted | `verify` passed; `check:ui` 50/50 (latest run 2026-12-19; see Verification evidence) |
+| 2026-12-19 | M1 foundation merged into `main`: PR #1, merge commit `d9310d2` (commits `a8ccf69` foundation, `eae20a1` README fresh-machine setup and CLAUDE.md lesson) | Committed by the owner (`a8ccf69`); `eae20a1` and the merge by Claude with the owner's explicit authorisation | `verify` passed; `check:ui` 50/50 at 20:32 UTC; clean clone passed; `main` tree identical to the reviewed PR head |
 
 ## Change log
 
@@ -321,3 +325,4 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 | 2026-12-17 | Audit fixes recorded; M1 statuses moved to Done where `check:ui` or a recorded check covers them; Verification evidence section added; hosting blocker for `public/thumbnails/` made explicit | Owner-approved fixes; document pending owner review |
 | 2026-12-17 | Verification evidence updated to the 50/50 `check:ui` run (theme semantics and rendered button-label checks added); automated vs real-device testing distinguished | Owner requested |
 | 2026-12-19 | Pre-sync review: verification re-run and recorded; header updated; Completed log points to the latest 50/50 run, with 44/44 kept as a historical row in the verification table; stub README replaced (not a roadmap change, noted here for the record) | Owner requested; pending owner review |
+| 2026-12-19 | Post-merge update: state statement now records PR #1 merged into `main` (`d9310d2`); clean-clone and pre-merge runs added to Verification evidence; merge added to the Completed log. Historical results unchanged; no real-device testing claimed | Owner requested |
