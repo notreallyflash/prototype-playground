@@ -1,0 +1,323 @@
+# Trail roadmap
+
+The central tracker for Trail: milestones, requirements, priorities, dependencies, acceptance criteria, completed work and deferred items. **Changes need the owner's approval.**
+
+- **Sources:** the original brief ("Designers, you need a prototype playground"), especially its section 5 (Definition of Done), and the decisions in [docs/DECISIONS.md](docs/DECISIONS.md) (`D-` accepted, `C-` proposed, `P-` pending).
+- **Last updated:** 2026-12-19 (pre-sync review: verification re-run, README replaced; awaiting owner review).
+
+## Legend
+
+- **Status:**
+  - `Done`: built and checked as stated in the Verified column
+  - `Done*`: built, but not covered by a re-runnable check (see Verification evidence)
+  - `In review`: waiting for the owner
+  - `Partial`, `Not started`, `Blocked`: as named
+  - `Deferred`: required, but scheduled later (never dropped silently)
+- **Source:**
+  - `E`: the brief explicitly requires it
+  - `S`: the brief suggests it ("suggested", "consider", "e.g.")
+  - `A`: added by us
+- **Priority:** `P0` is needed for the milestone; `P1` is wanted for the milestone; `P2` is nice to have.
+
+Every item marked Done is still **awaiting owner review**. The only commit so far is the initial README (`8535b5b`); the foundation is uncommitted in the working tree, being prepared for its first GitHub sync. The owner commits (D-04).
+
+---
+
+## Milestones
+
+### M1: local foundation (first demo, Sun 20 Dec 2026)
+
+**Must work**
+- The app runs locally and builds for production.
+- The visual identity and shared tokens are in place: currently placeholders, pending P-01.
+- A gallery with metadata, search and tags.
+- One polished, independently reachable prototype with controls: Motion Tuner (D-01).
+- Light and dark themes, plus mobile testing.
+- An initial CLAUDE.md.
+
+**How it is tested**
+- `npm run verify`, which runs check:metadata, lint, typecheck and build.
+- `npm run check:ui`: re-runnable browser checks (see Verification evidence).
+- A manual gallery check: search, tag filter, hidden toggle, sort order.
+- Motion Tuner: controls persist across a reload; Reset and Randomize work.
+- No horizontal scroll at 375px, and tap targets of at least 44px.
+- Both themes, on a real phone over the local network (D-05).
+- Reduced motion emulated.
+
+**Done when**
+- Every P0 item is Done and has been reviewed by the owner, and the owner has signed off the demo.
+
+**Dependencies and risks**
+- The visual identity can't be final until the owner decides P-01. Without that, the demo runs on placeholder tokens.
+- With only one prototype, the gallery looks thin in the demo.
+
+**Can be deferred without hurting the core**
+- Spring controls for Motion Tuner.
+- Final brand tokens. The demo can run on placeholder tokens, provided they are labelled as such.
+
+**Not in M1:** a preview deployment. Under D-05 and D-06, nothing is hosted before the production gate exists.
+
+| Item | Ref | Pri | Status | Verified |
+|---|---|---|---|---|
+| App runs locally and builds for production | R01 | P0 | Done | `npm run verify` passed, 2026-12-19 |
+| Gallery sorted by `updatedAt`, with search, tags, a hidden toggle, and static light/dark thumbnails switched by CSS | R09–R13 | P0 | Done | `check:ui` (search, tags, no-match, overflow, targets); sort and hidden toggle not yet automated (only one prototype) |
+| Gallery filtering animates (view transitions; instant with reduced motion) | R35, C-10 | P0 | Done | `check:ui` |
+| "No preview yet" fallback for missing thumbnails | R12 | P0 | Done* | Seen in a 375px screenshot on 2026-12-17 (build made before capture); not in `check:ui` |
+| Thumbnail script for one, several or missing only (`npm run thumbnails`) | R14–R15 | P0 | Done | All prototypes, `motion-tuner` and `--missing` run on 2026-12-17; argument errors (`--only`/`--port` with no value, bad port, unknown option or slug) exit 1 with a message |
+| Metadata matches the brief exactly; validated at build; updatedAt bump check (`check:metadata`, `touch`) | R25, D-08 | P0 | Done | `check:metadata` passed inside verify. Bump check: fails without a bump and passes after `touch` (throwaway git copy). App and scripts share one discovery module (C-09): bad folder name, missing or invalid JSON are reported the same way |
+| Motion Tuner v1: one object, easing presets, duration and curve controls, live replay, Reset, Randomize | R44, D-01 | P0 | Done | `check:ui`: animation runs, presets, CSS readout, persistence, Reset, reduced motion |
+| Randomize never overshoots; manual sliders still allow −0.5 to 1.5 | D-12 | P0 | Done | `check:ui` (60 random samples, slider bounds) |
+| Simple shared control panel: side panel on desktop; bottom sheet on mobile by default, in-flow drawer as a Motion Tuner exception | R31, D-02, D-11 | P0 | Done | Drawer: `check:ui`. Default sheet: one-off check with a temporary fixture prototype (44px trigger and close, opens and closes, no errors), deleted afterwards; not in `check:ui` until a prototype uses it |
+| Replay and Controls icon-only below `sm:`, with accessible names | R33, D-14 | P0 | Done | `check:ui` |
+| Light/dark themes via tokens, dark by default, with a Light / Dark / System selector | R05, D-13 | P0 | Done | `check:ui`: dark by default; Light, System (light and dark OS) and persistence |
+| Mobile pass at 375px: tap targets ≥ 44px, no horizontal overflow | R33 | P0 | Done | `check:ui` at 375px and 1280px; real-device check still open (M3) |
+| Root `CLAUDE.md` with brief sections 2 and 3, adapted to the owner-handles-git workflow | R24, R45, D-04 | P0 | Done* | Reviewed against the brief on 2026-12-17; no automated check possible |
+| Repo hygiene: default favicon and boilerplate removed, `.gitattributes` (LF), `.env.example` allowed, unused `tw-animate-css` removed | C-11 | P1 | Done | `npm run verify`; `git ls-files --eol` |
+| Visual identity approved and applied (type, accent, ratio) | P-01 | P0 | In review | Style tile v1 presented; placeholder tokens in use |
+| Owner review of the foundation | — | P0 | Not started | — |
+
+### M2: access, sharing, CI (Mon 21 – Tue 22 Dec 2026)
+
+**Must work**
+- The production gate and the public/private routes (D-06).
+- The complete thumbnail workflow.
+- CI checks.
+- A second, independent prototype.
+- og:image.
+
+**How it is tested**
+- Automated tests (Playwright) covering:
+  - signed-out access to `/` and `/prototypes/*` leads to login
+  - `/prototypes/<public-slug>` still needs a session
+  - `/p/<private or unknown slug>` returns 404, even when signed in
+  - a tampered cookie is rejected
+  - API routes return 401 without a session
+  - private thumbnails can't be fetched when signed out
+  - OG routes serve public prototypes only
+- CI runs green on an owner-opened PR, and a PR that changes a prototype without bumping `updatedAt` fails.
+- The second prototype was built from CLAUDE.md alone, without changing shared code; any shared change it needed is recorded as a finding.
+
+**Done when**
+- The security tests pass in CI and decisions P-02 to P-05 are resolved or recorded.
+
+**Dependencies and risks**
+- P-03 (access model) blocks the gate.
+- P-02 (hosting) blocks any hosted check.
+- Thumbnails in `public/` conflict with D-06 (C-05). **The current `public/thumbnails/` files must not be hosted before thumbnail access control is implemented:** anything in `public/` is served to anyone, with no gate.
+- Installing Playwright in CI.
+
+**Can be deferred**
+- og:video (R22; see "Deferred and at risk").
+- Login rate limiting beyond a fixed delay.
+
+| Item | Ref | Pri | Status |
+|---|---|---|---|
+| **Production gate, mandatory before any hosted release** | R17, D-06 | P0 | Blocked on P-03 |
+| ↳ `proxy.ts` gate on every route except `/p/*`, the login page and the auth route | D-06 | P0 | Not started |
+| ↳ Server-side authorisation in every protected page and API route as well (defence in depth) | D-06 | P0 | Not started |
+| ↳ Internal `/prototypes/*` stays gated even for public prototypes; only `/p/<slug>` is public | D-06 | P0 | Not started |
+| ↳ No temporary or local-only placeholder password | D-06 | P0 | Holding (nothing added) |
+| Public route `/p/<slug>`: only `"public": true`, same component, 404 otherwise | R19 | P0 | Not started |
+| Thumbnails gated like their prototype; public previews served from a public-only route. **Blocks any hosted release:** `public/thumbnails/` must not be deployed as-is | D-06, C-05 | P0 | Not started |
+| og:image for public prototypes | R21 | P1 | Not started |
+| **og:video for public prototypes: mandatory, deferred** | R22, D-07 | P2 | Deferred |
+| CI: check:metadata, lint, typecheck, build on every PR | R40, R41 | P0 | Not started |
+| Second prototype (P-05) | A1 | P0 | Not started |
+
+### M3: testing and handover (Wed 23 Dec 2026; Thu 24 Dec is a buffer only)
+
+**Must work**
+- Testing, debugging and a security review.
+- Responsive and accessibility checks.
+- Documentation and contribution guidance.
+- A demonstration of the complete workflow.
+- Every outstanding requirement documented.
+
+**How it is tested**
+- A full test pass logged in `docs/TESTING.md`.
+- A security checklist: cookie flags, secrets kept server-side, `/p` leaks, the static-asset caveat.
+- 375 / 768 / 1280px layouts and a real phone.
+- An axe accessibility scan, a keyboard-only walkthrough and a screen-reader spot check.
+- An agent creating a throwaway prototype from CLAUDE.md alone.
+
+**Done when**
+- Every `E` requirement is Done or Deferred with a record.
+- There are no open P0 bugs.
+- The owner has signed off `docs/HANDOVER.md`.
+
+**If Wednesday turns out to be the last day**
+- Docs are updated at each milestone, so Wednesday is for checking rather than writing.
+- og:video is decided by Tuesday evening.
+- Proposed extras (contribution guidance) are dropped first.
+
+| Item | Ref | Pri | Status |
+|---|---|---|---|
+| Unit tests for pure logic (`easing.ts`, `components/gallery/filter.ts`, `lib/metadata.mjs`) | A5 | P1 | Not started |
+| Real-device phone check (both themes) | R33 | P0 | Not started |
+| Security review against D-06 | D-06 | P0 | Not started |
+| Accessibility check (axe, keyboard, screen reader) | A | P1 | Not started |
+| `docs/TESTING.md`, `docs/HANDOVER.md`, contribution guidance | A | P0 / P2 | Not started |
+| End-to-end workflow demo (prompt → prototype → checks → owner commit) | R24 | P0 | Not started |
+
+---
+
+## Requirements register
+
+This covers everything the brief requires or suggests, plus our additions. Rules that apply to every prototype are enforced through CLAUDE.md and checked against Motion Tuner.
+
+| ID | Requirement | Src | Milestone | Status |
+|---|---|---|---|---|
+| R01 | Next.js App Router + TypeScript (our chosen baseline) | S | M1 | Done |
+| R02 | Tailwind CSS | S | M1 | Done |
+| R03 | shadcn/ui: **installed only as needed** (the brief says all up front) | S | M1 | Done (D-03) |
+| R04 | next-themes | S | M1 | Done |
+| R05 | Light and dark via shared tokens; dark-first; never a hardcoded `dark` class | E | M1 | Done (`check:ui`; D-13 adds System) |
+| R06 | Shared components and tokens only; no hardcoded colours | E | M1 | Done* |
+| R07 | Host with preview deploys per branch or PR | S | after P-02 + gate | Not started (D-05) |
+| R08 | Folder structure (`app/prototypes/<slug>/`, `lib/prototypes.ts`, `components/ui`, `scripts/`) | E | M1 | Done; no `[slug]` route (C-03) |
+| R09 | Gallery lists every prototype, sorted by `updatedAt` | E | M1 | Done* |
+| R10 | Gallery search, tags and hidden toggle | E | M1 | Done* |
+| R11 | Static thumbnail images, never iframes | E | M1 | Done* |
+| R12 | "No preview yet" fallback that doesn't break the build | E | M1 | Done* |
+| R13 | Light/dark thumbnails switched by CSS, with no flash | E | M1 | Done* |
+| R14 | Capture script: production build, headless browser, light and dark | E | M1 | Done* |
+| R15 | Capture modes: one, several, missing only | E | M1 | Done* |
+| R16 | Re-capture on visual change; review images before committing (process rule) | E | M1 | In CLAUDE.md* |
+| R17 | Password gate in production (proxy, login page, auth route) | E | M2 | Blocked on P-03 |
+| R18 | Private by default; `"public": true` flag | E | M1/M2 | Flag in schema; enforcement in M2 |
+| R19 | `/p/<slug>` renders the same component; private or unknown slugs return 404 | E | M2 | Not started |
+| R20 | A prototype is made public only when the owner asks for that specific one | E | M1 | In CLAUDE.md* |
+| R21 | og:image for public prototypes | E | M2 | Not started |
+| R22 | **og:video for public prototypes** | E | M2/M3 | **Deferred, still mandatory** (D-07) |
+| R23 | No in-app create button or create API | E | all | Holding |
+| R24 | Rules file covers creating a prototype from start to PR | E | M1 → M3 | Done*, adapted (D-04) |
+| R25 | `metadata.json` with the brief's exact fields; bump `updatedAt` on every edit | E | M1 | Done (D-08) |
+| R26 | `HOW_IT_WORKS.md` with every section the brief lists | E | M1 | Done* |
+| R27 | Self-contained; no dependency on another prototype | E | M1 | Done* (structural only, D-09) |
+| R28 | Decomposed: page.tsx around 60 lines, plus types, data, pure logic and per-component files | E | M1 | Done* |
+| R29 | Check a component's source before assuming a prop exists | E | M1 | In CLAUDE.md* |
+| R30 | Clean and minimal by default | E | M1 | Done* |
+| R31 | Control panel with Randomize and Reset; side panel on desktop, bottom sheet on mobile | E | M1 | Done: the sheet is the shared default; Motion Tuner uses an in-flow drawer as a recorded exception (D-11) |
+| R32 | Schema-driven control library | S | — | Not doing for now (D-02) |
+| R33 | Mobile first: 375px, 44px targets, icon-only buttons below `sm:`, no hover-only interactions, wrapping code, modal prev/next | E | M1/M3 | Done for 375px, targets and icon-only (`check:ui`, D-14); real device in M3 |
+| R34 | `useTheme` only when behaviour must change by theme | E | M1 | In CLAUDE.md* |
+| R35 | Motion: height animations, decelerating curves, reduced motion, check animations actually run | E | M1 | Done (`check:ui`: drawer, gallery view transitions, reduced motion; C-10) |
+| R36 | AI-backed prototypes: server-side calls, defensive JSON parsing, try/catch with status codes | E | — | In CLAUDE.md*; untested (no AI prototype yet) |
+| R37 | localStorage wrapped in try/catch, loaded on mount, keys namespaced | E | M1 | Done (C-08) |
+| R38 | Branch → PR → build check + preview | E | — | Adapted: the owner runs git (D-04) |
+| R39 | End each task with the preview link | E | after hosting | Waiting on P-02 |
+| R40 | Lint, typecheck and build before finishing | E | M1/M2 | `npm run verify` and `npm run check:ui` exist; CI in M2 |
+| R41 | CI runs the R40 checks on every PR (GitHub Actions proposed) | A | M2 | Not started |
+| R42 | Lessons get added to the rules file | E | ongoing | CLAUDE.md has a Lessons section* |
+| R43 | Add suggested libraries only when a prototype needs one | S | ongoing | Holding |
+| R44 | One example prototype that follows every rule | E | M1 | Done* (Motion Tuner) |
+| R45 | Rules file contains brief sections 2 and 3, written as instructions | E | M1 | Done*, adapted (D-04) |
+| A1 | Second prototype to test independence | A | M2 | Not started (P-05) |
+| A2 | Server-side authorisation beyond `proxy.ts` | A | M2 | Not started (D-06) |
+| A5 | Unit tests for pure logic; Playwright security tests | A | M2/M3 | Not started |
+
+`*` means built but not covered by a re-runnable check. See "Verification evidence" below for what is.
+
+---
+
+## Verification evidence
+
+How to reproduce (from a clean checkout, after `npm install` and `npx playwright install chromium`):
+
+```
+npm run verify                  # check:metadata + lint + typecheck + production build
+npm run check:ui -- --no-build  # browser checks against that build (drop --no-build to build first)
+```
+
+`check:ui` (`scripts/check-ui.mjs`) runs Playwright's headless Chromium against `next start`, at 375×740 ("mobile", with touch enabled) and 1280×800 ("desktop"), with a device scale factor of 1. It covers:
+- dark default; the Light / Dark / System selector, including OS changes and persistence;
+- theme selector semantics: a `group` named "Theme" of native buttons with `aria-pressed`, no radio roles or `aria-checked`, and exactly one pressed button, which follows the choice and survives a reload;
+- no horizontal overflow, and every visible tap target ≥ 44px, on the gallery and on every prototype;
+- no console errors; 404 for unknown prototypes;
+- gallery search (fast typing keeps every character), tag filter, the no-match message, and view-transition filtering (instant with reduced motion);
+- Motion Tuner: icon-only Replay and Controls on mobile and a labelled Replay on desktop, checked by rendering (see below), each with its accessible name; the animation really runs (computed transform changes); the in-flow drawer keeps the object visible; presets, the CSS readout, persistence across reload, Reset; 60 random curves with y in 0–1; manual y range −0.5 to 1.5; reduced motion.
+
+Recorded runs (working tree, uncommitted, Node 22.23.5, Windows 11; `check:ui` ran against the build produced by the `verify` run just before it):
+
+| Date | Command | Result |
+|---|---|---|
+| 2026-12-17 | `npm run verify` | Passed: metadata OK (1 prototype), lint clean, types OK, production build OK |
+| 2026-12-17 (before 11:40 UTC) | `npm run check:ui` | Historical: passed 44/44, before the six checks below were added. Superseded by the 50/50 runs |
+| 2026-12-17 (11:54 UTC) | `npm run check:ui -- --no-build` | Passed: 50/50 checks, Chromium 160.0.8195.19 (headless), viewports 375×740 and 1280×800 |
+| 2026-12-19 | `npm run verify` | Passed (pre-sync re-run, no code changes since 2026-12-17): metadata OK (1 prototype), lint clean, types OK, production build OK; `npm audit`: 0 vulnerabilities |
+| 2026-12-19 (20:13 UTC) | `npm run check:ui -- --no-build` | Passed: 50/50 checks, Chromium 160.0.8195.19 (headless), viewports 375×740 and 1280×800 |
+
+**The six checks added since the earlier 44/44 run** (same date; superseded by the 50/50 run at 11:54 UTC):
+- **Theme selector (+3):**
+  - semantics: a group of native buttons with `aria-pressed`, no radio roles in the group;
+  - no radio roles anywhere on the page;
+  - the pressed state moves to the button that was clicked.
+
+  Two existing checks were also tightened to require exactly one pressed button: Dark by default, and System after a reload.
+- **Button labels (+3):** an accessible-name check for each of mobile Replay, mobile Controls and desktop Replay. The existing icon-only and labelled checks now compare rendered pixels instead of DOM widths alone: each button is screenshotted with its text visible and then hidden (layout unchanged).
+  - Mobile Replay and Controls render identically, so no text is visible.
+  - Desktop Replay renders differently, so the label is visible. This also serves as a positive control for the method.
+
+**Automated is not real-device testing.** All of the above is emulated in headless Chromium on Windows. Touch is emulated, there is no real mobile browser engine (Safari/WebKit was not tested) and the device scale factor is 1. No real-device testing has been done yet. The phone check over the local network is still open (M3, R33).
+
+One-off checks that are not in a script (re-run by hand if they matter):
+- **Default bottom sheet** (no prototype uses it yet): a temporary hidden fixture prototype confirmed a 44px icon-only trigger, a 44×44 close button, open/close, Reset and Randomize inside, and no errors. The fixture was deleted and the app rebuilt.
+- **updatedAt bump check**: in a throwaway git copy, editing `data.ts` without a bump failed; after `npm run touch` it passed; an unknown key failed.
+- **Discovery consistency**: in a throwaway copy, a non-kebab folder, a folder with no metadata.json and invalid JSON were all reported; `_private` and `(group)` folders were skipped.
+- **Thumbnail CLI errors**: `--only` or `--port` with no value, `--port abc`, `--port=0`, an unknown option and an unknown slug each exit 1 with a message.
+
+## Deferred and at risk
+
+### R22: og:video for public prototypes (mandatory)
+- **Status:** Deferred (D-07). It stays on this roadmap until it's done.
+- **Impact if still missing at handover:** Public links would still preview with og:image, and the core product is unaffected. Shared links are less rich, and support for og:video varies by platform anyway.
+- **Remaining work:**
+  1. Choose how it's produced and stored (P-04).
+  2. Record a short clip of each public prototype.
+  3. Convert it to mp4.
+  4. Serve it from a public-only route (D-06).
+  5. Add the `og:video` meta tags (`og:video:type`, `og:video:width`, `og:video:height`).
+  6. Re-record whenever a prototype's visuals change.
+  7. Check the result in OG validators.
+- **Estimate:** about half a day once R21 and the public route exist.
+- **Depends on:** R19, R21, P-04.
+
+### R07 / R39: preview deploys and preview links
+- **Status:** Waiting on P-02 and the production gate (D-05, D-06). Until then, the local-network check covers mobile testing.
+
+---
+
+## Open decisions (owner)
+
+Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-needed).
+
+- **P-01:** visual identity (type pair, accent, thumbnail ratio). Blocks final tokens in M1.
+- **P-02:** hosting provider and account, personal or company; preview deploys per PR.
+- **P-03:** final access model (shared password, SSO or per-person) and gate mechanism. Blocks M2.
+- **P-04:** how og:video is produced and where it's stored.
+- **P-05:** the second prototype (springs vs a structurally different prototype).
+
+## Later / ideas
+
+- Motion Tuner: spring controls.
+- Owner and status metadata, CONTRIBUTING, PR template, CODEOWNERS (company adoption; needs a decision, because D-08 currently limits metadata to the brief's fields).
+- Real sandboxing (iframes on a separate origin), if prototypes ever handle sensitive data.
+
+---
+
+## Completed log
+
+| Date | Item | By | Verified |
+|---|---|---|---|
+| 2026-12-17 | M1 foundation implemented (see the M1 table) | Claude-assisted, uncommitted | `npm run verify` passed; owner review pending |
+| 2026-12-17 | Audit fixes: shared discovery (C-09), CLI argument errors, repo hygiene (C-11), icon-only mobile buttons (D-14), gallery transitions (C-10), non-overshooting Randomize (D-12), theme selector with System (D-13), sheet default and drawer exception (D-11), `check:ui` | Claude-assisted, uncommitted | `verify` passed; `check:ui` 50/50 (latest run 2026-12-19; see Verification evidence) |
+
+## Change log
+
+| Date | Change | Approved |
+|---|---|---|
+| 2026-12-17 | Initial roadmap created | Pending owner review |
+| 2026-12-17 | Restructured: legend, M1–M3 acceptance criteria, requirements register, deferred and open-decision sections. All earlier items kept; no implementation changed | Pending owner review |
+| 2026-12-17 | Audit fixes recorded; M1 statuses moved to Done where `check:ui` or a recorded check covers them; Verification evidence section added; hosting blocker for `public/thumbnails/` made explicit | Owner-approved fixes; document pending owner review |
+| 2026-12-17 | Verification evidence updated to the 50/50 `check:ui` run (theme semantics and rendered button-label checks added); automated vs real-device testing distinguished | Owner requested |
+| 2026-12-19 | Pre-sync review: verification re-run and recorded; header updated; Completed log points to the latest 50/50 run, with 44/44 kept as a historical row in the verification table; stub README replaced (not a roadmap change, noted here for the record) | Owner requested; pending owner review |

@@ -1,0 +1,12 @@
+{
+  "title": "Motion Tuner",
+  "description": "Tune easing and duration for a single moving object and see the curve replay live.",
+  "tags": [
+    "motion",
+    "easing"
+  ],
+  "createdAt": "2026-12-17",
+  "updatedAt": "2026-12-17T11:37:55.070Z",
+  "hidden": false,
+  "public": false
+}

@@ -1,0 +1,238 @@
+# Decisions
+
+The record of product, architecture and design decisions for Trail, including where we depart from the original brief ("Designers, you need a prototype playground"). [ROADMAP.md](../ROADMAP.md) tracks the work; this file records why.
+
+**How to read this file**
+
+- **Accepted**: the owner decided or approved it. Changing it needs the owner.
+- **Proposed**: Claude made the choice while implementing. It is in the code but **awaiting owner review**, and can still be reversed.
+- **Pending**: not decided yet. The options are recorded, and nothing should be built that assumes an answer.
+- **Who**: "Owner" means the project owner decided. "Claude" means Claude Code proposed or implemented it. All implementation so far is AI-assisted and reviewed by the owner before commit.
+
+Each entry covers: context, the decision, alternatives considered, reasoning, and trade-offs.
+
+---
+
+## Accepted
+
+### D-01: Motion Tuner is the first prototype
+- **Status:** Accepted (Owner, 2026-12-17). Implemented; awaiting owner review.
+- **Context:** The brief's Definition of Done needs one example prototype that follows every rule (decomposed files, metadata, HOW_IT_WORKS, a control panel with Randomize, mobile, light/dark). For the first demo, the same prototype also has to be the "independently accessible" one.
+- **Decision:** Motion Tuner. v1 scope: one animated object, easing presets, duration and curve controls, live replay, Reset and Randomize. Springs come later.
+- **Alternatives:** a type-scale generator (more practical, less expressive); a generative pattern toy (more expressive, less relevant to a company tool).
+- **Reasoning:** Designers can use it, its controls are natural, a live preview demos well, Randomize means something, and it needs no new dependencies.
+- **Trade-offs:** It risks looking like existing easing tools (cubic-bezier.com), so it has to earn its place through the quality of the preview. One object keeps v1 small but shows less than a multi-scene version would.
+
+### D-02: The control panel stays simple, with no schema framework
+- **Status:** Accepted (Owner, 2026-12-17). Implemented as a layout component, a slider row and a persistence hook.
+- **Context:** The brief *suggests* ("consider") a shared library where controls are defined as a schema, with panel, persistence, Reset and Randomize for free. Reset and Randomize themselves are required.
+- **Decision:** Shared building blocks only (`components/control-panel/`). Each prototype wires its own Reset and Randomize.
+- **Alternatives:** A schema-driven panel generator, as the brief suggests.
+- **Reasoning:** With one prototype, a schema layer would be guesswork about future needs. We can extract one once two or three prototypes show the real pattern.
+- **Trade-offs:** Each prototype has a little more wiring, and Randomize and Reset behaviour can drift between prototypes. CLAUDE.md requires both buttons, which keeps the user-facing behaviour consistent.
+
+### D-03: shadcn components are installed only as needed
+- **Status:** Accepted (Owner, 2026-12-17). **Departs from the brief**, which says to install all components up front.
+- **Context:** The brief installs everything so that prototypes "never wait on setup".
+- **Decision:** Install a component when a prototype or the platform needs it. Currently installed: badge, button, input, label, sheet, slider, switch. `sheet` was removed while unused, then re-added when the shared control panel made it the default (D-11). `dropdown-menu` was tried for the theme selector and removed, because it depends on `tw-animate-css` (see C-11 and D-13).
+- **Alternatives:** Install the full set up front, per the brief.
+- **Reasoning:** Unused components are code nobody reviews, but agents still read them and may reach for them. Installing one takes a single command, so the setup cost is small.
+- **Trade-offs:** An agent building a prototype sometimes has to run `npx shadcn add <component>` first. CLAUDE.md covers this.
+
+### D-04: Git operations stay under the owner's control
+- **Status:** Accepted (Owner, 2026-12-17). **Adapts brief section 3**, where agents branch, push and open PRs themselves.
+- **Context:** The owner stays responsible for product decisions, review, testing and approval. Claude is a development partner.
+- **Decision:** Claude and other agents prepare changes in the working tree and stop there. The owner does every commit, push, PR and deployment. CLAUDE.md keeps the brief's workflow but only runs it when the owner explicitly asks. Destructive actions need explicit approval.
+- **Alternatives:** The brief's fully agent-driven workflow, where the agent branches, pushes and opens a PR, which gives a preview link straight away.
+- **Reasoning:** For a tool being considered for company use, a human gate on what enters the repository is worth more than speed right now.
+- **Trade-offs:** Slower than the brief's "ask from your phone, get a preview link" loop. That loop is the brief's main selling point, so it should be revisited once the foundation is trusted.
+
+### D-05: Build locally before hosting
+- **Status:** Accepted (Owner, 2026-12-17). Hosting provider and account are still open (P-02).
+- **Context:** The brief assumes a host with preview deploys from the start. D-06 makes the production gate mandatory before anything is hosted.
+- **Decision:** Develop and demo locally. Test on a phone over the local network (`next dev -H 0.0.0.0`) rather than through a preview URL.
+- **Alternatives:** Deploy previews now behind the host's own protection (such as Vercel Deployment Protection), then add the app's gate later.
+- **Reasoning:** Nothing gets exposed by accident, and there's no premature commitment to a provider or account that may need to move to the company.
+- **Trade-offs:** No shareable link for the Sunday demo. The brief's per-PR preview workflow (and R07) waits for P-02 and the gate.
+
+### D-06: Production authentication is deferred but mandatory
+- **Status:** Accepted (Owner, 2026-12-17). The mechanism is pending (P-03).
+- **Context:** The brief requires a password gate in production, with all prototypes private by default.
+- **Decision:**
+  - No hosted release of any kind before the production gate exists.
+  - No temporary or local-only placeholder password, and no gate in local development.
+  - Authorisation must not rely on `proxy.ts` alone. Protected pages and API routes also check on the server (defence in depth).
+  - Internal `/prototypes/<slug>` routes stay behind the gate **even for public prototypes**. Only `/p/<slug>` serves a `"public": true` prototype without signing in, and private or unknown slugs return 404 there.
+  - Thumbnails and OG routes follow the same internal/public split.
+- **Alternatives:** A quick placeholder password now; relying on host-level protection only.
+- **Reasoning:** A placeholder tends to become permanent. Proxy-only checks fail if routing is ever bypassed or misconfigured.
+- **Trade-offs:** Auth work lands in milestone 2, under time pressure. Until then, nothing can be shared outside the local machine.
+
+### D-07: OG video stays mandatory, even though it is deferred
+- **Status:** Accepted (Owner, 2026-12-17).
+- **Context:** The brief says every public prototype gets og:image **and** og:video. The video is the most expensive part (recording, conversion, storage), and many platforms ignore og:video anyway.
+- **Decision:** og:video stays a mandatory requirement on the roadmap, tracked as deferred. It is never silently dropped from the Definition of Done. How it is produced is pending (P-04).
+- **Alternatives:** Drop it, or downgrade it to a stretch goal.
+- **Reasoning:** The brief requires it, and the owner wants deferrals recorded honestly.
+- **Trade-offs:** If it isn't done by handover, it must be listed as unfinished, with the remaining work spelled out.
+
+### D-08: Metadata matches the brief exactly
+- **Status:** Accepted (Owner, 2026-12-17). Implemented.
+- **Context:** The brief defines seven `metadata.json` fields and says to bump `updatedAt` on every edit.
+- **Decision:** Exactly those seven keys; an unknown or missing key fails the build. `updatedAt` is bumped on every change to a prototype, enforced by `npm run check:metadata` and bumped with `npm run touch -- <slug>`.
+- **Alternatives:** Extra fields for company use (owner, status), as proposed in planning.
+- **Reasoning:** Fidelity to the brief first. Extra fields can be added later as a recorded decision.
+- **Trade-offs:** No owner or status fields for now, so the gallery can't filter by them.
+
+### D-09: Follow the brief's folder structure, without a generated registry
+- **Status:** Accepted (Owner approved the overall direction, 2026-12-17). Implemented.
+- **Context:** In planning, Claude first proposed a generated registry (a script mapping each slug to its component), then withdrew it.
+- **Decision:** Each prototype lives in `app/prototypes/<slug>/`, and Next.js routes it natively. `lib/prototypes.ts` reads the metadata.
+- **Alternatives:** A generated registry; prototypes outside `app/` with one shared dynamic route.
+- **Reasoning:** No codegen step, no stale generated files, and agents already know the pattern.
+- **Trade-offs:** The public route `/p/<slug>` needs another way to render the same component; that's decided with P-03. Folders and import rules keep prototypes **structurally** separate. They are **not a security sandbox**: prototypes share one origin, cookies, localStorage and server environment.
+
+### D-10: npm is the package manager
+- **Status:** Accepted (Owner, 2026-12-17).
+- **Context / reasoning:** pnpm isn't installed on the development machine, and npm needs no setup.
+- **Trade-offs:** Slower installs than pnpm. That doesn't matter at this size.
+
+### D-11: Mobile controls use a bottom sheet by default; Motion Tuner's in-flow drawer is an exception
+- **Status:** Accepted (Owner, 2026-12-17, after the audit). Implemented. Replaces C-06.
+- **Context:** The brief says control panels fall back to a bottom sheet on mobile. For Motion Tuner, an overlay sheet hid the very object being tuned.
+- **Decision:** `ControlPanelLayout` takes `mobile: "sheet" | "drawer"`, defaulting to `"sheet"` (the brief's rule). `"drawer"` is an opt-in exception: the controls sit in flow and the stage shrinks. Only Motion Tuner uses it, with the reason recorded in its HOW_IT_WORKS.md and in code. Both modes keep Reset and Randomize visible in a bottom bar.
+- **Alternatives:** The drawer as the universal rule (rejected by the owner); a sheet everywhere.
+- **Reasoning:** The brief's default works for most prototypes. The exception applies only where the user must watch the stage while tuning.
+- **Trade-offs:** Two mobile modes to maintain. The sheet mode isn't used by any prototype yet, so it was verified once with a temporary fixture (ROADMAP, Verification evidence) rather than by `check:ui`.
+
+### D-12: Randomize never overshoots; manual curves stay flexible
+- **Status:** Accepted (Owner, 2026-12-17). Implemented.
+- **Context:** The brief asks for decelerating curves with no bouncy overshoot. Motion Tuner's Randomize could produce y values from −0.2 to 1.2.
+- **Decision:** Randomize keeps y1 and y2 within 0–1. Because a cubic bézier stays inside the hull of its control points, every random curve stays within 0–1. The manual Y sliders still allow −0.5 to 1.5 for deliberate experiments.
+- **Trade-offs:** Randomize never suggests anticipation or overshoot curves, so users have to dial those in by hand.
+
+### D-13: Dark is the default theme, with a Light / Dark / System selector
+- **Status:** Accepted (Owner, 2026-12-17). Implemented. Replaces C-07.
+- **Decision:** next-themes with `defaultTheme="dark"` and `enableSystem`. The header has a three-button selector (Light, Dark, System), with `aria-pressed`, 44px targets and the choice stored by next-themes. The selection is shown only after hydration, to avoid a mismatch.
+- **Alternatives:** A dropdown menu (needs `tw-animate-css` for its animations, or edits to the shadcn source); a cycle button (hides the System option).
+- **Trade-offs:** The selector takes about 140px of header width; long prototype titles truncate first.
+
+### D-14: Icon-only buttons below `sm:`
+- **Status:** Accepted (Owner, 2026-12-17). Implemented.
+- **Decision:** Replay and the mobile Controls trigger show only their icon below `sm:` and add the label from `sm:` up. The label stays in the DOM as `sr-only`, so the accessible name is the same at every size. The drawer's chevron also appears only from `sm:` up.
+- **Verified by:** `check:ui`, which measures visible width rather than DOM text.
+
+---
+
+## Proposed (made during implementation, awaiting owner review)
+
+These are in the code now. Each can be changed after review.
+
+### C-01: Next.js 16.5, React 19.3, Tailwind v4
+- **Who:** Claude, 2026-12-17.
+- **Context:** The brief suggests Next.js (App Router), TypeScript and Tailwind.
+- **Decision:** The current create-next-app defaults. Next 16 renamed `middleware.ts` to `proxy.ts`, which the auth work (D-06) will use.
+- **Alternatives:** Pinning an older major for more mature ecosystem support.
+- **Trade-offs:** Newer releases have fewer community answers, and some APIs differ from older docs.
+
+### C-02: shadcn uses the `base-nova` style (Base UI)
+- **Who:** Claude, 2026-12-17.
+- **Context:** This is what `shadcn init --defaults` currently produces.
+- **Decision:** Base UI primitives, with the `cn` package instead of clsx and tailwind-merge.
+- **Alternatives:** The Radix-based styles.
+- **Trade-offs:** Usage differs from most online examples (a `render` prop, sliders taking array values). CLAUDE.md documents this, and agents have to check component source rather than assume Radix APIs.
+
+### C-03: No `app/prototypes/[slug]` dynamic route
+- **Who:** Claude, 2026-12-17. **Departs from the brief's structure listing.**
+- **Context:** The brief's tree includes a `[slug]` dynamic route alongside the static prototype folders, without saying what it's for.
+- **Decision:** Leave it out. Static folders already serve `/prototypes/<slug>`, and Next returns 404 for unknown slugs. The public `/p/[slug]` route comes with the access work (D-06, P-03).
+- **Trade-offs:** If the brief meant something specific by that route, we'd add it back once we know what.
+
+### C-04: Gallery data is read at build time
+- **Who:** Claude, 2026-12-17.
+- **Decision:** The gallery is a static page built from metadata at build time.
+- **Trade-offs:** A thumbnail captured after a build only shows after the next build; `next dev` shows it straight away. This may change when auth makes pages dynamic.
+
+### C-05: Thumbnail format and capture
+- **Who:** Claude, 2026-12-17.
+- **Decision:**
+  - WebP, 640×400 (a **16:10** ratio), captured by Playwright from a production build with reduced motion emulated.
+  - Elements marked `data-thumbnail-hide` are hidden during capture.
+  - Cards use a plain `<img>` with `?v=updatedAt` to bust caches, because Next 16 needs extra config for query strings on optimised local images.
+  - Files live in `public/thumbnails/`.
+- **Trade-offs:**
+  - The 16:10 ratio anticipates P-01, where the ratio is still open.
+  - Files in `public/` are served to anyone. That's fine locally, but once hosted it conflicts with D-06 (private thumbnails must stay behind the gate). **The current `public/thumbnails/` files must not be hosted until thumbnail access control exists** (M2; mechanism in P-03).
+
+### C-06: superseded by D-11
+The in-flow drawer is no longer the universal mobile rule; see D-11.
+
+### C-07: superseded by D-13
+The theme decision was accepted with a System option; see D-13.
+
+### C-08: `usePersistentState` is built on `useSyncExternalStore`
+- **Who:** Claude, 2026-12-17.
+- **Decision:** The server snapshot is `null`, so values load on mount. Storage access is wrapped, with an in-memory fallback, and values stay in sync across tabs. Keys are namespaced per prototype (brief rule).
+- **Trade-offs:** More code than a `useEffect` plus `localStorage` version, but no hydration mismatch and no setState-in-effect.
+
+### C-09: One discovery module for the app and the scripts
+- **Who:** Claude, 2026-12-17 (approved fix from the audit).
+- **Context:** The app (`lib/prototypes.ts`) and the scripts each had their own folder scanning and thumbnail naming, and they behaved differently: a folder without metadata crashed the build with a raw error, while the scripts silently skipped it.
+- **Decision:** `lib/prototype-discovery.mjs` (plain JS, so the Node scripts need no build step) owns the discovery rules and thumbnail file names. Every folder under `app/prototypes` must be a valid prototype except Next's reserved folders (`_private`, `(group)`, `[dynamic]`, `@slot`, dotfiles). A non-kebab name, a missing `metadata.json`, invalid JSON or invalid metadata is reported the same way: it fails the app build, and the scripts print every problem and exit 1.
+- **Trade-offs:** A stray folder now blocks the build rather than being ignored. That's intended, so mistakes surface.
+- **`getPrototype()`:** kept, because the planned `/p/<slug>` route (R19) must look up one prototype and check `public` on the server.
+
+### C-10: Gallery filtering uses the View Transitions API
+- **Who:** Claude, 2026-12-17 (approved: "smooth filtering transitions").
+- **Decision:** Search, tag and "Show hidden" changes run inside `document.startViewTransition`. Each card has a `view-transition-name`, so cards fade and slide (250ms, `cubic-bezier(0.25, 1, 0.5, 1)`, defined in `app/globals.css`). Where the API is unsupported, or with reduced motion, the update is instant. The search box keeps its own immediate state, so typing is never delayed.
+- **Alternatives:** A motion library (a new dependency); CSS grid-row height tricks (cards in a responsive grid would jump between columns).
+- **Trade-offs:** Browsers without view transitions get instant filtering. The view-transition CSS is global, so any future view transition inherits the same timing.
+
+### C-11: Repository hygiene
+- **Who:** Claude, 2026-12-17 (approved fixes from the audit).
+- **Decision:**
+  - Removed create-next-app's default favicon and boilerplate (the config comment, a redundant `viewport` export).
+  - `.gitignore` allows `.env.example`.
+  - `.gitattributes` sets `* text=auto eol=lf` and marks images, video and fonts as binary.
+  - `tw-animate-css` removed, because no installed component uses it.
+- **Trade-offs:** The app has no favicon until P-01 provides one. **shadcn components that use `animate-in` / `fade-in` classes (dropdown-menu, select, popover, …) need `tw-animate-css` back, or have to be rewritten to use Base UI's `data-starting-style` transitions.** CLAUDE.md warns about this.
+
+---
+
+## Pending (owner input needed)
+
+### P-01: Visual identity
+- **Context:**
+  - A standalone style tile (v1) was prepared outside the repo for review. It compares Instrument Sans + Geist Mono with Inter + JetBrains Mono, three accents (Ink 262, Moss 152, Clay 42) on a neutral OKLCH ramp, and thumbnails at 4:3 and 16:10.
+  - The app currently uses **Geist and shadcn's default neutral tokens as placeholders**. That is not an approved direction.
+- **Claude's recommendation:** type pair A, the Moss accent, 16:10 thumbnails.
+- **Needed:** the owner's choice, or changes to the tile. The tokens then go into `app/globals.css` and the decision is recorded here as accepted.
+- **Note:** the tile file sits in a temporary folder and may be cleared. Copy it somewhere durable if it should be kept.
+
+### P-02: Hosting provider and account
+- **Options:**
+  - Vercel through git integration, with previews per PR. Hobby is for non-commercial use only; company use needs a Pro team.
+  - Vercel CLI deploys run by the owner.
+  - Another host with preview deploys.
+- **Depends on:** whether the project moves to company ownership. Nothing will be connected or deployed without the owner's approval (D-04, D-05).
+
+### P-03: Access model and gate mechanism
+- **Options for the model:** a shared password (as in the brief), SSO, or per-person accounts.
+- **Proposed mechanism** (from planning, not yet accepted):
+  - Three separate layers: request routing in `proxy.ts`, session checks in one `getSession()` (the only part that changes for SSO later), and resource checks in pages and API routes.
+  - `/p/<slug>` rewrites to the internal route with a signed, slug-specific "public surface" header. Without it, a request is treated as internal and needs a session.
+  - Thumbnails are served through an authorised route rather than from `public/`.
+  - Public OG assets come from a public-only route.
+- **Constraints already accepted:** D-06.
+
+### P-04: How og:video is produced and stored
+- **Options:**
+  - Record with Playwright, then convert webm to mp4 (adds ffmpeg).
+  - Generate a clip some other way.
+  - Storage: in the repo, or with the host.
+
+### P-05: Second prototype
+- **Context:** Milestone 2 needs a second prototype to show that prototypes really are independent.
+- **Options:**
+  - Motion Tuner springs. Listed as a candidate, but they extend the existing prototype rather than testing independence.
+  - A structurally different prototype, such as product UI with a protected API route and mock data. Claude recommends this, because it also exercises D-06.
