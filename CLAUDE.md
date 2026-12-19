@@ -215,3 +215,4 @@ Add these only when a prototype needs them, installed at the repo root:
 - `sr-only` text still appears in `innerText`. To check that something is icon-only, measure its rendered width, not its text.
 - View transitions start asynchronously. To check that one ran, await `transition.ready` before reading `document.getAnimations()`; a fixed frame or two is too early.
 - Removing `tw-animate-css` breaks shadcn components that use `animate-in` classes, without any error. Check component classes before adding one.
+- `npm ci --dry-run` still deletes `node_modules` (npm 10), even though it installs nothing. Don't use it to check the lockfile; run `npm ls` instead, or `npm ci` in a separate clone. If `eslint` or `playwright` suddenly can't be found, run `npm ci`.

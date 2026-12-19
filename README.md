@@ -6,13 +6,22 @@ The company's prototype playground: one Next.js app that holds many small, self-
 
 ## Getting started
 
-Requires Node ≥ 20.11 and npm.
+Requirements:
+
+- **Git**, to clone, and because `npm run check:metadata` compares against the last commit.
+- **Node 22 LTS** (includes npm). Node ≥ 20.11 is the minimum, but the checks are verified on Node 22.
 
 ```
-npm install
-npx playwright install chromium   # for thumbnails and browser checks
-npm run dev
+git clone https://github.com/notreallyflash/prototype-playground.git
+cd prototype-playground
+npm ci                            # installs exactly what package-lock.json lists
+npx playwright install chromium   # headless browser for thumbnails and check:ui
+npm run dev                       # http://localhost:3000
 ```
+
+Use `npm ci` on a fresh clone. `npm install` also works, but it can rewrite `package-lock.json`; use it only when adding or upgrading a dependency.
+
+**Windows:** in PowerShell, `npm` and `npx` may fail with "running scripts is disabled on this system". Use Git Bash or Command Prompt, call `npm.cmd` / `npx.cmd` instead, or allow signed scripts for your account once with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. Line endings are normalised to LF by `.gitattributes`, so no Git line-ending setup is needed.
 
 Before finishing any change:
 
