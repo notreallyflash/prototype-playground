@@ -1,7 +1,38 @@
-﻿# Prototype Playground
+# Trail
 
-A reusable environment for building, testing, and documenting independent product prototypes.
+The company's prototype playground: one Next.js app that holds many small, self-contained prototypes (apps, games, simulations, tools), each built by a coding agent and shown in a gallery.
 
-## Status
+**Status:** local foundation (milestone M1). Not hosted. Nothing may be deployed until the production access gate exists, and `public/thumbnails/` must not be served as-is (see [ROADMAP.md](ROADMAP.md) and D-06 in [docs/DECISIONS.md](docs/DECISIONS.md)).
 
-Initial repository setup.
+## Getting started
+
+Requirements:
+
+- **Git**, to clone, and because `npm run check:metadata` compares against the last commit.
+- **Node 22 LTS** (includes npm). Node ≥ 20.11 is the minimum, but the checks are verified on Node 22.
+
+```
+git clone https://github.com/notreallyflash/prototype-playground.git
+cd prototype-playground
+npm ci                            # installs exactly what package-lock.json lists
+npx playwright install chromium   # headless browser for thumbnails and check:ui
+npm run dev                       # http://localhost:3000
+```
+
+Use `npm ci` on a fresh clone. `npm install` also works, but it can rewrite `package-lock.json`; use it only when adding or upgrading a dependency.
+
+**Windows:** in PowerShell, `npm` and `npx` may fail with "running scripts is disabled on this system". Use Git Bash or Command Prompt, call `npm.cmd` / `npx.cmd` instead, or allow signed scripts for your account once with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. Line endings are normalised to LF by `.gitattributes`, so no Git line-ending setup is needed.
+
+Before finishing any change:
+
+```
+npm run verify                    # metadata, lint, typecheck, production build
+npm run check:ui -- --no-build    # browser checks against that build
+```
+
+## Where things are documented
+
+- [CLAUDE.md](CLAUDE.md): the rules for building a prototype, the commands and the folder structure. Agents and people both start here.
+- [ROADMAP.md](ROADMAP.md): milestones, requirements, status and verification evidence.
+- [docs/DECISIONS.md](docs/DECISIONS.md): what was decided and why, including where Trail departs from the original brief.
+- `app/prototypes/<slug>/HOW_IT_WORKS.md`: how each prototype works.

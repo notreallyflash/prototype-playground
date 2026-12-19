@@ -1,0 +1,349 @@
+#!/usr/bin/env node
+// Browser checks against a production build (Playwright, headless Chromium).
+//
+//   npm run check:ui                 build, then check
+//   npm run check:ui -- --no-build   reuse the existing .next build
+//   npm run check:ui -- --port 3110
+//
+// Platform checks run for every prototype; Motion Tuner checks run when it
+// exists. Prints one PASS/FAIL line per check and exits 1 on any failure.
+// Record the summary line in ROADMAP.md when it is used as evidence.
+import { spawn, spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
+import { chromium } from "playwright";
+import { ROOT, discover, failOnDiscoveryErrors, parseArgs } from "./lib/prototypes.mjs";
+
+const MOBILE = { width: 375, height: 740 };
+const DESKTOP = { width: 1280, height: 800 };
+const STORAGE_KEY = "trail:motion-tuner:settings";
+
+const results = [];
+function check(name, ok, detail = "") {
+  results.push({ name, ok: Boolean(ok) });
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail && !ok ? `  (${detail})` : ""}`);
+}
+
+const nextBin = createRequire(import.meta.url).resolve("next/dist/bin/next");
+
+async function startServer(port) {
+  const server = spawn(process.execPath, [nextBin, "start", "-p", String(port)], {
+    cwd: ROOT,
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+  const url = `http://localhost:${port}`;
+  for (const deadline = Date.now() + 60_000; Date.now() < deadline; ) {
+    if (server.exitCode !== null) throw new Error("next start exited early");
+    try {
+      if ((await fetch(url)).ok) return { server, url };
+    } catch {
+      // not up yet
+    }
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  server.kill();
+  throw new Error(`Server did not start on ${url}`);
+}
+
+/** Visible interactive elements smaller than 44×44px. */
+function smallTargets(page) {
+  return page.evaluate(() =>
+    [...document.querySelectorAll("button, a, input, [role=slider]")]
+      .filter((el) => el.checkVisibility() && !el.closest("[inert]"))
+      .map((el) => {
+        const r = el.getBoundingClientRect();
+        const name = (el.getAttribute("aria-label") || el.textContent || el.tagName).trim();
+        return { name: name.slice(0, 24), w: Math.round(r.width), h: Math.round(r.height) };
+      })
+      // Slider thumbs are tiny by design; their row is ≥44px tall (SliderControl).
+      .filter((t) => t.w > 0 && (t.w < 44 || t.h < 44) && t.name !== "INPUT"),
+  );
+}
+
+/**
+ * Clicks the first tag chip and reports whether a view transition ran:
+ * "animated", "skipped" (startViewTransition not called) or "none".
+ */
+function clickTagAndWatchTransition(page) {
+  return page.evaluate(async () => {
+    if (typeof document.startViewTransition !== "function") return "unsupported";
+    const original = document.startViewTransition.bind(document);
+    let transition = null;
+    document.startViewTransition = (cb) => (transition = original(cb));
+    document.querySelector('[aria-label="Filter by tag"] button')?.click();
+    await new Promise((r) => setTimeout(r, 50));
+    if (!transition) return "skipped";
+    await Promise.race([transition.ready, new Promise((r) => setTimeout(r, 3000))]);
+    const running = document
+      .getAnimations()
+      .some((a) => String(a.effect?.pseudoElement ?? "").startsWith("::view-transition"));
+    await transition.finished.catch(() => {});
+    return running ? "animated" : "none";
+  });
+}
+
+/** Visible width of the button and of its widest text span (sr-only ≈ 1px). */
+function labelWidths(locator) {
+  return locator.evaluate((el) => ({
+    button: Math.round(el.getBoundingClientRect().width),
+    text: Math.max(0, ...[...el.querySelectorAll("span")].map((s) => s.getBoundingClientRect().width)),
+  }));
+}
+
+/**
+ * Does the button's text label actually show up on screen? Screenshots the
+ * button, hides its text with `visibility: hidden` (layout unchanged), then
+ * screenshots it again. Identical pixels mean no visible text. This catches
+ * clipping or sizing bugs that DOM text or width checks miss.
+ */
+async function labelIsRendered(page, locator) {
+  await page.mouse.move(0, 0); // no hover styles
+  // Hold the element itself: hiding the text also removes the accessible
+  // name, so a role-and-name locator would stop matching halfway through.
+  const button = await locator.elementHandle();
+  await button.evaluate((el) => el.blur());
+  const before = await button.screenshot();
+  await button.evaluate((el) =>
+    el.querySelectorAll("span").forEach((s) => s.style.setProperty("visibility", "hidden")),
+  );
+  const after = await button.screenshot();
+  await button.evaluate((el) =>
+    el.querySelectorAll("span").forEach((s) => s.style.removeProperty("visibility")),
+  );
+  await button.dispose();
+  return !before.equals(after);
+}
+
+/** Checks a button is icon-only (mobile) or labelled (desktop), by rendering. */
+async function checkIconOnly(page, locator, name, expectIconOnly) {
+  const widths = await labelWidths(locator);
+  const rendered = await labelIsRendered(page, locator);
+  check(
+    `${name} is ${expectIconOnly ? "icon-only (no text rendered)" : "labelled (text rendered)"}`,
+    expectIconOnly ? !rendered && widths.button <= 48 && widths.text <= 1 : rendered && widths.text > 1,
+    JSON.stringify({ ...widths, rendered }),
+  );
+}
+
+const noOverflow = (page) =>
+  page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+const isDark = (page) => page.evaluate(() => document.documentElement.classList.contains("dark"));
+
+async function withPage(browser, options, fn) {
+  const context = await browser.newContext(options);
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  try {
+    await fn(page, errors);
+  } finally {
+    await context.close();
+  }
+}
+
+async function platformChecks(browser, url, slugs) {
+  for (const [label, viewport] of [["mobile", MOBILE], ["desktop", DESKTOP]]) {
+    await withPage(browser, { viewport, hasTouch: label === "mobile" }, async (page, errors) => {
+      await page.goto(url, { waitUntil: "networkidle" });
+      check(`${label}: dark theme by default`, await isDark(page));
+      check(`${label}: gallery has no horizontal overflow`, await noOverflow(page));
+      const small = await smallTargets(page);
+      check(`${label}: gallery tap targets ≥ 44px`, small.length === 0, JSON.stringify(small));
+
+      for (const slug of slugs) {
+        const res = await page.goto(`${url}/prototypes/${slug}`, { waitUntil: "networkidle" });
+        check(`${label}: /prototypes/${slug} loads`, res?.ok(), String(res?.status()));
+        check(`${label}: ${slug} has no horizontal overflow`, await noOverflow(page));
+        const smallP = await smallTargets(page);
+        check(`${label}: ${slug} tap targets ≥ 44px`, smallP.length === 0, JSON.stringify(smallP));
+      }
+      check(`${label}: no console errors`, errors.length === 0, errors.join(" | "));
+    });
+  }
+
+  // Theme selector: Light / Dark / System
+  await withPage(browser, { viewport: DESKTOP, colorScheme: "light" }, async (page) => {
+    await page.goto(url, { waitUntil: "networkidle" });
+    const theme = page.getByRole("group", { name: "Theme" });
+    const pressedName = async () => {
+      const pressed = theme.getByRole("button", { pressed: true });
+      return (await pressed.count()) === 1 ? pressed.getAttribute("aria-label") : null;
+    };
+    // Semantics come from the accessibility tree, not from attributes alone.
+    const semantics = await theme.evaluate((group) => {
+      const children = [...group.children];
+      return {
+        role: group.getAttribute("role"),
+        radios: group.querySelectorAll('[role="radio"], [role="radiogroup"], input[type="radio"]').length,
+        nativeButtons: children.every((c) => c.tagName === "BUTTON" && !c.hasAttribute("role")),
+        pressedAttrs: children.map((c) => c.getAttribute("aria-pressed")),
+        checkedAttrs: children.filter((c) => c.hasAttribute("aria-checked")).length,
+      };
+    });
+    check(
+      "theme: a group of native buttons with aria-pressed, no radio roles",
+      semantics.role === "group" &&
+        semantics.radios === 0 &&
+        semantics.checkedAttrs === 0 &&
+        semantics.nativeButtons &&
+        semantics.pressedAttrs.every((v) => v === "true" || v === "false"),
+      JSON.stringify(semantics),
+    );
+    check("theme: no radio roles anywhere on the page", (await page.getByRole("radio").count()) === 0);
+    check("theme: selector offers Light, Dark, System", (await theme.getByRole("button").count()) === 3);
+    check("theme: exactly one button pressed, Dark by default", (await pressedName()) === "Dark");
+    await theme.getByRole("button", { name: "Light" }).click();
+    check("theme: Light applies", !(await isDark(page)));
+    check("theme: pressing Light moves the pressed state", (await pressedName()) === "Light");
+    await theme.getByRole("button", { name: "System" }).click();
+    check("theme: System follows a light OS setting", !(await isDark(page)));
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.waitForTimeout(100);
+    check("theme: System follows a dark OS setting", await isDark(page));
+    await page.reload({ waitUntil: "networkidle" });
+    check("theme: System choice persists, and only System is pressed", (await pressedName()) === "System");
+  });
+
+  // Gallery filtering
+  await withPage(browser, { viewport: DESKTOP }, async (page) => {
+    await page.goto(url, { waitUntil: "networkidle" });
+    const search = page.getByRole("searchbox", { name: "Search prototypes" });
+    await search.pressSequentially("zzzq", { delay: 10 });
+    check("gallery: fast typing keeps every character", (await search.inputValue()) === "zzzq");
+    await page.waitForTimeout(400);
+    check("gallery: no-match message", await page.getByText("No matches.").isVisible());
+    await search.fill("");
+    const result = await clickTagAndWatchTransition(page);
+    check("gallery: filtering animates (view transition)", result === "animated", result);
+  });
+
+  await withPage(browser, { viewport: DESKTOP, reducedMotion: "reduce" }, async (page) => {
+    await page.goto(url, { waitUntil: "networkidle" });
+    const result = await clickTagAndWatchTransition(page);
+    check("gallery: reduced motion filters instantly", result === "skipped", result);
+  });
+
+  await withPage(browser, {}, async (page) => {
+    const res = await page.goto(`${url}/prototypes/does-not-exist`);
+    check("routing: unknown prototype returns 404", res?.status() === 404, String(res?.status()));
+  });
+}
+
+const objectTransform = (page) =>
+  page.evaluate(() => getComputedStyle(document.querySelector(".bg-primary.size-12")).transform);
+const stored = (page) => page.evaluate((k) => localStorage.getItem(k), STORAGE_KEY);
+
+async function motionTunerChecks(browser, url) {
+  const path = `${url}/prototypes/motion-tuner`;
+
+  for (const [label, viewport] of [["mobile", MOBILE], ["desktop", DESKTOP]]) {
+    await withPage(browser, { viewport, hasTouch: label === "mobile" }, async (page) => {
+      await page.goto(path, { waitUntil: "networkidle" });
+      const replay = page.getByRole("button", { name: "Replay" });
+      check(`motion-tuner ${label}: Replay has the accessible name "Replay"`, (await replay.count()) === 1);
+      await checkIconOnly(page, replay, `motion-tuner ${label}: Replay`, label === "mobile");
+
+      await replay.click();
+      const t1 = await objectTransform(page);
+      await page.waitForTimeout(150);
+      check(`motion-tuner ${label}: animation actually runs`, t1 !== (await objectTransform(page)));
+
+      if (label === "mobile") {
+        const toggle = page.getByRole("button", { name: "Controls" });
+        check('motion-tuner mobile: Controls has the accessible name "Controls"', (await toggle.count()) === 1);
+        await checkIconOnly(page, toggle, "motion-tuner mobile: Controls", true);
+        await toggle.click();
+        await page.waitForTimeout(400);
+        check("motion-tuner mobile: drawer opens (in flow)", (await toggle.getAttribute("aria-expanded")) === "true");
+        const layout = await page.evaluate(() => {
+          const o = document.querySelector(".bg-primary.size-12").getBoundingClientRect();
+          const bar = document.querySelector("[aria-expanded]").getBoundingClientRect();
+          return { below: o.bottom <= bar.top, fits: document.documentElement.scrollHeight <= innerHeight };
+        });
+        check("motion-tuner mobile: object stays visible with drawer open", layout.below && layout.fits);
+      }
+
+      await page.getByRole("button", { name: "Out expo" }).click();
+      check(`motion-tuner ${label}: preset is saved`, (await stored(page))?.includes("0.16"));
+      check(
+        `motion-tuner ${label}: CSS readout matches`,
+        (await page.locator("output:visible").textContent()) === "cubic-bezier(0.16, 1, 0.3, 1)",
+      );
+      await page.getByRole("button", { name: "Randomize" }).click();
+      const randomized = await stored(page);
+      await page.reload({ waitUntil: "networkidle" });
+      check(`motion-tuner ${label}: settings persist across reload`, (await stored(page)) === randomized);
+      await page.getByRole("button", { name: "Reset" }).click();
+      check(`motion-tuner ${label}: Reset clears saved settings`, (await stored(page)) === null);
+    });
+  }
+
+  // Randomize never overshoots (many samples); manual sliders still can.
+  await withPage(browser, { viewport: DESKTOP }, async (page) => {
+    await page.goto(path, { waitUntil: "networkidle" });
+    const randomize = page.getByRole("button", { name: "Randomize" });
+    let worst = null;
+    for (let i = 0; i < 60; i++) {
+      await randomize.click();
+      const { curve } = JSON.parse(await stored(page));
+      if (curve[1] < 0 || curve[1] > 1 || curve[3] < 0 || curve[3] > 1) worst = curve;
+    }
+    check("motion-tuner: 60 random curves never overshoot (y in 0–1)", worst === null, JSON.stringify(worst));
+    const y1 = page.locator("aside").getByRole("slider", { name: "Y1", exact: true });
+    const bounds = await y1.evaluate((el) => [el.getAttribute("min"), el.getAttribute("max")]);
+    check("motion-tuner: manual y range still allows −0.5 to 1.5", bounds[0] === "-0.5" && bounds[1] === "1.5", JSON.stringify(bounds));
+  });
+
+  await withPage(browser, { viewport: DESKTOP, reducedMotion: "reduce" }, async (page) => {
+    await page.goto(path, { waitUntil: "networkidle" });
+    const running = () =>
+      page.evaluate(() =>
+        document.querySelector(".bg-primary.size-12").getAnimations().some((a) => a.playState === "running"),
+      );
+    await page.getByRole("button", { name: "Linear" }).click();
+    check("motion-tuner: reduced motion skips auto-replay", !(await running()));
+    await page.getByRole("button", { name: "Replay" }).click();
+    check("motion-tuner: reduced motion still animates on Replay", await running());
+  });
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2), { flags: ["no-build"], options: ["port"] });
+  if (args.positional.length > 0) throw new Error(`Unexpected argument ${args.positional[0]}`);
+  const port = Number(args.options.port?.at(-1) ?? "3110");
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error("--port must be a whole number from 1 to 65535");
+  }
+
+  const { prototypes, errors } = discover();
+  failOnDiscoveryErrors(errors);
+  const slugs = prototypes.map((p) => p.slug);
+
+  if (!args.flags.has("no-build")) {
+    const build = spawnSync(process.execPath, [nextBin, "build"], { cwd: ROOT, stdio: "inherit" });
+    if (build.status !== 0) throw new Error("next build failed");
+  }
+
+  const { server, url } = await startServer(port);
+  const browser = await chromium.launch();
+  const version = browser.version();
+  try {
+    await platformChecks(browser, url, slugs);
+    if (slugs.includes("motion-tuner")) await motionTunerChecks(browser, url);
+  } finally {
+    await browser.close();
+    server.kill();
+  }
+
+  const failed = results.filter((r) => !r.ok).length;
+  console.log(
+    `\ncheck:ui ${failed === 0 ? "passed" : "FAILED"}: ${results.length - failed}/${results.length} checks, ` +
+      `Chromium ${version}, ${new Date().toISOString()}`,
+  );
+  if (failed > 0) process.exit(1);
+}
+
+main().catch((error) => {
+  console.error(error.message);
+  process.exit(1);
+});

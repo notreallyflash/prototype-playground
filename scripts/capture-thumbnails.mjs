@@ -1,0 +1,155 @@
+#!/usr/bin/env node
+// Captures a light and a dark thumbnail per prototype from a production build.
+//
+//   npm run thumbnails                       all prototypes
+//   npm run thumbnails -- motion-tuner       one
+//   npm run thumbnails -- a b c              several
+//   npm run thumbnails -- --missing          only those without both images
+//   npm run thumbnails -- --no-build         reuse the existing .next build
+//   npm run thumbnails -- --only a,b         several, comma-separated
+//   npm run thumbnails -- --port 3100
+//
+// Output: public/thumbnails/<slug>-light.webp and <slug>-dark.webp
+// Elements marked `data-thumbnail-hide` (the site header, mobile control
+// bars) are hidden. Reduced motion is emulated so animated prototypes settle.
+import { spawn, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import { createRequire } from "node:module";
+import { chromium } from "playwright";
+import {
+  ROOT,
+  THEMES,
+  THUMBNAILS_DIR,
+  discover,
+  failOnDiscoveryErrors,
+  parseArgs,
+  thumbnailPaths,
+} from "./lib/prototypes.mjs";
+
+const VIEWPORT = { width: 640, height: 400 };
+const SETTLE_MS = 1000;
+
+function readOptions(argv) {
+  const args = parseArgs(argv, { flags: ["missing", "no-build"], options: ["only", "port"] });
+  const slugs = [
+    ...args.positional,
+    ...(args.options.only ?? []).flatMap((list) => list.split(",")),
+  ].map((s) => s.trim()).filter(Boolean);
+
+  const portText = args.options.port?.at(-1) ?? "3100";
+  const port = Number(portText);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error(`--port must be a whole number from 1 to 65535 (got "${portText}")`);
+  }
+  return {
+    slugs,
+    missing: args.flags.has("missing"),
+    build: !args.flags.has("no-build"),
+    port,
+  };
+}
+
+function selectSlugs(opts) {
+  const { prototypes, errors } = discover();
+  failOnDiscoveryErrors(errors);
+  const all = prototypes.map((p) => p.slug);
+  const unknown = opts.slugs.filter((s) => !all.includes(s));
+  if (unknown.length > 0) throw new Error(`Unknown prototype(s): ${unknown.join(", ")}`);
+
+  const selected = opts.slugs.length > 0 ? [...new Set(opts.slugs)] : all;
+  if (!opts.missing) return selected;
+  return selected.filter((slug) =>
+    Object.values(thumbnailPaths(slug)).some((file) => !fs.existsSync(file)),
+  );
+}
+
+const nextBin = createRequire(import.meta.url).resolve("next/dist/bin/next");
+
+function build() {
+  console.log("Building for production…");
+  const result = spawnSync(process.execPath, [nextBin, "build"], { cwd: ROOT, stdio: "inherit" });
+  if (result.status !== 0) throw new Error("next build failed");
+}
+
+async function startServer(port) {
+  const server = spawn(process.execPath, [nextBin, "start", "-p", String(port)], {
+    cwd: ROOT,
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+  const url = `http://localhost:${port}`;
+  const deadline = Date.now() + 60_000;
+  while (Date.now() < deadline) {
+    if (server.exitCode !== null) throw new Error("next start exited early");
+    try {
+      const res = await fetch(url);
+      if (res.ok) return { server, url };
+    } catch {
+      // not up yet
+    }
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  server.kill();
+  throw new Error(`Server did not start on ${url}`);
+}
+
+async function capture(browser, baseUrl, slug) {
+  for (const theme of THEMES) {
+    const context = await browser.newContext({
+      viewport: VIEWPORT,
+      deviceScaleFactor: 1,
+      colorScheme: theme,
+      reducedMotion: "reduce",
+    });
+    // next-themes reads this key; the theme is set before first paint.
+    await context.addInitScript((t) => {
+      try {
+        window.localStorage.setItem("theme", t);
+      } catch {}
+    }, theme);
+    const page = await context.newPage();
+    const res = await page.goto(`${baseUrl}/prototypes/${slug}`, { waitUntil: "networkidle" });
+    if (!res || !res.ok()) throw new Error(`${slug}: HTTP ${res?.status()}`);
+    await page.addStyleTag({ content: "[data-thumbnail-hide]{display:none!important}" });
+    await page.waitForTimeout(SETTLE_MS);
+    const file = thumbnailPaths(slug)[theme];
+    await page.screenshot({ path: file, type: "webp", quality: 80 });
+    await context.close();
+    console.log(`  ✓ ${slug} (${theme}) → ${file.slice(ROOT.length + 1)}`);
+  }
+}
+
+async function main() {
+  const opts = readOptions(process.argv.slice(2));
+  const slugs = selectSlugs(opts);
+  if (slugs.length === 0) {
+    console.log("Nothing to capture.");
+    return;
+  }
+  fs.mkdirSync(THUMBNAILS_DIR, { recursive: true });
+  if (opts.build) build();
+
+  const { server, url } = await startServer(opts.port);
+  const browser = await chromium.launch();
+  let failed = 0;
+  try {
+    console.log(`Capturing ${slugs.length} prototype(s)…`);
+    for (const slug of slugs) {
+      try {
+        await capture(browser, url, slug);
+      } catch (error) {
+        failed++;
+        console.error(`  ✗ ${slug}: ${error.message}`);
+      }
+    }
+  } finally {
+    await browser.close();
+    server.kill();
+  }
+  console.log("Check the images before committing: a stale thumbnail is worse than none.");
+  if (failed > 0) process.exit(1);
+}
+
+main().catch((error) => {
+  console.error(error.message);
+  process.exit(1);
+});

@@ -1,0 +1,218 @@
+# Trail — rules for coding agents
+
+Trail is the company's prototype playground: one Next.js app that holds many small, self-contained prototypes (apps, games, simulations, tools). Prototypes are created by coding agents, often from a phone, so every rule here exists to make a new prototype fast to build, consistent and hard to break.
+
+Read this whole file before working. The rules in "Rules for every prototype" and "Workflow" are non-negotiable.
+
+## Stack
+
+- Next.js 16 (App Router, Turbopack) with TypeScript and React 19. `middleware.ts` is now `proxy.ts` in Next 16.
+- Tailwind CSS v4. Tokens live in `app/globals.css`; there is no tailwind.config.
+- shadcn/ui (`base-nova` style, built on **Base UI** rather than Radix) in `components/ui/`. `cn` comes from the `cn` package via `@/lib/utils`.
+- `next-themes`: class strategy, dark by default. The header's Light / Dark / System selector is `components/theme-selector.tsx`.
+- npm, Node ≥ 20.11.
+
+## Commands
+
+```
+npm run dev                      local dev server
+npm run verify                   check:metadata + lint + typecheck + build (run before finishing)
+npm run check:ui                 browser checks on a production build (add -- --no-build to reuse the last build)
+npm run touch -- <slug>          bump updatedAt for a prototype
+npm run check:metadata           validate every metadata.json + updatedAt bump check
+npm run thumbnails -- <slug>     capture light/dark thumbnails (also: several slugs, --only a,b, --missing, --no-build, --port)
+```
+
+## Structure
+
+```
+app/
+├── prototypes/<slug>/        one folder per prototype (kebab-case slug)
+│   ├── page.tsx              thin server page (~60 lines max)
+│   ├── metadata.json
+│   ├── HOW_IT_WORKS.md
+│   └── ...                   types.ts, data.ts, pure logic, one file per component
+├── page.tsx                  gallery
+└── layout.tsx                root layout + ThemeProvider
+components/ui/                shadcn components (only the ones in use)
+components/control-panel/     shared ControlPanelLayout, SliderControl, usePersistentState
+components/gallery/           gallery UI
+components/theme-selector.tsx Light / Dark / System
+lib/prototype-discovery.mjs   THE discovery rules + thumbnail names, shared by app and scripts
+lib/metadata.mjs              the metadata rules, shared by app and scripts
+lib/prototypes.ts             app-side wrapper: getPrototypes() / getPrototype() (build time)
+public/thumbnails/            <slug>-light.webp, <slug>-dark.webp (never host as-is; see Access)
+scripts/                      thumbnails, metadata check, touch, check-ui
+```
+
+## Creating a new prototype
+
+Prototypes are only ever created by an agent, never from inside the app. Never build a "new prototype" button or a create API.
+
+1. Pick a kebab-case slug and create `app/prototypes/<slug>/`. Every folder there must be a valid prototype: a non-kebab name, a missing `metadata.json` or invalid metadata fails the build. Next's reserved folders (`_private`, `(group)`, `[dynamic]`) are skipped.
+2. Add `metadata.json` (exact shape below), `page.tsx` and `HOW_IT_WORKS.md`.
+3. Split the code as described under "Self-contained and decomposed".
+4. If it has tunable parameters, use `ControlPanelLayout` + `SliderControl` + `usePersistentState`.
+5. Check it at 375px and at desktop width, in light and dark.
+6. Run `npm run thumbnails -- <slug>` and **look at both images**.
+7. Run `npm run verify`, then `npm run check:ui -- --no-build`. Platform checks (overflow, 44px targets, console errors) run on every prototype automatically.
+8. Stop and report: what you built, the files changed, and anything you're unsure about. See "Workflow" for git.
+
+## Rules for every prototype
+
+### Metadata
+
+Every prototype has a `metadata.json` with exactly these keys and no others:
+
+```json
+{
+  "title": "My Prototype",
+  "description": "What it does",
+  "tags": ["tag1"],
+  "createdAt": "YYYY-MM-DD",
+  "updatedAt": "ISO timestamp",
+  "hidden": false,
+  "public": false
+}
+```
+
+- **Bump `updatedAt` on every edit** to anything in the prototype's folder: run `npm run touch -- <slug>`. The gallery sorts by it, and `npm run check:metadata` fails if files changed since HEAD without a newer `updatedAt`.
+- `updatedAt` is a full ISO timestamp (`new Date().toISOString()`); `createdAt` is a date only.
+- New prototypes start with `"hidden": false, "public": false`.
+- Invalid metadata fails the build on purpose.
+
+### Documentation
+
+Every prototype has a `HOW_IT_WORKS.md`, kept current with every change. It contains:
+- **What It Does**: 1–2 sentences.
+- **Architecture**: an ASCII data-flow diagram.
+- **Frontend / API**: bullets on state, shortcuts, responsive behaviour, and request/response shapes.
+- **AI Usage** (if any model is called): model ID, why that model, how it's called, key parameters, a summary of the system prompt, and the shape of the user prompt.
+- **Key Dependencies**, **Component Tree**, **Error Handling**, **File Structure**.
+
+### Self-contained and decomposed
+
+- A prototype lives entirely in its own folder and never imports from another prototype. Shared code goes in `components/` or `lib/` only when at least two prototypes need it.
+- Never write one giant file. Keep `page.tsx` thin (~60 lines) and split out:
+  - `types.ts`: shared types
+  - `data.ts`: mock data, constants, config
+  - pure logic files (e.g. `easing.ts`, `search.ts`): testable without React or the DOM
+  - one file per meaningful UI component, named descriptively
+
+### Design system
+
+- Always use the shared components and design tokens: `bg-background`, `text-foreground`, `bg-card`, `bg-muted`, `text-muted-foreground`, `bg-primary`, `border-border`, `stroke-primary`, and so on.
+- Never hardcode colours: no `bg-black`, hex values or inline colour styles.
+- Install shadcn components only when a prototype needs one: `npx shadcn@latest add <name>`. Remove any you stop using.
+- **Check the actual component source in `components/ui/` before assuming a prop exists.** These are Base UI components, not Radix:
+  - Use the `render` prop, not `asChild`.
+  - `Slider` takes and returns arrays. Pass `value={[n]}`; a bare number renders two thumbs.
+  - shadcn defaults are often under 44px (Button `h-8`, the Sheet's built-in close button). Size them up; `ControlPanelLayout` already replaces the Sheet's close button with a 44px one.
+  - `tw-animate-css` is **not installed**. Components that use `animate-in`, `fade-in` or `zoom-in` classes (dropdown-menu, select, popover, …) will silently not animate. Rewrite them to use Base UI's `data-starting-style` / `data-ending-style` transitions (as `sheet` does), or ask the owner before re-adding the package.
+
+### Clean and minimal by default
+
+- Start from a single centred column (`max-w-2xl mx-auto`). No sidebars, split panels or tab-heavy layouts unless asked.
+- Build only what was asked for. No extra dashboards, charts or views.
+- Fewer elements is better; every element must justify itself. Use plain badges over colourful ones and no decorative icons.
+- Keep interface copy minimal. Cut captions that restate labels, and hints nobody needs.
+
+### Control panels
+
+- Anything with tunable parameters (speed, colour, size, count) gets a control panel, not scattered inputs.
+- Use `ControlPanelLayout` from `components/control-panel/`. It gives you:
+  - a side panel from `lg:` up, so the panel never covers the subject;
+  - below `lg:`, a **bottom sheet** (the default, `mobile="sheet"`) opened from a bottom bar;
+  - **Reset** and **Randomize** (both required), always visible in that bar.
+- `mobile="drawer"` (an in-flow drawer; the stage shrinks instead of being covered) is an **exception, not the rule**. Use it only when the user must watch the stage while tuning (Motion Tuner does), and say why in the prototype's HOW_IT_WORKS.md.
+- Persist settings with `usePersistentState("<slug>:<name>", DEFAULTS, sanitize)`. `sanitize` must turn any stored value, stale or corrupt, into a valid one.
+- Randomize should produce usable results, so use a tamer range than the slider limits where it helps. Randomized motion must never overshoot or bounce; manual controls may go further for deliberate experiments.
+
+### Mobile first
+
+- Everything must work at ~375px wide, with no horizontal scrolling.
+- Tap targets are at least 44×44px (`size-11`, `h-11`, `min-h-11`).
+- Below `sm:`, buttons are icon-only; labels appear from `sm:` up. Keep the accessible name at every size: `<span className="sr-only sm:not-sr-only">Label</span>` or an `aria-label`.
+- No hover-only interactions. Every hover state needs a visible touch equivalent (`active:`).
+- Code blocks wrap.
+- Modals need visible prev/next or swipe on mobile, not just keyboard shortcuts.
+
+### Light and dark mode
+
+- Design dark-first; dark is the default. Light mode, and System (follows the OS), must work too, via tokens.
+- Never hardcode a `dark` class on a page; the theme is global.
+- Use `useTheme()` / `resolvedTheme` only when behaviour, not just colour, depends on the theme (e.g. canvas or WebGL colours).
+- To switch content by theme without a flash, use CSS (`dark:hidden` / `hidden dark:block`), not JS.
+
+### Motion
+
+- Rows or sections the user adds or removes animate their height open and closed. Nothing pops in and makes the page jump; the `grid-rows-[0fr]` → `grid-rows-[1fr]` transition is the simplest way.
+- For lists that filter or reorder (like the gallery), wrap the state change in `document.startViewTransition(() => flushSync(update))` and give each item a unique `view-transition-name`. Fall back to an instant update when it's unsupported or with reduced motion. Keep text inputs on their own immediate state. See `components/gallery/gallery.tsx`.
+- Use smooth deceleration curves (`ease-out` or `cubic-bezier(0.25, 1, 0.5, 1)`), with no bouncy overshoot in UI.
+- Respect `prefers-reduced-motion` (`motion-reduce:` utilities or a `matchMedia` check).
+- Verify animations actually run by checking computed styles or `getAnimations()`. Animation utility classes silently do nothing if their CSS isn't imported.
+
+### AI-backed prototypes
+
+- Call models only server-side, through an API route under `app/api/<slug>/`. Never expose keys to the client.
+- If a model generates UI or layout, put explicit layout constraints in the system prompt (max columns, no wide tables). Defensive CSS is a backup, not the fix.
+- Parse JSON from model output defensively by extracting the first `{...}` block.
+- Wrap every API route in try/catch and return proper status codes.
+- Every API route must check authorization itself once the access layer exists (see "Access and privacy").
+
+### Storage
+
+- No databases. Use `localStorage` through `usePersistentState`, or follow the same rules yourself:
+  - wrap every `localStorage` call in try/catch;
+  - load on mount, never during server render;
+  - namespace keys per prototype (`trail:<slug>:...`).
+
+### Thumbnails
+
+- A new prototype or any visual change means regenerating that prototype's thumbnails (`npm run thumbnails -- <slug>`) in the same change.
+- A global style change means regenerating all of them (`npm run thumbnails`).
+- Look at the captured images before finishing. A stale thumbnail is worse than none.
+- Mark chrome you don't want in thumbnails (headers, toggles) with `data-thumbnail-hide`. Capture emulates reduced motion, so animated prototypes should show a sensible resting state with it on.
+- The gallery checks for thumbnails at build time, so rebuild to see new ones in a local production build. `npm run dev` picks them up straight away.
+
+### Access and privacy
+
+- Every prototype is **private by default**.
+- Make a prototype public (`"public": true`) only when the owner explicitly asks, for that specific prototype.
+- Public prototypes are served at `/p/<slug>` and render the same component. Unknown or private slugs return 404, not a login redirect, so private names don't leak.
+- When a prototype is public it **must** have both an og:image and an og:video.
+- The production password gate is not built yet (see ROADMAP.md). It is mandatory before any hosted release, and it must not rely on `proxy.ts` alone: every protected page and API route also checks authorization on the server. Do not add a temporary password or a local-only gate.
+- Thumbnails in `public/thumbnails/` are served to anyone. **Do not deploy them as-is.** Thumbnail access control (M2) must exist before any hosted release.
+
+## Workflow
+
+- **Never commit, push, open a pull request or deploy unless the owner explicitly asks.** The owner handles git. Prepare the change, then stop and report.
+- When asked to use git: work on a branch, never on `main`, and open a PR when done. The PR triggers the build check (and a preview deployment once hosting exists).
+- Before finishing, run `npm run verify` (metadata, lint, typecheck, production build) and `npm run check:ui -- --no-build`.
+- End every task with a short summary: what changed, how you checked it, and once hosting exists, the preview link so the owner can open it on their phone.
+- Record significant implementation decisions in `docs/DECISIONS.md`. `ROADMAP.md` is the central tracker; propose changes to it, but don't make them without the owner's approval.
+- When something goes wrong and gets fixed, add the lesson to this file under "Lessons". This file should grow over time.
+
+## Suggested libraries
+
+Add these only when a prototype needs them, installed at the repo root:
+- 3D / WebGL: three.js, React Three Fiber
+- Physics: Rapier, Matter.js
+- Charts: Recharts, or plain SVG for sparklines
+- Maps: MapLibre GL
+- Text layout and typography effects: `@chenglou/pretext`
+- Audio and synths: Web Audio API, Tone.js
+- AI: Anthropic SDK, server-side only
+- UI generated from JSON: json-render or similar
+- Browser automation: Playwright (already installed, for thumbnails, visual checks and demo videos)
+- Native app wrapper: Capacitor, if a prototype graduates to the App Store
+
+## Lessons
+
+- Base UI `Slider` with a numeric `value` renders two thumbs, because the shadcn wrapper falls back to `[min, max]`. Always pass an array.
+- `LayoutProps` / `PageProps` are generated globals. Run `next typegen` before `tsc` (`npm run typecheck` does this).
+- A bottom sheet that overlays the stage hides the very thing being tuned. For that case use `mobile="drawer"`; it's an exception, and the sheet stays the default.
+- `sr-only` text still appears in `innerText`. To check that something is icon-only, measure its rendered width, not its text.
+- View transitions start asynchronously. To check that one ran, await `transition.ready` before reading `document.getAnimations()`; a fixed frame or two is too early.
+- Removing `tw-animate-css` breaks shadcn components that use `animate-in` classes, without any error. Check component classes before adding one.
+- `npm ci --dry-run` still deletes `node_modules` (npm 10), even though it installs nothing. Don't use it to check the lockfile; run `npm ls` instead, or `npm ci` in a separate clone. If `eslint` or `playwright` suddenly can't be found, run `npm ci`.
