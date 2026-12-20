@@ -3,7 +3,7 @@
 The central tracker for Trail: milestones, requirements, priorities, dependencies, acceptance criteria, completed work and deferred items. **Changes need the owner's approval.**
 
 - **Sources:** the original brief ("Designers, you need a prototype playground"), especially its section 5 (Definition of Done), and the decisions in [docs/DECISIONS.md](docs/DECISIONS.md) (`D-` accepted, `C-` proposed, `P-` pending).
-- **Last updated:** 2026-12-20 (M2.1 CI in review in PR #3, with GitHub runs recorded; M2 order recorded).
+- **Last updated:** 2026-12-20 (M2.1 CI merged and complete; D-04 amended).
 
 ## Legend
 
@@ -19,7 +19,7 @@ The central tracker for Trail: milestones, requirements, priorities, dependencie
   - `A`: added by us
 - **Priority:** `P0` is needed for the milestone; `P1` is wanted for the milestone; `P2` is nice to have.
 
-The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026-12-19 as merge commit `d9310d2`. Git operations stay under the owner's control (D-04). That handover's commit, push and merge were done by Claude with the owner's explicit authorisation. The merge puts the code in `main`, but it isn't the owner's M1 sign-off: that is still the "Owner review of the foundation" row below.
+The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026-12-19 as merge commit `d9310d2`. At the time, all git operations were the owner's (D-04, since amended). That handover's commit, push and merge were done by Claude with the owner's explicit authorisation. The merge puts the code in `main`, but it isn't the owner's M1 sign-off: that is still the "Owner review of the foundation" row below.
 
 ---
 
@@ -71,7 +71,7 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 | Replay and Controls icon-only below `sm:`, with accessible names | R33, D-14 | P0 | Done | `check:ui` |
 | Light/dark themes via tokens, dark by default, with a Light / Dark / System selector | R05, D-13 | P0 | Done | `check:ui`: dark by default; Light, System (light and dark OS) and persistence |
 | Mobile pass at 375px: tap targets ≥ 44px, no horizontal overflow | R33 | P0 | Done | `check:ui` at 375px and 1280px; real-device check still open (M3) |
-| Root `CLAUDE.md` with brief sections 2 and 3, adapted to the owner-handles-git workflow | R24, R45, D-04 | P0 | Done* | Reviewed against the brief on 2026-12-17; no automated check possible |
+| Root `CLAUDE.md` with brief sections 2 and 3, adapted to the project's git workflow | R24, R45, D-04 | P0 | Done* | Reviewed against the brief on 2026-12-17; no automated check possible |
 | Repo hygiene: default favicon and boilerplate removed, `.gitattributes` (LF), `.env.example` allowed, unused `tw-animate-css` removed | C-11 | P1 | Done | `npm run verify`; `git ls-files --eol` |
 | Visual identity approved and applied (type, accent, ratio) | P-01 | P0 | In review | Style tile v1 presented; placeholder tokens in use |
 | Owner review of the foundation | — | P0 | Not started | — |
@@ -79,7 +79,7 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 ### M2: access, sharing, CI (Mon 21 – Tue 22 Dec 2026)
 
 **Order (Owner, 2026-12-20)**
-1. M2.1: CI.
+1. M2.1: CI. Done.
 2. Access-control decisions (P-03).
 3. Security implementation: the gate, `/p/<slug>` and thumbnails.
 4. The next, structurally different prototype (P-05).
@@ -127,7 +127,7 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 | Thumbnails gated like their prototype; public previews served from a public-only route. **Blocks any hosted release:** `public/thumbnails/` must not be deployed as-is | D-06, C-05 | P0 | Not started |
 | og:image for public prototypes | R21 | P1 | Not started |
 | **og:video for public prototypes: mandatory, deferred** | R22, D-07 | P2 | Deferred |
-| M2.1 CI: check:metadata against the base branch, lint, typecheck, build and `check:ui` on every PR (C-13) | R40, R41 | P0 | In review (PR #3): CI passes on GitHub and fails when `updatedAt` isn't bumped. Still needs owner review and merge |
+| M2.1 CI: check:metadata against the base branch, lint, typecheck, build and `check:ui` on every PR (C-13) | R40, R41 | P0 | Done: merged in PR #3 (`fd9d611`). Passes on GitHub, and fails when `updatedAt` isn't bumped |
 | ↳ Make the "Checks" job required on `main` | R41, D-15 | P2 | Deferred: not available for a private repo on the current GitHub plan. Manual rule until then: merge only on green CI. Revisit with P-02 |
 | Second prototype (P-05) | A1 | P0 | Not started |
 
@@ -211,10 +211,10 @@ This covers everything the brief requires or suggests, plus our additions. Rules
 | R35 | Motion: height animations, decelerating curves, reduced motion, check animations actually run | E | M1 | Done (`check:ui`: drawer, gallery view transitions, reduced motion; C-10) |
 | R36 | AI-backed prototypes: server-side calls, defensive JSON parsing, try/catch with status codes | E | — | In CLAUDE.md*; untested (no AI prototype yet) |
 | R37 | localStorage wrapped in try/catch, loaded on mount, keys namespaced | E | M1 | Done (C-08) |
-| R38 | Branch → PR → build check + preview | E | — | Adapted: the owner runs git (D-04) |
+| R38 | Branch → PR → build check + preview | E | — | Adapted: Claude opens PRs and CI checks them; the owner approves merges (D-04). Previews wait for P-02 |
 | R39 | End each task with the preview link | E | after hosting | Waiting on P-02 |
-| R40 | Lint, typecheck and build before finishing | E | M1/M2 | `npm run verify` and `npm run check:ui` exist; CI in review (M2.1) |
-| R41 | CI runs the R40 checks on every PR (GitHub Actions) | A | M2 | In review: PR #3, runs on GitHub (C-13) |
+| R40 | Lint, typecheck and build before finishing | E | M1/M2 | `npm run verify` and `npm run check:ui` exist; CI runs both on every PR (M2.1) |
+| R41 | CI runs the R40 checks on every PR (GitHub Actions) | A | M2 | Done (PR #3, C-13); GitHub-enforced merge blocking deferred (D-15) |
 | R42 | Lessons get added to the rules file | E | ongoing | CLAUDE.md has a Lessons section* |
 | R43 | Add suggested libraries only when a prototype needs one | S | ongoing | Holding |
 | R44 | One example prototype that follows every rule | E | M1 | Done* (Motion Tuner) |
@@ -327,6 +327,7 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 | 2026-12-17 | M1 foundation implemented (see the M1 table) | Claude-assisted, uncommitted | `npm run verify` passed; owner review pending |
 | 2026-12-17 | Audit fixes: shared discovery (C-09), CLI argument errors, repo hygiene (C-11), icon-only mobile buttons (D-14), gallery transitions (C-10), non-overshooting Randomize (D-12), theme selector with System (D-13), sheet default and drawer exception (D-11), `check:ui` | Claude-assisted, uncommitted | `verify` passed; `check:ui` 50/50 (latest run 2026-12-19; see Verification evidence) |
 | 2026-12-19 | M1 foundation merged into `main`: PR #1, merge commit `d9310d2` (commits `a8ccf69` foundation, `eae20a1` README fresh-machine setup and CLAUDE.md lesson) | Committed by the owner (`a8ccf69`); `eae20a1` and the merge by Claude with the owner's explicit authorisation | `verify` passed; `check:ui` 50/50 at 20:32 UTC; clean clone passed; `main` tree identical to the reviewed PR head |
+| 2026-12-20 | M2.1 CI merged into `main`: PR #3, squash commit `fd9d611` | Claude, with the owner's approval to merge | "Checks" green on the PR head `ba174d7`, whose files are identical to `main` after the merge; negative test failed as intended |
 
 ## Change log
 
@@ -341,3 +342,4 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 | 2026-12-20 | M2.1 CI recorded as in review; M2 order and the direction for P-05 added; verification evidence added | Owner approved the implementation for review, 2026-12-20; M2.1 is not complete |
 | 2026-12-20 | M2.1: PR #3 opened; GitHub runs and the negative test recorded. Still in review | Owner requested |
 | 2026-12-20 | Required "Checks" on `main` deferred in favour of a manual rule (D-15); no longer a condition for completing M2.1 | Owner decided |
+| 2026-12-20 | M2.1 marked Done after PR #3 was merged; git workflow rows updated to match the amended D-04 | Owner requested; pending owner review |
