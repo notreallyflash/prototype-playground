@@ -141,7 +141,11 @@ async function withPage(browser, options, fn) {
   }
 }
 
-async function platformChecks(browser, url, slugs) {
+async function platformChecks(browser, url, prototypes) {
+  // Public prototypes are checked at both addresses.
+  const pages = prototypes.flatMap(({ slug, metadata }) =>
+    metadata.public ? [`/prototypes/${slug}`, `/p/${slug}`] : [`/prototypes/${slug}`],
+  );
   for (const [label, viewport] of [["mobile", MOBILE], ["desktop", DESKTOP]]) {
     await withPage(browser, { viewport, hasTouch: label === "mobile" }, async (page, errors) => {
       await page.goto(url, { waitUntil: "networkidle" });
@@ -150,12 +154,12 @@ async function platformChecks(browser, url, slugs) {
       const small = await smallTargets(page);
       check(`${label}: gallery tap targets ≥ 44px`, small.length === 0, JSON.stringify(small));
 
-      for (const slug of slugs) {
-        const res = await page.goto(`${url}/prototypes/${slug}`, { waitUntil: "networkidle" });
-        check(`${label}: /prototypes/${slug} loads`, res?.ok(), String(res?.status()));
-        check(`${label}: ${slug} has no horizontal overflow`, await noOverflow(page));
+      for (const path of pages) {
+        const res = await page.goto(`${url}${path}`, { waitUntil: "networkidle" });
+        check(`${label}: ${path} loads`, res?.ok(), String(res?.status()));
+        check(`${label}: ${path} has no horizontal overflow`, await noOverflow(page));
         const smallP = await smallTargets(page);
-        check(`${label}: ${slug} tap targets ≥ 44px`, smallP.length === 0, JSON.stringify(smallP));
+        check(`${label}: ${path} tap targets ≥ 44px`, smallP.length === 0, JSON.stringify(smallP));
       }
       check(`${label}: no console errors`, errors.length === 0, errors.join(" | "));
     });
@@ -224,8 +228,11 @@ async function platformChecks(browser, url, slugs) {
   });
 
   await withPage(browser, {}, async (page) => {
-    const res = await page.goto(`${url}/prototypes/does-not-exist`);
-    check("routing: unknown prototype returns 404", res?.status() === 404, String(res?.status()));
+    const hidden = prototypes.filter((p) => !p.metadata.public).map((p) => `/p/${p.slug}`);
+    for (const path of ["/prototypes/does-not-exist", "/p/does-not-exist", ...hidden]) {
+      const res = await page.goto(`${url}${path}`);
+      check(`routing: ${path} returns 404`, res?.status() === 404, String(res?.status()));
+    }
   });
 }
 
@@ -328,7 +335,7 @@ async function main() {
   const browser = await chromium.launch();
   const version = browser.version();
   try {
-    await platformChecks(browser, url, slugs);
+    await platformChecks(browser, url, prototypes);
     if (slugs.includes("motion-tuner")) await motionTunerChecks(browser, url);
   } finally {
     await browser.close();

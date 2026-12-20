@@ -3,7 +3,7 @@
 The central tracker for Trail: milestones, requirements, priorities, dependencies, acceptance criteria, completed work and deferred items. **Changes need the owner's approval.**
 
 - **Sources:** the original brief ("Designers, you need a prototype playground"), especially its section 5 (Definition of Done), and the decisions in [docs/DECISIONS.md](docs/DECISIONS.md) (`D-` accepted, `C-` proposed, `P-` pending).
-- **Last updated:** 2026-12-20 (P-03 directions accepted; access experiments done, report in review).
+- **Last updated:** 2026-12-20 (M2.2 public routes and `prototype.tsx` in review).
 
 ## Legend
 
@@ -80,9 +80,11 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 
 **Order (Owner, 2026-12-20)**
 1. M2.1: CI. Done.
-2. Access-control decisions (P-03). Directions accepted (D-16); experiments done; final architecture in review ([report](docs/ACCESS_ARCHITECTURE.md)).
-3. Security implementation: the gate, `/p/<slug>` and thumbnails.
-4. The next, structurally different prototype (P-05).
+2. Access-control decisions (P-03). Done: D-16, D-17 ([report](docs/ACCESS_ARCHITECTURE.md)). Rate limiting waits for the host (P-02).
+3. M2.2: generated public routes and `prototype.tsx`. In review.
+4. Security implementation: the gate, authorisation checks, static files and thumbnails. Trail stays local until this is done.
+5. Hosted preview: CDN, caching and signed-out leak tests.
+6. The next, structurally different, API-backed prototype (P-05).
 
 **Must work**
 - The production gate and the public/private routes (D-06).
@@ -107,23 +109,22 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 - The security tests pass in CI and decisions P-02 to P-05 are resolved or recorded.
 
 **Dependencies and risks**
-- P-03 (access model) blocks the gate.
+- Rate limiting depends on the host (P-02).
 - P-02 (hosting) blocks any hosted check.
 - Thumbnails in `public/` conflict with D-06 (C-05). **The current `public/thumbnails/` files must not be hosted before thumbnail access control is implemented:** anything in `public/` is served to anyone, with no gate.
 - Installing Playwright in CI.
 
 **Can be deferred**
 - og:video (R22; see "Deferred and at risk").
-- Login rate limiting beyond a fixed delay.
 
 | Item | Ref | Pri | Status |
 |---|---|---|---|
-| **Production gate, mandatory before any hosted release** | R17, D-06, D-16 | P0 | Blocked on approval of the P-03 architecture |
+| **Production gate, mandatory before any hosted release** | R17, D-06, D-16 | P0 | Not started; architecture approved (D-17) |
 | ↳ `proxy.ts` gate on every route except `/p/*`, the login page and the auth route | D-06 | P0 | Not started |
 | ↳ Server-side authorisation in every protected page and API route as well (defence in depth) | D-06 | P0 | Not started |
 | ↳ Internal `/prototypes/*` stays gated even for public prototypes; only `/p/<slug>` is public | D-06 | P0 | Not started |
 | ↳ No temporary or local-only placeholder password | D-06 | P0 | Holding (nothing added) |
-| Public route `/p/<slug>`: only `"public": true`, same component, 404 otherwise | R19 | P0 | Not started |
+| M2.2 Public route `/p/<slug>`: one generated route per `"public": true` prototype, same `prototype.tsx`, 404 otherwise (D-17, C-14) | R19 | P0 | In review |
 | Thumbnails gated like their prototype; public previews served from a public-only route. **Blocks any hosted release:** `public/thumbnails/` must not be deployed as-is | D-06, C-05 | P0 | Not started |
 | og:image for public prototypes | R21 | P1 | Not started |
 | **og:video for public prototypes: mandatory, deferred** | R22, D-07 | P2 | Deferred |
@@ -190,9 +191,9 @@ This covers everything the brief requires or suggests, plus our additions. Rules
 | R14 | Capture script: production build, headless browser, light and dark | E | M1 | Done* |
 | R15 | Capture modes: one, several, missing only | E | M1 | Done* |
 | R16 | Re-capture on visual change; review images before committing (process rule) | E | M1 | In CLAUDE.md* |
-| R17 | Password gate in production (proxy, login page, auth route) | E | M2 | Blocked on P-03 |
+| R17 | Password gate in production (proxy, login page, auth route) | E | M2 | Not started; architecture approved (D-17) |
 | R18 | Private by default; `"public": true` flag | E | M1/M2 | Flag in schema; enforcement in M2 |
-| R19 | `/p/<slug>` renders the same component; private or unknown slugs return 404 | E | M2 | Not started |
+| R19 | `/p/<slug>` renders the same component; private or unknown slugs return 404 | E | M2 | In review (M2.2) |
 | R20 | A prototype is made public only when the owner asks for that specific one | E | M1 | In CLAUDE.md* |
 | R21 | og:image for public prototypes | E | M2 | Not started |
 | R22 | **og:video for public prototypes** | E | M2/M3 | **Deferred, still mandatory** (D-07) |
@@ -308,7 +309,7 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 
 - **P-01:** visual identity (type pair, accent, thumbnail ratio). Blocks final tokens in M1.
 - **P-02:** hosting provider and account, personal or company; preview deploys per PR.
-- **P-03:** final access architecture. The model is decided (D-16: shared password for v1); the mechanism awaits approval ([report](docs/ACCESS_ARCHITECTURE.md)). Blocks M2.
+- **P-03:** decided (D-16, D-17), except rate limiting, which depends on P-02.
 - **P-04:** how og:video is produced and where it's stored.
 - **P-05:** the second prototype. Direction set (Owner, 2026-12-20): structurally different, after the access work. Which one is still open.
 
@@ -343,4 +344,5 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 | 2026-12-20 | M2.1: PR #3 opened; GitHub runs and the negative test recorded. Still in review | Owner requested |
 | 2026-12-20 | Required "Checks" on `main` deferred in favour of a manual rule (D-15); no longer a condition for completing M2.1 | Owner decided |
 | 2026-12-20 | M2.1 marked Done after PR #3 was merged; git workflow rows updated to match the amended D-04 | Owner approved (PR #4) |
-| 2026-12-20 | P-03 directions recorded (D-16); access experiments and report added; no implementation | Owner requested; pending owner review |
+| 2026-12-20 | P-03 directions recorded (D-16); access experiments and report added; no implementation | Owner approved (PR #5) |
+| 2026-12-20 | Access architecture approved (D-17); M2.2 added and in review; M2 order extended with the hosted preview; P-05 is now API-backed | Owner decided; M2.2 pending owner review |
