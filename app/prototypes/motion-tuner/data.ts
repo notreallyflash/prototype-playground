@@ -30,4 +30,3 @@ export const Y_RANGE: Range = { min: -0.5, max: 1.5, step: 0.01 };
  */
 export const RANDOM_DURATION: Pick<Range, "min" | "max"> = { min: 200, max: 1600 };
 export const RANDOM_Y: Pick<Range, "min" | "max"> = { min: 0, max: 1 };
-// Temporary: proves CI rejects an edit without a new updatedAt.
