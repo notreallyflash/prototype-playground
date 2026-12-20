@@ -3,7 +3,7 @@
 The central tracker for Trail: milestones, requirements, priorities, dependencies, acceptance criteria, completed work and deferred items. **Changes need the owner's approval.**
 
 - **Sources:** the original brief ("Designers, you need a prototype playground"), especially its section 5 (Definition of Done), and the decisions in [docs/DECISIONS.md](docs/DECISIONS.md) (`D-` accepted, `C-` proposed, `P-` pending).
-- **Last updated:** 2026-12-20 (M2.1 CI merged and complete; D-04 amended).
+- **Last updated:** 2026-12-20 (P-03 directions accepted; access experiments done, report in review).
 
 ## Legend
 
@@ -80,7 +80,7 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 
 **Order (Owner, 2026-12-20)**
 1. M2.1: CI. Done.
-2. Access-control decisions (P-03).
+2. Access-control decisions (P-03). Directions accepted (D-16); experiments done; final architecture in review ([report](docs/ACCESS_ARCHITECTURE.md)).
 3. Security implementation: the gate, `/p/<slug>` and thumbnails.
 4. The next, structurally different prototype (P-05).
 
@@ -118,7 +118,7 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 
 | Item | Ref | Pri | Status |
 |---|---|---|---|
-| **Production gate, mandatory before any hosted release** | R17, D-06 | P0 | Blocked on P-03 |
+| **Production gate, mandatory before any hosted release** | R17, D-06, D-16 | P0 | Blocked on approval of the P-03 architecture |
 | ↳ `proxy.ts` gate on every route except `/p/*`, the login page and the auth route | D-06 | P0 | Not started |
 | ↳ Server-side authorisation in every protected page and API route as well (defence in depth) | D-06 | P0 | Not started |
 | ↳ Internal `/prototypes/*` stays gated even for public prototypes; only `/p/<slug>` is public | D-06 | P0 | Not started |
@@ -308,7 +308,7 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 
 - **P-01:** visual identity (type pair, accent, thumbnail ratio). Blocks final tokens in M1.
 - **P-02:** hosting provider and account, personal or company; preview deploys per PR.
-- **P-03:** final access model (shared password, SSO or per-person) and gate mechanism. Blocks M2.
+- **P-03:** final access architecture. The model is decided (D-16: shared password for v1); the mechanism awaits approval ([report](docs/ACCESS_ARCHITECTURE.md)). Blocks M2.
 - **P-04:** how og:video is produced and where it's stored.
 - **P-05:** the second prototype. Direction set (Owner, 2026-12-20): structurally different, after the access work. Which one is still open.
 
@@ -342,4 +342,5 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 | 2026-12-20 | M2.1 CI recorded as in review; M2 order and the direction for P-05 added; verification evidence added | Owner approved the implementation for review, 2026-12-20; M2.1 is not complete |
 | 2026-12-20 | M2.1: PR #3 opened; GitHub runs and the negative test recorded. Still in review | Owner requested |
 | 2026-12-20 | Required "Checks" on `main` deferred in favour of a manual rule (D-15); no longer a condition for completing M2.1 | Owner decided |
-| 2026-12-20 | M2.1 marked Done after PR #3 was merged; git workflow rows updated to match the amended D-04 | Owner requested; pending owner review |
+| 2026-12-20 | M2.1 marked Done after PR #3 was merged; git workflow rows updated to match the amended D-04 | Owner approved (PR #4) |
+| 2026-12-20 | P-03 directions recorded (D-16); access experiments and report added; no implementation | Owner requested; pending owner review |

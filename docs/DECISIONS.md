@@ -134,6 +134,25 @@ Each entry covers: context, the decision, alternatives considered, reasoning, an
 - **Alternatives:** GitHub Pro; moving the repository to a company organisation on a paid plan. Making the repository public was ruled out, because it would expose private prototypes.
 - **Trade-offs:** Nothing stops a mistaken merge. Revisit when the hosting and account decision (P-02) is made, or when more people can merge.
 
+### D-16: Access-control directions for v1
+- **Status:** Accepted as directions (Owner, 2026-12-20). The final architecture still needs approval (P-03). Nothing is implemented.
+- **Context:** D-06 makes a production gate mandatory. P-03 asked how it should work.
+- **Decision:**
+
+  | Area | Direction |
+  |---|---|
+  | Authentication | Shared password for v1, designed so SSO can replace it |
+  | Session | Seven days, signed `HttpOnly` cookie |
+  | Failed sign-ins | Real rate limiting, not only a fixed delay |
+  | Production gate | Always on; fails closed if secrets are missing |
+  | Authorisation | Checked in the proxy, and independently in pages, API routes and data access |
+  | Public prototypes | A separate `/p/<slug>` route that checks the public flag itself |
+  | Thumbnails | Protected delivery for private prototypes |
+  | Private code | To be tested before the final architecture is chosen |
+
+- **Alternatives:** Individual accounts or SSO from the start; a fixed delay instead of rate limiting; the signed-header rewrite for `/p/<slug>`.
+- **Trade-offs:** A shared password can't show who signed in or remove one person. Rate limiting needs shared state, so it depends on the host (P-02).
+
 ---
 
 ## Proposed (made during implementation, awaiting owner review)
@@ -246,7 +265,9 @@ The theme decision was accepted with a System option; see D-13.
   - `/p/<slug>` rewrites to the internal route with a signed, slug-specific "public surface" header. Without it, a request is treated as internal and needs a session.
   - Thumbnails are served through an authorised route rather than from `public/`.
   - Public OG assets come from a public-only route.
-- **Constraints already accepted:** D-06.
+- **Constraints already accepted:** D-06 and D-16.
+- **Experiments (2026-12-20):** done; see [ACCESS_ARCHITECTURE.md](ACCESS_ARCHITECTURE.md). They support a deny-by-default gate that also covers static files, and one route file per public prototype in place of the signed header proposed above.
+- **Still needed:** the owner's approval of the final architecture.
 
 ### P-04: How og:video is produced and stored
 - **Options:**
