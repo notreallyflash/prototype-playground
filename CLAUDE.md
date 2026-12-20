@@ -19,7 +19,8 @@ npm run dev                      local dev server
 npm run verify                   check:metadata + lint + typecheck + build (run before finishing)
 npm run check:ui                 browser checks on a production build (add -- --no-build to reuse the last build)
 npm run touch -- <slug>          bump updatedAt for a prototype
-npm run check:metadata           validate every metadata.json + updatedAt bump check
+npm run check:metadata           validate every metadata.json + updatedAt bump check (add -- --base origin/main for the whole branch)
+npm run test:metadata            tests for check:metadata, in throwaway git repos
 npm run thumbnails -- <slug>     capture light/dark thumbnails (also: several slugs, --only a,b, --missing, --no-build, --port)
 ```
 
@@ -76,7 +77,7 @@ Every prototype has a `metadata.json` with exactly these keys and no others:
 }
 ```
 
-- **Bump `updatedAt` on every edit** to anything in the prototype's folder: run `npm run touch -- <slug>`. The gallery sorts by it, and `npm run check:metadata` fails if files changed since HEAD without a newer `updatedAt`.
+- **Bump `updatedAt` on every edit** to anything in the prototype's folder: run `npm run touch -- <slug>`. The gallery sorts by it, and `npm run check:metadata` fails if files changed since HEAD without a newer `updatedAt`. CI makes the same check against the PR's base branch.
 - `updatedAt` is a full ISO timestamp (`new Date().toISOString()`); `createdAt` is a date only.
 - New prototypes start with `"hidden": false, "public": false`.
 - Invalid metadata fails the build on purpose.
@@ -187,7 +188,7 @@ Every prototype has a `HOW_IT_WORKS.md`, kept current with every change. It cont
 ## Workflow
 
 - **Never commit, push, open a pull request or deploy unless the owner explicitly asks.** The owner handles git. Prepare the change, then stop and report.
-- When asked to use git: work on a branch, never on `main`, and open a PR when done. The PR triggers the build check (and a preview deployment once hosting exists).
+- When asked to use git: work on a branch, never on `main`, and open a PR when done. The PR triggers CI (`.github/workflows/ci.yml`): metadata against the base branch, `verify` and `check:ui` (and a preview deployment once hosting exists).
 - Before finishing, run `npm run verify` (metadata, lint, typecheck, production build) and `npm run check:ui -- --no-build`.
 - End every task with a short summary: what changed, how you checked it, and once hosting exists, the preview link so the owner can open it on their phone.
 - Record significant implementation decisions in `docs/DECISIONS.md`. `ROADMAP.md` is the central tracker; propose changes to it, but don't make them without the owner's approval.
@@ -215,4 +216,5 @@ Add these only when a prototype needs them, installed at the repo root:
 - `sr-only` text still appears in `innerText`. To check that something is icon-only, measure its rendered width, not its text.
 - View transitions start asynchronously. To check that one ran, await `transition.ready` before reading `document.getAnimations()`; a fixed frame or two is too early.
 - Removing `tw-animate-css` breaks shadcn components that use `animate-in` classes, without any error. Check component classes before adding one.
+- A check that compares with `HEAD` always passes in CI, where nothing is uncommitted. Compare with the base branch, and fail (don't skip) if it can't be found.
 - `npm ci --dry-run` still deletes `node_modules` (npm 10), even though it installs nothing. Don't use it to check the lockfile; run `npm ls` instead, or `npm ci` in a separate clone. If `eslint` or `playwright` suddenly can't be found, run `npm ci`.

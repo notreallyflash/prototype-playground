@@ -197,6 +197,17 @@ The theme decision was accepted with a System option; see D-13.
   - `tw-animate-css` removed, because no installed component uses it.
 - **Trade-offs:** The app has no favicon until P-01 provides one. **shadcn components that use `animate-in` / `fade-in` classes (dropdown-menu, select, popover, …) need `tw-animate-css` back, or have to be rewritten to use Base UI's `data-starting-style` transitions.** CLAUDE.md warns about this.
 
+### C-13: CI runs on pull requests only, with no secrets
+- **Who:** Claude, 2026-12-20 (task M2.1, requested by the owner).
+- **Context:** M2 needs every PR checked (R40, R41). `check:metadata` compared files with `HEAD`, so on a clean CI checkout the `updatedAt` check could never fail.
+- **Decision:**
+  - One GitHub Actions job runs `test:metadata`, `check:metadata` against the base branch, `verify` and `check:ui`, on Node 22.
+  - `check:metadata` takes `--base <ref>` and compares with the point where the branch left it. A base that can't be resolved is an error, not a skip. Without `--base` it still compares with `HEAD`.
+  - In CI the base is `HEAD^1`: GitHub checks out the PR merged into its base branch, so the first parent is the base.
+  - The job uses `pull_request` (never `pull_request_target`), a read-only token and no secrets. Actions are pinned to commit hashes.
+- **Alternatives:** Parallel jobs (each would install and build again); fetching the full history to diff against `origin/main`.
+- **Trade-offs:** Steps run one after another, so the first failure hides later ones. Pinned actions have to be updated by hand. Merging is only blocked once the owner makes the "Checks" job required in GitHub's settings.
+
 ---
 
 ## Pending (owner input needed)
@@ -236,3 +247,4 @@ The theme decision was accepted with a System option; see D-13.
 - **Options:**
   - Motion Tuner springs. Listed as a candidate, but they extend the existing prototype rather than testing independence.
   - A structurally different prototype, such as product UI with a protected API route and mock data. Claude recommends this, because it also exercises D-06.
+- **Direction (Owner, 2026-12-20):** a structurally different prototype, built after the access work. Which one is still open.
