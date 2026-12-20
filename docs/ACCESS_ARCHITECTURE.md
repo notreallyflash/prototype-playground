@@ -34,10 +34,10 @@
 
 | Signed-out requests | Page checks only | Docs example (static files open) | Deny by default + allowlist |
 |---|---|---|---|
-| Responses that leaked | 129 | 47 | **0** |
+| Responses that leaked | 129 | 43 (47 with a warm image cache) | **0** |
 | Private code, data, CSS, images | Leaked | **Leaked** | Blocked |
 | Thumbnails in `public/` | Leaked | Blocked directly | Blocked |
-| Thumbnails through `/_next/image` | Leaked | Leaked once cached | Blocked |
+| Thumbnails through `/_next/image` | Leaked | Leaked only with a warm cache | Blocked |
 | Private title and description | Leaked | Blocked | Blocked |
 | Manifests and server files | No leak | No leak | Blocked |
 | Forged headers, cookies and paths | No new leak | No new leak | No leak |
@@ -49,7 +49,7 @@ In the third design, the gate refuses everything unless there is a session or th
 1. **Static files are not private by default.** Their names are hard to guess, but anyone who has one can fetch it.
 2. **A page check alone leaks titles.** A prototype with a fixed `metadata` export sent its title and description in the 404 response. The check must also run in `generateMetadata`.
 3. **A forgotten page check is silent.** Motion Tuner was left without one, and nothing failed. This needs an automated check.
-4. **The image optimizer is a side door.** Once it had cached a private thumbnail, it served it without a session when the gate skipped `/_next/image`.
+4. **The image optimizer is a side door.** With an empty cache, the docs pattern refused private thumbnails. Once the cache held one (in the test, filled by an ungated server sharing the build folder), it was served without a session, because that gate skips `/_next/image`.
 5. **Static files are marked publicly cacheable for a year.** A shared cache could hand private files to others. The gate can replace that header: it returned `private, max-age=3600`.
 6. **Source maps contain original source, comments included.** They are off by default (no `.map` files) and must stay off in production.
 7. **Missing secrets failed closed, but untidily.** No private content was served, but a request with a session cookie got a 500 instead of a refusal.

@@ -189,7 +189,7 @@ Every prototype has a `HOW_IT_WORKS.md`, kept current with every change. It cont
 
 - **Claude handles routine git (D-04):** branches, worktrees, commits, pushes, PRs, watching CI and ordinary merge conflicts. Other agents prepare the change, then stop and report.
 - **Ask the owner first, every time:** merging into `main`, deploying, force-pushing or rewriting shared history, changing a security decision, installing tools.
-- Check `git status` and review the staged changes before every commit. Commit with the owner's identity from earlier commits, without changing global git config. Never overwrite or discard work you didn't make, including in other worktrees.
+- Check `git status` and review the staged changes before every commit. Commit with the owner's identity from earlier commits, without changing global git config. Never add AI attribution (`Co-Authored-By`, "Generated with") to commits, PRs or merge messages. Never overwrite or discard work you didn't make, including in other worktrees.
 - Work on a branch, never on `main`, and open a PR when done. The PR triggers CI (`.github/workflows/ci.yml`): metadata against the base branch, `verify` and `check:ui` (and a preview deployment once hosting exists).
 - Never merge into `main` unless the "Checks" job is green on the PR's latest commit. GitHub can't enforce this on the current plan, so check it by hand (D-15).
 - Before finishing, run `npm run verify` (metadata, lint, typecheck, production build) and `npm run check:ui -- --no-build`.
