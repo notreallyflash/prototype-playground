@@ -189,6 +189,7 @@ Every prototype has a `HOW_IT_WORKS.md`, kept current with every change. It cont
 
 - **Never commit, push, open a pull request or deploy unless the owner explicitly asks.** The owner handles git. Prepare the change, then stop and report.
 - When asked to use git: work on a branch, never on `main`, and open a PR when done. The PR triggers CI (`.github/workflows/ci.yml`): metadata against the base branch, `verify` and `check:ui` (and a preview deployment once hosting exists).
+- Never merge into `main` unless the "Checks" job is green on the PR's latest commit. GitHub can't enforce this on the current plan, so check it by hand (D-15).
 - Before finishing, run `npm run verify` (metadata, lint, typecheck, production build) and `npm run check:ui -- --no-build`.
 - End every task with a short summary: what changed, how you checked it, and once hosting exists, the preview link so the owner can open it on their phone.
 - Record significant implementation decisions in `docs/DECISIONS.md`. `ROADMAP.md` is the central tracker; propose changes to it, but don't make them without the owner's approval.

@@ -127,8 +127,8 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 | Thumbnails gated like their prototype; public previews served from a public-only route. **Blocks any hosted release:** `public/thumbnails/` must not be deployed as-is | D-06, C-05 | P0 | Not started |
 | og:image for public prototypes | R21 | P1 | Not started |
 | **og:video for public prototypes: mandatory, deferred** | R22, D-07 | P2 | Deferred |
-| M2.1 CI: check:metadata against the base branch, lint, typecheck, build and `check:ui` on every PR (C-13) | R40, R41 | P0 | In review (PR #3): CI passes on GitHub and fails when `updatedAt` isn't bumped. Still needs owner review and merge, and the required check below |
-| ↳ Make the "Checks" job required on `main` (owner, GitHub settings) | R41 | P0 | Not started |
+| M2.1 CI: check:metadata against the base branch, lint, typecheck, build and `check:ui` on every PR (C-13) | R40, R41 | P0 | In review (PR #3): CI passes on GitHub and fails when `updatedAt` isn't bumped. Still needs owner review and merge |
+| ↳ Make the "Checks" job required on `main` | R41, D-15 | P2 | Deferred: not available for a private repo on the current GitHub plan. Manual rule until then: merge only on green CI. Revisit with P-02 |
 | Second prototype (P-05) | A1 | P0 | Not started |
 
 ### M3: testing and handover (Wed 23 Dec 2026; Thu 24 Dec is a buffer only)
@@ -340,3 +340,4 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 | 2026-12-19 | Post-merge update: state statement now records PR #1 merged into `main` (`d9310d2`); clean-clone and pre-merge runs added to Verification evidence; merge added to the Completed log. Historical results unchanged; no real-device testing claimed | Owner requested |
 | 2026-12-20 | M2.1 CI recorded as in review; M2 order and the direction for P-05 added; verification evidence added | Owner approved the implementation for review, 2026-12-20; M2.1 is not complete |
 | 2026-12-20 | M2.1: PR #3 opened; GitHub runs and the negative test recorded. Still in review | Owner requested |
+| 2026-12-20 | Required "Checks" on `main` deferred in favour of a manual rule (D-15); no longer a condition for completing M2.1 | Owner decided |

@@ -122,6 +122,13 @@ Each entry covers: context, the decision, alternatives considered, reasoning, an
 - **Decision:** Replay and the mobile Controls trigger show only their icon below `sm:` and add the label from `sm:` up. The label stays in the DOM as `sr-only`, so the accessible name is the same at every size. The drawer's chevron also appears only from `sm:` up.
 - **Verified by:** `check:ui`, which measures visible width rather than DOM text.
 
+### D-15: Merging only on green CI is a manual rule for now
+- **Status:** Accepted (Owner, 2026-12-20).
+- **Context:** GitHub can block merges when CI fails, but not for a private repository on the current plan. A PR with a failing "Checks" job can still be merged.
+- **Decision:** Nobody merges into `main` unless "Checks" is green on the PR's latest commit, and the owner approves every merge. Enforcing this in GitHub is deferred.
+- **Alternatives:** GitHub Pro; moving the repository to a company organisation on a paid plan. Making the repository public was ruled out, because it would expose private prototypes.
+- **Trade-offs:** Nothing stops a mistaken merge. Revisit when the hosting and account decision (P-02) is made, or when more people can merge.
+
 ---
 
 ## Proposed (made during implementation, awaiting owner review)
@@ -206,7 +213,7 @@ The theme decision was accepted with a System option; see D-13.
   - In CI the base is `HEAD^1`: GitHub checks out the PR merged into its base branch, so the first parent is the base.
   - The job uses `pull_request` (never `pull_request_target`), a read-only token and no secrets. Actions are pinned to commit hashes.
 - **Alternatives:** Parallel jobs (each would install and build again); fetching the full history to diff against `origin/main`.
-- **Trade-offs:** Steps run one after another, so the first failure hides later ones. Pinned actions have to be updated by hand. Merging is only blocked once the owner makes the "Checks" job required in GitHub's settings.
+- **Trade-offs:** Steps run one after another, so the first failure hides later ones. Pinned actions have to be updated by hand. GitHub doesn't block merging when CI fails; see D-15.
 
 ---
 
