@@ -3,7 +3,7 @@
 The central tracker for Trail: milestones, requirements, priorities, dependencies, acceptance criteria, completed work and deferred items. **Changes need the owner's approval.**
 
 - **Sources:** the original brief ("Designers, you need a prototype playground"), especially its section 5 (Definition of Done), and the decisions in [docs/DECISIONS.md](docs/DECISIONS.md) (`D-` accepted, `C-` proposed, `P-` pending).
-- **Last updated:** 2026-12-20 (M2.1 CI built on `chore/m2-ci`, in review; M2 order recorded).
+- **Last updated:** 2026-12-20 (M2.1 CI in review in PR #3, with GitHub runs recorded; M2 order recorded).
 
 ## Legend
 
@@ -127,7 +127,7 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 | Thumbnails gated like their prototype; public previews served from a public-only route. **Blocks any hosted release:** `public/thumbnails/` must not be deployed as-is | D-06, C-05 | P0 | Not started |
 | og:image for public prototypes | R21 | P1 | Not started |
 | **og:video for public prototypes: mandatory, deferred** | R22, D-07 | P2 | Deferred |
-| M2.1 CI: check:metadata against the base branch, lint, typecheck, build and `check:ui` on every PR (C-13) | R40, R41 | P0 | In review: approved for review (Owner, 2026-12-20); tested locally, not yet run on GitHub |
+| M2.1 CI: check:metadata against the base branch, lint, typecheck, build and `check:ui` on every PR (C-13) | R40, R41 | P0 | In review (PR #3): CI passes on GitHub and fails when `updatedAt` isn't bumped. Still needs owner review and merge, and the required check below |
 | ↳ Make the "Checks" job required on `main` (owner, GitHub settings) | R41 | P0 | Not started |
 | Second prototype (P-05) | A1 | P0 | Not started |
 
@@ -214,7 +214,7 @@ This covers everything the brief requires or suggests, plus our additions. Rules
 | R38 | Branch → PR → build check + preview | E | — | Adapted: the owner runs git (D-04) |
 | R39 | End each task with the preview link | E | after hosting | Waiting on P-02 |
 | R40 | Lint, typecheck and build before finishing | E | M1/M2 | `npm run verify` and `npm run check:ui` exist; CI in review (M2.1) |
-| R41 | CI runs the R40 checks on every PR (GitHub Actions) | A | M2 | In review: not yet run on GitHub (C-13) |
+| R41 | CI runs the R40 checks on every PR (GitHub Actions) | A | M2 | In review: PR #3, runs on GitHub (C-13) |
 | R42 | Lessons get added to the rules file | E | ongoing | CLAUDE.md has a Lessons section* |
 | R43 | Add suggested libraries only when a prototype needs one | S | ongoing | Holding |
 | R44 | One example prototype that follows every rule | E | M1 | Done* (Motion Tuner) |
@@ -257,7 +257,10 @@ Recorded runs (Node 22.23.5, Windows 11). Runs up to 2026-12-19 20:13 UTC used t
 | 2026-12-19 | `npm run verify` on the PR #1 head content (`eae20a1`: foundation plus README setup and a CLAUDE.md lesson) | Passed: metadata OK (1 prototype), lint clean, types OK, production build OK |
 | 2026-12-19 (20:32 UTC) | `npm run check:ui` (with its own build) on the same content | Passed: 50/50 checks, Chromium 160.0.8195.19 (headless), viewports 375×740 and 1280×800. `main` after the merge (`d9310d2`) has the identical tree |
 | 2026-12-20 (09:37 UTC) | M2.1 on `chore/m2-ci` (uncommitted): `npm run test:metadata`, `npm run verify`, `npm run check:ui -- --no-build` | Passed: 13/13 metadata tests (6 of them fail against the old script, as intended), verify OK, 50/50 checks |
-| 2026-12-20 (09:38 UTC) | Local rehearsal of `ci.yml`: its own commands, in a throwaway depth-2 clone of a PR merge commit, starting from `npm ci` | Passed on Windows, except `playwright install --with-deps`, which was skipped. **Not yet run on GitHub or on Linux** |
+| 2026-12-20 (09:38 UTC) | Local rehearsal of `ci.yml`: its own commands, in a throwaway depth-2 clone of a PR merge commit, starting from `npm ci` | Passed on Windows, except `playwright install --with-deps`, which was skipped. Linux and that step were first covered by the GitHub runs below |
+| 2026-12-20 (10:01 UTC) | GitHub Actions on PR #3, `fa7bdfc` ([run](https://github.com/notreallyflash/prototype-playground/actions/runs/50610579923)), Ubuntu 24.04 | Passed, every step: 13/13 metadata tests, verify OK, 50/50 `check:ui` |
+| 2026-12-20 (10:02 UTC) | Negative test on GitHub, `bea704b` ([run](https://github.com/notreallyflash/prototype-playground/actions/runs/50610819487)): a temporary Motion Tuner edit without a new `updatedAt` | Failed as intended, at "Metadata, compared with the base branch", naming `motion-tuner` |
+| 2026-12-20 (10:04 UTC) | Edit reverted, `8689aea` ([run](https://github.com/notreallyflash/prototype-playground/actions/runs/50610896253)) | Passed, every step; files identical to `fa7bdfc` |
 
 **The six checks added since the earlier 44/44 run** (same date; superseded by the 50/50 run at 11:54 UTC):
 - **Theme selector (+3):**
@@ -336,3 +339,4 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 | 2026-12-19 | Pre-sync review: verification re-run and recorded; header updated; Completed log points to the latest 50/50 run, with 44/44 kept as a historical row in the verification table; stub README replaced (not a roadmap change, noted here for the record) | Owner requested; pending owner review |
 | 2026-12-19 | Post-merge update: state statement now records PR #1 merged into `main` (`d9310d2`); clean-clone and pre-merge runs added to Verification evidence; merge added to the Completed log. Historical results unchanged; no real-device testing claimed | Owner requested |
 | 2026-12-20 | M2.1 CI recorded as in review; M2 order and the direction for P-05 added; verification evidence added | Owner approved the implementation for review, 2026-12-20; M2.1 is not complete |
+| 2026-12-20 | M2.1: PR #3 opened; GitHub runs and the negative test recorded. Still in review | Owner requested |
