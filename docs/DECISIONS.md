@@ -39,13 +39,18 @@ Each entry covers: context, the decision, alternatives considered, reasoning, an
 - **Reasoning:** Unused components are code nobody reviews, but agents still read them and may reach for them. Installing one takes a single command, so the setup cost is small.
 - **Trade-offs:** An agent building a prototype sometimes has to run `npx shadcn add <component>` first. CLAUDE.md covers this.
 
-### D-04: Git operations stay under the owner's control
-- **Status:** Accepted (Owner, 2026-12-17). **Adapts brief section 3**, where agents branch, push and open PRs themselves.
+### D-04: Claude handles routine git; the owner controls what reaches `main`
+- **Status:** Accepted (Owner, 2026-12-17); amended (Owner, 2026-12-20). **Adapts brief section 3**, where agents branch, push and open PRs themselves.
 - **Context:** The owner stays responsible for product decisions, review, testing and approval. Claude is a development partner.
-- **Decision:** Claude and other agents prepare changes in the working tree and stop there. The owner does every commit, push, PR and deployment. CLAUDE.md keeps the brief's workflow but only runs it when the owner explicitly asks. Destructive actions need explicit approval.
+- **Decision (since 2026-12-20):**
+  - Claude may create branches and worktrees, stage, commit, push, create and update PRs, watch CI and resolve ordinary merge conflicts without asking.
+  - Merging into `main`, deploying, force-pushing, rewriting shared history and changing security decisions each need the owner's explicit approval, every time.
+  - Commits use the owner's git identity, set per commit. Unrelated work is never overwritten or discarded.
+  - Other agents still prepare changes and stop.
+- **Original decision (2026-12-17 to 2026-12-20):** Claude and other agents prepared changes in the working tree and stopped there. The owner did every commit, push, PR and deployment.
 - **Alternatives:** The brief's fully agent-driven workflow, where the agent branches, pushes and opens a PR, which gives a preview link straight away.
 - **Reasoning:** For a tool being considered for company use, a human gate on what enters the repository is worth more than speed right now.
-- **Trade-offs:** Slower than the brief's "ask from your phone, get a preview link" loop. That loop is the brief's main selling point, so it should be revisited once the foundation is trusted.
+- **Trade-offs:** Commits by Claude carry the owner's name, so the `Co-Authored-By` line is what tells them apart. Still slower than the brief's "ask from your phone, get a preview link" loop, because merges wait for the owner and previews wait for hosting (D-05).
 
 ### D-05: Build locally before hosting
 - **Status:** Accepted (Owner, 2026-12-17). Hosting provider and account are still open (P-02).
