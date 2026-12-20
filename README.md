@@ -30,6 +30,13 @@ npm run verify                    # metadata, lint, typecheck, production build
 npm run check:ui -- --no-build    # browser checks against that build
 ```
 
+Every pull request runs the same checks in GitHub Actions (`.github/workflows/ci.yml`), and compares `updatedAt` with the base branch. To run that comparison yourself:
+
+```
+git fetch origin
+npm run check:metadata -- --base origin/main
+```
+
 ## Where things are documented
 
 - [CLAUDE.md](CLAUDE.md): the rules for building a prototype, the commands and the folder structure. Agents and people both start here.

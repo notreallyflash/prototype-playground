@@ -1,0 +1,49 @@
+# Checks every pull request. No secrets, no deployment.
+name: CI
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      # Checks out the PR merged into its base branch. Depth 2 includes that
+      # commit's first parent, HEAD^1, which is the base branch.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Metadata check tests
+        run: npm run test:metadata
+
+      - name: Metadata, compared with the base branch
+        run: npm run check:metadata -- --base HEAD^1
+
+      - name: Metadata, lint, types and build
+        run: npm run verify
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser checks
+        run: npm run check:ui -- --no-build
