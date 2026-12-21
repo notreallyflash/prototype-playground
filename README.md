@@ -26,7 +26,7 @@ Use `npm ci` on a fresh clone. `npm install` also works, but it can rewrite `pac
 To run the production build as it will be hosted, with the sign-in gate on:
 
 ```
-npm run password                  # type a long shared password; prints two lines
+npm run password                  # generates the shared password (shown once) and two lines
                                   # put both lines in .env.local (never commit it)
 npm run build
 npm start                         # http://localhost:3000, this computer only

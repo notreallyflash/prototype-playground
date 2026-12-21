@@ -12,6 +12,7 @@ export const metadata: Metadata = { title: "Sign in", robots: { index: false } }
 const MESSAGES: Record<string, string> = {
   invalid: "That password isn't right.",
   rate: "Too many attempts. Wait a few minutes, then try again.",
+  busy: "Too many sign-ins right now. Wait a moment, then try again.",
 };
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {

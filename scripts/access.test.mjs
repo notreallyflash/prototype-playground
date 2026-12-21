@@ -14,7 +14,7 @@ import {
   verifyPassword,
   verifySession,
 } from "../lib/access/core.mjs";
-import { clientKey, MemoryRateLimiter } from "../lib/access/rate-limit.mjs";
+import { clientKey, SignInLimiter } from "../lib/access/rate-limit.mjs";
 
 const SECRET = "s".repeat(32);
 
@@ -72,41 +72,67 @@ describe("passwords and configuration", () => {
 });
 
 describe("rate limiting", () => {
-  const limits = { perClient: { max: 3, windowMs: 1000 }, overall: { max: 5, windowMs: 1000 } };
+  const limits = { global: { burst: 3, perSecond: 1 }, perClient: { maxFailures: 2, windowMs: 1000 } };
 
-  test("per client, then a fresh window", () => {
+  test("the global throttle refills in seconds; it never locks anyone out for long", () => {
     let now = 0;
-    const limiter = new MemoryRateLimiter({ limits, now: () => now });
-    for (let i = 0; i < 3; i++) assert.equal(limiter.hit("a").allowed, true);
-    assert.deepEqual(limiter.hit("a"), { allowed: false, retryAfterSeconds: 1 });
+    const limiter = new SignInLimiter({ limits, now: () => now });
+    for (let i = 0; i < 3; i++) assert.equal(limiter.begin(null).allowed, true);
+    assert.deepEqual(limiter.begin(null), { allowed: false, reason: "busy", retryAfterSeconds: 1 });
     now = 1000;
-    assert.equal(limiter.hit("a").allowed, true);
+    assert.equal(limiter.begin(null).allowed, true, "one second later");
   });
 
-  test("all clients together, so a forged client key doesn't help", () => {
-    const limiter = new MemoryRateLimiter({ limits, now: () => 0 });
-    for (let i = 0; i < 5; i++) assert.equal(limiter.hit(`ip-${i}`).allowed, true);
-    assert.equal(limiter.hit("ip-new").allowed, false);
+  test("no global lockout: a thousand failures from other clients don't block a new one", () => {
+    let now = 0;
+    const limiter = new SignInLimiter({ now: () => now });
+    for (let i = 0; i < 1000; i++) {
+      now += 250;
+      if (limiter.begin(`attacker-${i}`).allowed) limiter.fail(`attacker-${i}`);
+    }
+    now += 1000;
+    assert.equal(limiter.begin("owner").allowed, true);
+    assert.equal(limiter.begin(null).allowed, true);
   });
 
-  test("success resets that client; memory stays bounded", () => {
-    const limiter = new MemoryRateLimiter({ limits: { ...limits, overall: { max: 1e9, windowMs: 1000 } }, now: () => 0, maxKeys: 10 });
-    for (let i = 0; i < 3; i++) limiter.hit("a");
-    limiter.reset("a");
-    assert.equal(limiter.hit("a").allowed, true);
-    for (let i = 0; i < 100; i++) limiter.hit(`k${i}`);
-    assert.ok(limiter.windows.size <= 10);
+  test("an identified client is limited by its own failures, and success resets it", () => {
+    let now = 0;
+    const limiter = new SignInLimiter({ limits: { ...limits, global: { burst: 1e9, perSecond: 1e9 } }, now: () => now });
+    limiter.fail("a");
+    limiter.fail("a");
+    assert.deepEqual(limiter.begin("a"), { allowed: false, reason: "client", retryAfterSeconds: 1 });
+    assert.equal(limiter.begin("b").allowed, true, "other clients are unaffected");
+    now = 1000;
+    assert.equal(limiter.begin("a").allowed, true, "the window ends");
+    limiter.fail("c");
+    limiter.succeed("c");
+    limiter.fail("c");
+    assert.equal(limiter.begin("c").allowed, true);
   });
 
-  test("a flood of new client keys can't reset the overall limit", () => {
-    const limiter = new MemoryRateLimiter({ now: () => 0, maxKeys: 100 });
-    let allowed = 0;
-    for (let i = 0; i < 50_000; i++) if (limiter.hit(`forged-${i}`).allowed) allowed++;
-    assert.equal(allowed, 100);
+  test("a full client table evicts no one; new clients fall back to the global throttle", () => {
+    const limiter = new SignInLimiter({ limits: { ...limits, global: { burst: 1e9, perSecond: 1e9 } }, now: () => 0, maxClients: 5 });
+    for (let i = 0; i < 5; i++) {
+      limiter.fail(`k${i}`);
+      limiter.fail(`k${i}`);
+    }
+    for (let i = 0; i < 100; i++) limiter.fail(`flood-${i}`);
+    assert.equal(limiter.clients.size, 5);
+    assert.equal(limiter.begin("k0").allowed, false, "k0 is still limited");
   });
 
-  test("the client key is the first forwarded address", () => {
-    assert.equal(clientKey(new Headers({ "x-forwarded-for": "1.2.3.4, 5.6.7.8" })), "1.2.3.4");
-    assert.equal(clientKey(new Headers()), "unknown");
+  test("client keys come only from a configured, trusted header", () => {
+    const headers = new Headers({ "x-forwarded-for": "6.6.6.6, 1.2.3.4", "x-real-ip": "5.5.5.5" });
+    assert.equal(clientKey(headers, {}), null, "not configured: forwarded headers are ignored");
+    assert.equal(clientKey(headers, { TRAIL_CLIENT_IP_HEADER: "x-forwarded-for" }), "1.2.3.4", "the nearest proxy's entry");
+    assert.equal(clientKey(headers, { TRAIL_CLIENT_IP_HEADER: "X-Real-IP" }), "5.5.5.5");
+    assert.equal(clientKey(new Headers(), { TRAIL_CLIENT_IP_HEADER: "x-real-ip" }), null);
+  });
+
+  test("generated passwords are long, varied and easy to type", async () => {
+    const { generatePassword } = await import("./hash-password.mjs");
+    const seen = new Set(Array.from({ length: 50 }, generatePassword));
+    assert.equal(seen.size, 50);
+    for (const password of seen) assert.match(password, /^([a-hj-km-np-z2-9]{4}-){5}[a-hj-km-np-z2-9]{4}$/);
   });
 });

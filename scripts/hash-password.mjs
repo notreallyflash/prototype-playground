@@ -1,12 +1,31 @@
-// Makes the two secrets the production gate needs (D-16):
+// Makes the two secrets the production gate needs (D-16, C-15):
 //
-//   npm run password
+//   npm run password              generate a strong shared password (recommended)
+//   npm run password -- --choose  type your own instead (at least 20 characters)
 //
-// Type the shared password (it isn't shown). Prints lines for .env.local, or
-// for the host's environment settings. Nothing is written to disk.
+// Prints lines for .env.local, or for the host's environment settings.
+// Nothing is written to disk. Share the password itself privately.
+//
+// The generated password is the main defence against guessing: rate limits
+// can't key on a trustworthy address without a proxy (rate-limit.mjs), so
+// the password must be too strong to guess.
+import crypto from "node:crypto";
 import { hashPassword, newSecret } from "../lib/access/core.mjs";
 
-const MIN_LENGTH = 16;
+const MIN_CHOSEN_LENGTH = 20;
+// No 0/o, 1/l/i: easy to read aloud and type on a phone. 31 symbols.
+const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
+
+/** Six groups of four: about 119 bits. */
+export function generatePassword() {
+  const groups = [];
+  for (let g = 0; g < 6; g++) {
+    let group = "";
+    for (let i = 0; i < 4; i++) group += ALPHABET[crypto.randomInt(ALPHABET.length)];
+    groups.push(group);
+  }
+  return groups.join("-");
+}
 
 function readHidden(prompt) {
   return new Promise((resolve) => {
@@ -41,11 +60,25 @@ function readHidden(prompt) {
   });
 }
 
-const password = await readHidden("Shared password: ");
-if (password.length < MIN_LENGTH) {
-  console.error(`Use at least ${MIN_LENGTH} characters. A long passphrase is best: the password is shared, and it is the only key.`);
-  process.exit(1);
+if (process.argv[1]?.endsWith("hash-password.mjs")) {
+  const args = process.argv.slice(2);
+  const unknown = args.filter((a) => a !== "--choose");
+  if (unknown.length > 0) {
+    console.error(`Unknown option ${unknown[0]}. Use --choose to type your own password.`);
+    process.exit(1);
+  }
+  let password;
+  if (args.includes("--choose")) {
+    password = await readHidden("Shared password: ");
+    if (password.length < MIN_CHOSEN_LENGTH) {
+      console.error(`Use at least ${MIN_CHOSEN_LENGTH} characters, or run without --choose to generate one.`);
+      process.exit(1);
+    }
+  } else {
+    password = generatePassword();
+    console.error(`Shared password (shown once; share it privately): ${password}\n`);
+  }
+  console.log(`TRAIL_PASSWORD_HASH=${await hashPassword(password)}`);
+  console.log(`TRAIL_SESSION_SECRET=${newSecret()}`);
+  console.error("\nKeep these out of Git. A new TRAIL_SESSION_SECRET signs everyone out.");
 }
-console.log(`TRAIL_PASSWORD_HASH=${await hashPassword(password)}`);
-console.log(`TRAIL_SESSION_SECRET=${newSecret()}`);
-console.error("\nKeep these out of Git. A new TRAIL_SESSION_SECRET signs everyone out.");

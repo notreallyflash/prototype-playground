@@ -1,7 +1,7 @@
 import "server-only";
 
 import { NextResponse, type NextRequest } from "next/server";
-import { clientKey, MemoryRateLimiter } from "./rate-limit.mjs";
+import { clientKey, SignInLimiter } from "./rate-limit.mjs";
 import {
   gateEnabled,
   readAccessConfig,
@@ -13,7 +13,7 @@ import {
 } from "./core.mjs";
 
 // One limiter per server process. See rate-limit.mjs for hosts with several.
-const limiter = new MemoryRateLimiter();
+const limiter = new SignInLimiter();
 
 // A relative Location keeps the browser on the host it used, so the cookie
 // set here is sent with the next request (127.0.0.1 and localhost differ).
@@ -53,17 +53,20 @@ export async function signIn(request: NextRequest) {
     return back(request, `/login?${url}`);
   };
 
-  // Counted before the password is checked, so a blocked client learns nothing.
-  const key = clientKey(request.headers);
-  const limit = limiter.hit(key);
+  // Checked before the password, so a refused attempt learns nothing.
+  const client = clientKey(request.headers);
+  const limit = limiter.begin(client);
   if (!limit.allowed) {
-    const response = retry("rate");
+    const response = retry(limit.reason === "client" ? "rate" : "busy");
     response.headers.set("retry-after", String(limit.retryAfterSeconds));
     return response;
   }
-  if (!(await verifyPassword(form?.get("password"), config.passwordHash))) return retry("invalid");
+  if (!(await verifyPassword(form?.get("password"), config.passwordHash))) {
+    limiter.fail(client);
+    return retry("invalid");
+  }
 
-  limiter.reset(key);
+  limiter.succeed(client);
   const response = back(request, next);
   response.cookies.set(SESSION_COOKIE, signSession(config.secret), {
     httpOnly: true,

@@ -19,7 +19,7 @@ npm run dev                      local dev server, this computer only (127.0.0.1
 npm run verify                   check:metadata + check:routes + check:access + lint + typecheck + build (run before finishing)
 npm start                        production server, this computer only; needs the two secrets (.env.example)
 npm run start:lan                the same, reachable from other devices: trusted networks only, for phone testing
-npm run password                 make TRAIL_PASSWORD_HASH and TRAIL_SESSION_SECRET
+npm run password                 generate the shared password, TRAIL_PASSWORD_HASH and TRAIL_SESSION_SECRET
 npm run check:access             fail if a page or API route lacks its own access check
 npm run test:access              gate tests: units, plus leak tests on real fixture builds (about a minute)
 npm run check:ui                 browser checks on a production build (add -- --no-build to reuse the last build)

@@ -128,7 +128,7 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 | ↳ Server-side authorisation in every protected page, `generateMetadata`, API route and data function as well (defence in depth), enforced by `check:access` | D-06 | P0 | In review (M2.3) |
 | ↳ Internal `/prototypes/*` stays gated even for public prototypes; only `/p/<slug>` is public | D-06 | P0 | In review (M2.3) |
 | ↳ No temporary or local-only placeholder password | D-06 | P0 | Holding (nothing added; missing secrets close Trail) |
-| ↳ Rate limiting on sign-in | D-16 | P0 | In review (M2.3): in memory, one server. A shared store or firewall rule waits for P-02 |
+| ↳ Rate limiting on sign-in | D-16 | P0 | In review (M2.3): generated high-entropy password, a global throttle with no long lockout, and a per-client limit behind a trusted proxy. **Single instance only:** a shared store or the host's firewall rule waits for P-02 |
 | ↳ Leak tests in CI (`test:access`), shown to fail when the gate is broken | D-17 | P0 | In review (M2.3) |
 | Local development on this computer only; `start:lan` for phones (C-16) | Owner, 2026-12-21 | P1 | In review (M2.3) |
 | M2.2 Public route `/p/<slug>`: one generated route per `"public": true` prototype, same `prototype.tsx`, 404 otherwise (D-17, C-14) | R19 | P0 | In review |
@@ -256,7 +256,7 @@ Recorded runs (Node 22.23.5, Windows 11). Runs up to 2026-12-19 20:13 UTC used t
 
 | Date | Command | Result |
 |---|---|---|
-| 2026-12-21 | M2.3 gate, local (Windows, Node 22): `verify`, `check:ui -- --no-build`, `test:access`, `test:routes`, `test:metadata` | All pass: `check:ui` 64/64; `test:access` 22/22, shown to fail with the gate broken on purpose; `test:routes` 24/24; `test:metadata` 13/13. Manual: sign-in, protected thumbnail and sign-out with a real `.env.local`; `npm run dev` unreachable from the LAN address |
+| 2026-12-21 | M2.3 gate after the rate-limit revision, local (Windows, Node 22): `verify`, `check:ui -- --no-build`, `test:access`, `test:routes`, `test:metadata` | All pass: `check:ui` 64/64; `test:access` 24/24 (gate shown to fail when broken on purpose); `test:routes` 24/24; `test:metadata` 13/13. Manual: sign-in, protected thumbnail and sign-out with a real `.env.local`; `npm run dev` unreachable from the LAN address |
 | 2026-12-17 | `npm run verify` | Passed: metadata OK (1 prototype), lint clean, types OK, production build OK |
 | 2026-12-17 (before 11:40 UTC) | `npm run check:ui` | Historical: passed 44/44, before the six checks below were added. Superseded by the 50/50 runs |
 | 2026-12-17 (11:54 UTC) | `npm run check:ui -- --no-build` | Passed: 50/50 checks, Chromium 160.0.8195.19 (headless), viewports 375×740 and 1280×800 |

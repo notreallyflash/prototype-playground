@@ -1,10 +1,16 @@
-type Limit = { max: number; windowMs: number };
-export const LIMITS: { perClient: Limit; overall: Limit };
+export const LIMITS: {
+  global: { burst: number; perSecond: number };
+  perClient: { maxFailures: number; windowMs: number };
+};
 
-export class MemoryRateLimiter {
-  constructor(options?: { limits?: typeof LIMITS; now?: () => number; maxKeys?: number });
-  hit(clientKey: string): { allowed: boolean; retryAfterSeconds: number };
-  reset(clientKey: string): void;
+export type BeginResult = { allowed: true } | { allowed: false; reason: "client" | "busy"; retryAfterSeconds: number };
+
+export class SignInLimiter {
+  constructor(options?: { limits?: typeof LIMITS; now?: () => number; maxClients?: number });
+  clients: Map<string, { failures: number; resetAt: number }>;
+  begin(client: string | null): BeginResult;
+  fail(client: string | null): void;
+  succeed(client: string | null): void;
 }
 
-export function clientKey(headers: Headers): string;
+export function clientKey(headers: Headers, env?: NodeJS.ProcessEnv): string | null;

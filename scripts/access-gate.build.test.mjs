@@ -171,7 +171,7 @@ describe("access gate", { concurrency: true }, () => {
         assert.equal((await get("/login", {}, { signedIn: true })).status, 307);
       });
 
-      await t.test("sign-in: wrong password, right password, cross-site, unsafe next, rate limit", async () => {
+      await t.test("sign-in: wrong password, right password, cross-site, unsafe next, throttling without lockout", async () => {
         const post = (password, { next = "/prototypes/priv-one", ip = "10.0.0.1", origin = server.url } = {}) =>
           get("/api/auth/login", { "content-type": "application/x-www-form-urlencoded", origin, "x-forwarded-for": ip }, {
             method: "POST",
@@ -195,12 +195,20 @@ describe("access gate", { concurrency: true }, () => {
           assert.equal((await post(server.password, { next, ip: "10.0.0.2" })).headers.get("location"), "/", next);
         }
 
-        for (let i = 0; i < 10; i++) assert.match((await post("wrong", { ip: "10.0.0.3" })).headers.get("location"), /error=invalid/);
-        const limited = await post(server.password, { ip: "10.0.0.3" });
-        assert.match(limited.headers.get("location"), /error=rate/);
-        assert.equal(limited.headers.get("set-cookie"), null);
-        assert.ok(Number(limited.headers.get("retry-after")) > 0);
-        assert.match((await post(server.password, { ip: "10.0.0.4" })).headers.get("location"), /^\/prototypes/);
+        // No trusted proxy here, so forwarded addresses are ignored: rotating
+        // them changes nothing, and nobody is locked out for long.
+        const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+        for (let i = 0; i < 12; i++) {
+          assert.match((await post("wrong", { ip: `10.1.0.${i}` })).headers.get("location"), /error=invalid/);
+          await pause(250);
+        }
+        assert.match((await post(server.password, { ip: "10.1.0.99" })).headers.get("location"), /^\/prototypes/, "no lockout after many failures");
+        const burst = await Promise.all(Array.from({ length: 30 }, (_, i) => post("wrong", { ip: `10.2.0.${i}` })));
+        const busy = burst.filter((r) => /error=busy/.test(r.headers.get("location")));
+        assert.ok(busy.length > 0, "a burst is throttled");
+        assert.ok(busy.every((r) => Number(r.headers.get("retry-after")) <= 2 && r.headers.get("set-cookie") === null));
+        await pause(2500);
+        assert.match((await post(server.password)).headers.get("location"), /^\/prototypes/, "seconds later, sign-in works");
       });
 
       await t.test("sign-out clears the cookie", async () => {
@@ -208,6 +216,30 @@ describe("access gate", { concurrency: true }, () => {
         assert.equal(out.headers.get("location"), "/login");
         assert.match(out.headers.get("set-cookie"), /trail_session=;.*Max-Age=0/);
       });
+    });
+
+    await t.test("behind a trusted proxy: each client is limited by its own failures, and can't pose as another", async () => {
+      await app.serve(
+        async (get, server) => {
+          const post = (password, forwardedFor) =>
+            get("/api/auth/login", { "content-type": "application/x-www-form-urlencoded", origin: server.url, "x-forwarded-for": forwardedFor }, {
+              method: "POST",
+              body: new URLSearchParams({ password, next: "/" }),
+            });
+          const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+          for (let i = 0; i < 10; i++) {
+            await post("wrong", "203.0.113.7");
+            await pause(250);
+          }
+          for (const forwarded of ["203.0.113.7", "198.51.100.1, 203.0.113.7"]) {
+            const limited = await post(server.password, forwarded);
+            assert.match(limited.headers.get("location"), /error=rate/, forwarded);
+            assert.equal(limited.headers.get("set-cookie"), null);
+          }
+          assert.equal((await post(server.password, "198.51.100.2")).headers.get("location"), "/", "another client signs in");
+        },
+        { env: { TRAIL_CLIENT_IP_HEADER: "x-forwarded-for" } },
+      );
     });
 
     await t.test("missing secrets: everything is refused cleanly, with or without a cookie", async () => {
