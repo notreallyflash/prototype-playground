@@ -58,6 +58,7 @@ describe("access checker", () => {
         "app/login/page.tsx": `export const metadata = { title: "Sign in" };\nexport default function Login() { return null; }`,
         "app/api/auth/login/route.ts": `export { signIn as POST } from "@/lib/access/auth-routes";`,
         "app/thumbnails/[file]/route.ts": `export async function GET() { const signedIn = await hasAccess(); return new Response(String(signedIn)); }`,
+        "app/not-found.tsx": `import { hasAccess } from "@/lib/access/server";\nexport const metadata = { title: "Not found" };\nexport default async function NotFound() { return String(await hasAccess()); }`,
       }),
       [],
     );
@@ -68,6 +69,15 @@ describe("access checker", () => {
   });
 
   const cases = {
+    "a not-found page that imports private data": {
+      "app/not-found.tsx": `import { getPrototypes } from "@/lib/prototypes";\nexport default async function NotFound() { return (await getPrototypes()).length; }`,
+    },
+    "a nested not-found page that imports a prototype": {
+      "app/prototypes/x/not-found.tsx": `import Secret from "@/app/prototypes/x/prototype";\nexport default function NotFound() { return Secret; }`,
+    },
+    "a not-found page with generateMetadata": {
+      "app/not-found.tsx": `export async function generateMetadata() { return { title: "x" }; }\nexport default function NotFound() { return null; }`,
+    },
     "a page without a check": { "app/prototypes/x/page.tsx": `export default async function Page() { return null; }` },
     "a page whose check is only in a comment": {
       "app/prototypes/x/page.tsx": `// await requireAccess();\nexport default async function Page() { /* await requireAccess() */ return null; }`,

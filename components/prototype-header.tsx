@@ -26,7 +26,9 @@ export async function PrototypeHeader({ slug }: { slug: string }) {
           <span className="sr-only sm:not-sr-only">Experiments</span>
         </Link>
         {prototype.entry !== null && (
-          <EntryNumber entry={prototype.entry} className="annotation shrink-0 text-foreground" />
+          // From sm: up; on a phone the title needs the room, and the
+          // number is on the gallery card.
+          <EntryNumber entry={prototype.entry} className="annotation hidden shrink-0 text-foreground sm:inline" />
         )}
         <span className="truncate font-display text-base font-[650]">{prototype.title}</span>
       </div>
