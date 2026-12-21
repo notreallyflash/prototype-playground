@@ -68,7 +68,55 @@ function installHelpers() {
   window.__fn = { rgba, bg, ratio, textContrast, outlineContrast };
 }
 
-export async function identityChecks(browser, url, { check, withPage }) {
+/**
+ * Tabs through the page from the top and returns each stop: its name and the
+ * focus outline of the element that shows it. That is the focused element,
+ * or, when it is visually hidden (Base UI's slider input), its nearest visible
+ * ancestor: an outline on a clipped element is never seen.
+ */
+async function focusWalk(page, limit = 60) {
+  await page.evaluate(() => document.activeElement?.blur());
+  const stops = [];
+  for (let i = 0; i < limit; i++) {
+    await page.keyboard.press("Tab");
+    const info = await page.evaluate(async () => {
+      const el = document.activeElement;
+      if (!el || el === document.body || el.dataset.fnSeen) return null;
+      el.dataset.fnSeen = "1";
+      const hidden = (node) => {
+        const s = getComputedStyle(node);
+        const r = node.getBoundingClientRect();
+        return /inset\(50%/.test(s.clipPath) || /^rect\(0/.test(s.clip) || r.width <= 1 || r.height <= 1;
+      };
+      let owner = el;
+      while (owner.parentElement && hidden(owner)) owner = owner.parentElement;
+      // transition-colors fades outline-color in too; measure where it settles.
+      await Promise.all(owner.getAnimations().map((a) => a.finished.catch(() => {})));
+      const s = getComputedStyle(owner);
+      return {
+        // Roughly the accessible name: aria-label, aria-labelledby, then text.
+        name: (
+          el.getAttribute("aria-label") ||
+          (el.getAttribute("aria-labelledby") ?? "").split(" ").map((id) => document.getElementById(id)?.textContent ?? "").join(" ") ||
+          el.innerText ||
+          el.getAttribute("placeholder") ||
+          el.tagName
+        ).trim().replace(/\s+/g, " ").slice(0, 30),
+        style: s.outlineStyle,
+        width: parseFloat(s.outlineWidth),
+        contrast: s.outlineStyle === "none" ? 0 : window.__fn.outlineContrast(owner),
+      };
+    });
+    if (!info) break;
+    stops.push(info);
+  }
+  await page.evaluate(() => document.querySelectorAll("[data-fn-seen]").forEach((el) => delete el.dataset.fnSeen));
+  return stops;
+}
+
+const badFocus = (stops) => stops.filter((s) => s.style === "none" || s.width < 2 || s.contrast < 3);
+
+export async function identityChecks(browser, url, { check, withPage, slugs = [] }) {
   for (const theme of THEMES) {
     for (const [size, viewport] of SIZES) {
       const label = `identity ${theme} ${size}`;
@@ -158,32 +206,8 @@ export async function identityChecks(browser, url, { check, withPage }) {
         check(`${label}: every visible text is at least 4.5:1 against what's behind it`, lowText.length === 0, lowText.join("; "));
 
         // Keyboard: every control is reachable and shows a visible 2px focus outline
-        await page.evaluate(() => document.activeElement?.blur());
-        const seen = [];
-        for (let i = 0; i < 30; i++) {
-          await page.keyboard.press("Tab");
-          const info = await page.evaluate(() => {
-            const el = document.activeElement;
-            if (!el || el === document.body) return null;
-            const s = getComputedStyle(el);
-            return {
-              // Roughly the accessible name: aria-label, aria-labelledby, then text.
-              name: (
-                el.getAttribute("aria-label") ||
-                (el.getAttribute("aria-labelledby") ?? "").split(" ").map((id) => document.getElementById(id)?.textContent ?? "").join(" ") ||
-                el.innerText ||
-                el.getAttribute("placeholder") ||
-                el.tagName
-              ).trim().replace(/\s+/g, " ").slice(0, 30),
-              style: s.outlineStyle,
-              width: parseFloat(s.outlineWidth),
-              contrast: window.__fn.outlineContrast(el),
-            };
-          });
-          if (!info || seen.some((s) => s.name === info.name)) break;
-          seen.push(info);
-        }
-        const bad = seen.filter((s) => s.style === "none" || s.width < 2 || s.contrast < 3);
+        const seen = await focusWalk(page, 30);
+        const bad = badFocus(seen);
         const names = seen.map((s) => s.name).join(" → ");
         const reaches = ["Trail", "Light", "Dark", "System", "Search prototypes", "Motion Tuner"].every((n) => names.includes(n));
         check(`${label}: Tab reaches the header, theme, search, tags and cards`, reaches && seen.length >= 7, names);
@@ -217,6 +241,23 @@ export async function identityChecks(browser, url, { check, withPage }) {
         check(`${label}: no console errors`, errors.length === 0, errors.join(" | "));
         console.log(`      ${label}: lowest focus-ring contrast ${minFocus.toFixed(2)}:1 over ${seen.length} controls`);
       });
+    }
+  }
+
+  // Every prototype page: each keyboard stop shows the one focus outline
+  // (CLAUDE.md, Design system), including Trail's header and control panel.
+  for (const slug of slugs) {
+    for (const theme of THEMES) {
+      for (const [size, viewport] of SIZES) {
+        await withPage(browser, { viewport, colorScheme: theme, reducedMotion: "reduce" }, async (page) => {
+          if (theme === "light") await page.addInitScript(() => localStorage.setItem("theme", "light"));
+          await page.goto(`${url}/prototypes/${slug}`, { waitUntil: "networkidle" });
+          await page.evaluate(installHelpers);
+          const stops = await focusWalk(page);
+          const bad = badFocus(stops);
+          check(`identity ${theme} ${size}: /prototypes/${slug} shows a visible 2px focus outline at 3:1 or more on every stop`, stops.length > 0 && bad.length === 0, JSON.stringify(bad));
+        });
+      }
     }
   }
 

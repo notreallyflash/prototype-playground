@@ -19,7 +19,7 @@ export function PresetPicker({ activeId, onPick }: PresetPickerProps) {
             aria-pressed={active}
             onClick={() => onPick(preset)}
             className={cn(
-              "min-h-11 rounded-lg border px-3 text-left text-sm transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+              "min-h-11 rounded-lg border px-3 text-left text-sm transition-colors",
               active
                 ? "border-transparent bg-primary text-primary-foreground"
                 : "border-border hover:bg-muted active:bg-muted",

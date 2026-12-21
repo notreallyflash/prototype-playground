@@ -351,7 +351,7 @@ async function main() {
   try {
     await platformChecks(browser, url, prototypes);
     await signInChecks(browser, url);
-    await identityChecks(browser, url, { check, withPage });
+    await identityChecks(browser, url, { check, withPage, slugs });
     if (slugs.includes("motion-tuner")) await motionTunerChecks(browser, url);
   } finally {
     await browser.close();
