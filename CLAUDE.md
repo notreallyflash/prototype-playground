@@ -16,9 +16,12 @@ Read this whole file before working. The rules in "Rules for every prototype" an
 
 ```
 npm run dev                      local dev server
-npm run verify                   check:metadata + lint + typecheck + build (run before finishing)
+npm run verify                   check:metadata + check:routes + lint + typecheck + build (run before finishing)
 npm run check:ui                 browser checks on a production build (add -- --no-build to reuse the last build)
 npm run touch -- <slug>          bump updatedAt for a prototype
+npm run routes                   write app/p from metadata.json (dev and build run it too)
+npm run check:routes             fail if app/p is out of date
+npm run test:routes              public route tests, with real builds of fixtures (about 30 s)
 npm run check:metadata           validate every metadata.json + updatedAt bump check (add -- --base origin/main for the whole branch)
 npm run test:metadata            tests for check:metadata, in throwaway git repos
 npm run thumbnails -- <slug>     capture light/dark thumbnails (also: several slugs, --only a,b, --missing, --no-build, --port)
@@ -29,10 +32,12 @@ npm run thumbnails -- <slug>     capture light/dark thumbnails (also: several sl
 ```
 app/
 ├── prototypes/<slug>/        one folder per prototype (kebab-case slug)
-│   ├── page.tsx              thin server page (~60 lines max)
+│   ├── prototype.tsx         the entry point: default export renders the whole prototype
+│   ├── page.tsx              thin internal page: metadata + <Prototype header={…} />
 │   ├── metadata.json
 │   ├── HOW_IT_WORKS.md
 │   └── ...                   types.ts, data.ts, pure logic, one file per component
+├── p/<slug>/page.tsx         GENERATED public routes, one per public prototype; never edit
 ├── page.tsx                  gallery
 └── layout.tsx                root layout + ThemeProvider
 components/ui/                shadcn components (only the ones in use)
@@ -40,6 +45,8 @@ components/control-panel/     shared ControlPanelLayout, SliderControl, usePersi
 components/gallery/           gallery UI
 components/theme-selector.tsx Light / Dark / System
 lib/prototype-discovery.mjs   THE discovery rules + thumbnail names, shared by app and scripts
+lib/public-routes.mjs         the rules for generated public routes
+lib/prototype-props.ts        props every prototype.tsx takes
 lib/metadata.mjs              the metadata rules, shared by app and scripts
 lib/prototypes.ts             app-side wrapper: getPrototypes() / getPrototype() (build time)
 public/thumbnails/            <slug>-light.webp, <slug>-dark.webp (never host as-is; see Access)
@@ -50,8 +57,17 @@ scripts/                      thumbnails, metadata check, touch, check-ui
 
 Prototypes are only ever created by an agent, never from inside the app. Never build a "new prototype" button or a create API.
 
+How a prototype enters Trail:
+
+```
+idea (owner) → agent creates app/prototypes/<slug>/ → Trail discovers metadata.json
+            → gallery card + /prototypes/<slug> → checks → PR → owner reviews and merges
+```
+
+There is nothing to register: the folder is the prototype, and deleting the folder removes it.
+
 1. Pick a kebab-case slug and create `app/prototypes/<slug>/`. Every folder there must be a valid prototype: a non-kebab name, a missing `metadata.json` or invalid metadata fails the build. Next's reserved folders (`_private`, `(group)`, `[dynamic]`) are skipped.
-2. Add `metadata.json` (exact shape below), `page.tsx` and `HOW_IT_WORKS.md`.
+2. Add `metadata.json` (exact shape below), `prototype.tsx`, `page.tsx` (see "Entry point") and `HOW_IT_WORKS.md`, plus any assets the prototype imports.
 3. Split the code as described under "Self-contained and decomposed".
 4. If it has tunable parameters, use `ControlPanelLayout` + `SliderControl` + `usePersistentState`.
 5. Check it at 375px and at desktop width, in light and dark.
@@ -81,6 +97,27 @@ Every prototype has a `metadata.json` with exactly these keys and no others:
 - `updatedAt` is a full ISO timestamp (`new Date().toISOString()`); `createdAt` is a date only.
 - New prototypes start with `"hidden": false, "public": false`.
 - Invalid metadata fails the build on purpose.
+
+### Entry point
+
+Every prototype has a `prototype.tsx`; the build fails without one. Its default export renders the whole prototype, layout included:
+
+```tsx
+import type { PrototypeProps } from "@/lib/prototype-props";
+
+export default function MyPrototype({ header }: PrototypeProps) {
+  return (
+    <>
+      {header}
+      <main>…</main>
+    </>
+  );
+}
+```
+
+- `page.tsx` is the internal page at `/prototypes/<slug>`. It sets the title and description from `metadata.json` and renders `<Prototype header={<SiteHeader title={meta.title} />} />`. Copy Motion Tuner's.
+- The public page at `/p/<slug>` renders `<Prototype />` with no header, because the header links to the private gallery. The prototype must look right without it.
+- Put nothing the prototype needs in `page.tsx`: the public page never loads it.
 
 ### Documentation
 
@@ -180,7 +217,10 @@ Every prototype has a `HOW_IT_WORKS.md`, kept current with every change. It cont
 
 - Every prototype is **private by default**.
 - Make a prototype public (`"public": true`) only when the owner explicitly asks, for that specific prototype.
-- Public prototypes are served at `/p/<slug>` and render the same component. Unknown or private slugs return 404, not a login redirect, so private names don't leak.
+- Public prototypes are served at `/p/<slug>` and render the same `prototype.tsx`. Unknown or private slugs return 404, not a login redirect, so private names don't leak.
+- Each public prototype has its own generated route file in `app/p/`. After changing `"public"`, or removing or renaming a public prototype, run `npm run routes` and include the change in `app/p/`. Never edit or add files there by hand.
+- Never add a shared dynamic route (`[slug]`) that imports prototypes: it puts private prototypes' code in the files public pages load (D-17).
+- Trail runs **locally only** until the security stage is done. Don't expose it to other people, on a network or through a tunnel: the gallery, private prototypes and their code have no protection yet.
 - When a prototype is public it **must** have both an og:image and an og:video.
 - The production password gate is not built yet (see ROADMAP.md). It is mandatory before any hosted release, and it must not rely on `proxy.ts` alone: every protected page and API route also checks authorization on the server. Do not add a temporary password or a local-only gate.
 - Thumbnails in `public/thumbnails/` are served to anyone. **Do not deploy them as-is.** Thumbnail access control (M2) must exist before any hosted release.
@@ -220,4 +260,5 @@ Add these only when a prototype needs them, installed at the repo root:
 - View transitions start asynchronously. To check that one ran, await `transition.ready` before reading `document.getAnimations()`; a fixed frame or two is too early.
 - Removing `tw-animate-css` breaks shadcn components that use `animate-in` classes, without any error. Check component classes before adding one.
 - A check that compares with `HEAD` always passes in CI, where nothing is uncommitted. Compare with the base branch, and fail (don't skip) if it can't be found.
+- A bundle-leak test must be shown to fail. Turbopack resolves `import()` with a constant slug to one file, so only a slug it can't predict (a param or header) reproduces the shared-route leak.
 - `npm ci --dry-run` still deletes `node_modules` (npm 10), even though it installs nothing. Don't use it to check the lockfile; run `npm ls` instead, or `npm ci` in a separate clone. If `eslint` or `playwright` suddenly can't be found, run `npm ci`.

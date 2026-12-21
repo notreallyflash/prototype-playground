@@ -2,12 +2,14 @@ import "server-only";
 
 import fs from "node:fs";
 import path from "node:path";
+import { notFound } from "next/navigation";
 import type { PrototypeMetadata } from "@/lib/metadata.mjs";
 import {
   discoverPrototypes,
   thumbnailFileName,
   thumbnailsDir,
 } from "@/lib/prototype-discovery.mjs";
+import { assertPublicRoutesCurrent } from "@/lib/public-routes.mjs";
 
 export type { PrototypeMetadata };
 
@@ -17,6 +19,13 @@ export type Prototype = PrototypeMetadata & {
 };
 
 const ROOT = process.cwd();
+
+// Fails any production build, including a plain `next build`, whose generated
+// /p/<slug> routes don't match the metadata. Build only: on a running server
+// a mismatch must give a 404 (requirePublicPrototype), not an error.
+if (process.env.NEXT_PHASE === "phase-production-build") {
+  assertPublicRoutesCurrent(ROOT);
+}
 
 function readThumbnails(slug: string, version: string) {
   const light = thumbnailFileName(slug, "light");
@@ -50,10 +59,17 @@ export function getPrototypes(): Prototype[] {
     .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
 }
 
-/**
- * Single lookup by slug. Kept for the planned public route `/p/<slug>`
- * (ROADMAP M2, R19), which must check `public` server-side and 404 otherwise.
- */
+/** Single lookup by slug. */
 export function getPrototype(slug: string): Prototype | undefined {
   return getPrototypes().find((p) => p.slug === slug);
+}
+
+/**
+ * The check every generated /p/<slug> page makes for itself, on each request:
+ * anything that isn't public right now is a 404, even if its route exists.
+ */
+export function requirePublicPrototype(slug: string): Prototype {
+  const prototype = getPrototype(slug);
+  if (prototype?.public !== true) notFound();
+  return prototype;
 }

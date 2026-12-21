@@ -37,6 +37,19 @@ git fetch origin
 npm run check:metadata -- --base origin/main
 ```
 
+## Adding a prototype
+
+Prototypes are built by a coding agent in this repository, not through the website.
+
+1. Start from an idea: what it is, and what should be adjustable.
+2. Ask the agent to build it, following [CLAUDE.md](CLAUDE.md). It creates `app/prototypes/<slug>/` with `prototype.tsx` (the entry point), `page.tsx`, `metadata.json`, `HOW_IT_WORKS.md` and any assets.
+3. Run `npm run dev`. Trail finds the folder by itself: it's in the gallery and at `/prototypes/<slug>`.
+4. The agent runs the checks and opens a pull request. You review and merge it.
+
+New prototypes are private. To make one public, ask for that prototype specifically: the agent sets `"public": true` and runs `npm run routes`, which adds its `/p/<slug>` page to the pull request for you to see.
+
+Until the access gate exists, "private" only means there is no public page. Keep Trail on your own computer.
+
 ## Where things are documented
 
 - [CLAUDE.md](CLAUDE.md): the rules for building a prototype, the commands and the folder structure. Agents and people both start here.

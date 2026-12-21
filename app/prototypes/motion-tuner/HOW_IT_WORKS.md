@@ -46,16 +46,17 @@ None.
 
 ## Component Tree
 ```
-MotionTunerPage (page.tsx, server)
-└─ MotionTuner (client, owns state)
-   └─ ControlPanelLayout (shared)
-      ├─ stage: MotionStage
-      │  ├─ CurvePreview
-      │  └─ Replay button
-      └─ controls: MotionControls
-         ├─ PresetPicker
-         ├─ SliderControl (Duration)
-         └─ SliderControl × 4 (X1, Y1, X2, Y2) + CSS readout
+MotionTunerPage (page.tsx, server, passes SiteHeader)
+└─ MotionTunerPrototype (prototype.tsx, page layout)
+   └─ MotionTuner (client, owns state)
+      └─ ControlPanelLayout (shared)
+         ├─ stage: MotionStage
+         │  ├─ CurvePreview
+         │  └─ Replay button
+         └─ controls: MotionControls
+            ├─ PresetPicker
+            ├─ SliderControl (Duration)
+            └─ SliderControl × 4 (X1, Y1, X2, Y2) + CSS readout
 ```
 
 ## Error Handling
@@ -65,7 +66,8 @@ MotionTunerPage (page.tsx, server)
 ## File Structure
 ```
 motion-tuner/
-├─ page.tsx              thin server page + <title>
+├─ page.tsx              thin internal page: <title> + Trail header
+├─ prototype.tsx         entry point: page layout around MotionTuner
 ├─ metadata.json
 ├─ HOW_IT_WORKS.md
 ├─ types.ts              Bezier, MotionSettings, EasingPreset, Range

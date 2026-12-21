@@ -90,12 +90,12 @@ Each entry covers: context, the decision, alternatives considered, reasoning, an
 - **Trade-offs:** No owner or status fields for now, so the gallery can't filter by them.
 
 ### D-09: Follow the brief's folder structure, without a generated registry
-- **Status:** Accepted (Owner approved the overall direction, 2026-12-17). Implemented.
+- **Status:** Accepted (Owner approved the overall direction, 2026-12-17). Implemented. Amended by D-17: public routes are generated. There is still no registry.
 - **Context:** In planning, Claude first proposed a generated registry (a script mapping each slug to its component), then withdrew it.
 - **Decision:** Each prototype lives in `app/prototypes/<slug>/`, and Next.js routes it natively. `lib/prototypes.ts` reads the metadata.
 - **Alternatives:** A generated registry; prototypes outside `app/` with one shared dynamic route.
 - **Reasoning:** No codegen step, no stale generated files, and agents already know the pattern.
-- **Trade-offs:** The public route `/p/<slug>` needs another way to render the same component; that's decided with P-03. Folders and import rules keep prototypes **structurally** separate. They are **not a security sandbox**: prototypes share one origin, cookies, localStorage and server environment.
+- **Trade-offs:** The public route `/p/<slug>` needs another way to render the same component (D-17). Folders and import rules keep prototypes **structurally** separate. They are **not a security sandbox**: prototypes share one origin, cookies, localStorage and server environment.
 
 ### D-10: npm is the package manager
 - **Status:** Accepted (Owner, 2026-12-17).
@@ -153,6 +153,17 @@ Each entry covers: context, the decision, alternatives considered, reasoning, an
 - **Alternatives:** Individual accounts or SSO from the start; a fixed delay instead of rate limiting; the signed-header rewrite for `/p/<slug>`.
 - **Trade-offs:** A shared password can't show who signed in or remove one person. Rate limiting needs shared state, so it depends on the host (P-02).
 
+### D-17: One app with a strict gate, and one generated route per public prototype
+- **Status:** Accepted (Owner, 2026-12-20). Public routes and `prototype.tsx` are implemented; the gate is not.
+- **Context:** The experiments in [ACCESS_ARCHITECTURE.md](ACCESS_ARCHITECTURE.md) showed that one shared dynamic route puts private code in the files public pages load.
+- **Decision:**
+  - One app, with a deny-by-default gate that also covers static files. Built in the security stage.
+  - Each `"public": true` prototype gets its own generated `app/p/<slug>/page.tsx`. `metadata.json` is the only source.
+  - Each prototype's `prototype.tsx` is its entry point, used by both its internal and its public page.
+  - Prototypes are created by coding agents in the repository. There is no Add Prototype button. A guided way to prepare briefs for agents may come later.
+- **Alternatives:** Two builds, public-only and private (stronger, but two deployments); one dynamic route (leaks); a rewrite with a signed header.
+- **Trade-offs:** Adds a generation step and generated files, which D-09 avoided. The checks in C-14 keep them in step.
+
 ---
 
 ## Proposed (made during implementation, awaiting owner review)
@@ -176,7 +187,7 @@ These are in the code now. Each can be changed after review.
 ### C-03: No `app/prototypes/[slug]` dynamic route
 - **Who:** Claude, 2026-12-17. **Departs from the brief's structure listing.**
 - **Context:** The brief's tree includes a `[slug]` dynamic route alongside the static prototype folders, without saying what it's for.
-- **Decision:** Leave it out. Static folders already serve `/prototypes/<slug>`, and Next returns 404 for unknown slugs. The public `/p/[slug]` route comes with the access work (D-06, P-03).
+- **Decision:** Leave it out. Static folders already serve `/prototypes/<slug>`, and Next returns 404 for unknown slugs. Public routes are separate files, not `/p/[slug]` (D-17).
 - **Trade-offs:** If the brief meant something specific by that route, we'd add it back once we know what.
 
 ### C-04: Gallery data is read at build time
@@ -239,6 +250,19 @@ The theme decision was accepted with a System option; see D-13.
 - **Alternatives:** Parallel jobs (each would install and build again); fetching the full history to diff against `origin/main`.
 - **Trade-offs:** Steps run one after another, so the first failure hides later ones. Pinned actions have to be updated by hand. GitHub doesn't block merging when CI fails; see D-15.
 
+### C-14: How public routes are generated and checked
+- **Who:** Claude, 2026-12-20 (implements D-17).
+- **Decision:**
+  - Generated files are committed, so making a prototype public shows up in the PR.
+  - `npm run dev` and `npm run build` regenerate them. `npm run verify` (so CI too) fails if the committed ones are out of date, and so does a plain `next build`.
+  - The generator checks everything before it writes or deletes anything. It removes only files with its own marker, and refuses if `app/p` holds anything else, including a `[slug]` route.
+  - Each public page also checks `public` on every request, and returns 404 if it is no longer true.
+  - Public pages don't show Trail's header, because its back link leads to the private gallery. They have no theme selector, so they are dark unless the visitor has another theme saved.
+  - `"hidden"` only affects the gallery. A hidden public prototype still has its public page.
+  - Tests build fixtures with planted markers for real, then search what each public page can load.
+- **Alternatives:** Ignoring the generated files in git (a prototype could become public without a visible change); static public pages (no check per request).
+- **Trade-offs:** Per-request checks mean public pages aren't prerendered. The tests add about half a minute to CI.
+
 ---
 
 ## Pending (owner input needed)
@@ -267,7 +291,8 @@ The theme decision was accepted with a System option; see D-13.
   - Public OG assets come from a public-only route.
 - **Constraints already accepted:** D-06 and D-16.
 - **Experiments (2026-12-20):** done; see [ACCESS_ARCHITECTURE.md](ACCESS_ARCHITECTURE.md). They support a deny-by-default gate that also covers static files, and one route file per public prototype in place of the signed header proposed above.
-- **Still needed:** the owner's approval of the final architecture.
+- **Decided (Owner, 2026-12-20):** the overall architecture (D-17).
+- **Still needed:** rate limiting, which depends on the host (P-02), and the owner's review of the gate when it is built.
 
 ### P-04: How og:video is produced and stored
 - **Options:**

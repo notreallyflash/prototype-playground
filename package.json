@@ -3,16 +3,19 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "npm run routes && next dev",
+    "build": "npm run routes && next build",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "check:metadata": "node scripts/check-metadata.mjs",
     "test:metadata": "node --test scripts/check-metadata.test.mjs",
+    "routes": "node scripts/generate-public-routes.mjs",
+    "check:routes": "node scripts/generate-public-routes.mjs --check",
+    "test:routes": "node --test scripts/public-routes.test.mjs scripts/public-routes.build.test.mjs",
     "touch": "node scripts/touch-prototype.mjs",
     "thumbnails": "node scripts/capture-thumbnails.mjs",
-    "verify": "npm run check:metadata && npm run lint && npm run typecheck && npm run build",
+    "verify": "npm run check:metadata && npm run check:routes && npm run lint && npm run typecheck && npm run build",
     "check:ui": "node scripts/check-ui.mjs"
   },
   "dependencies": {
