@@ -72,6 +72,15 @@ describe("access checker", () => {
     "a not-found page that imports private data": {
       "app/not-found.tsx": `import { getPrototypes } from "@/lib/prototypes";\nexport default async function NotFound() { return (await getPrototypes()).length; }`,
     },
+    "a not-found page that reads the entry-number register": {
+      "app/not-found.tsx": `import register from "@/lib/entry-numbers.json";\nexport default function NotFound() { return register.next; }`,
+    },
+    "the root layout reading the register through a relative path": {
+      "app/layout.tsx": `import { readRegister } from "../lib/entry-numbers.mjs";\nexport default function RootLayout({ children }) { readRegister(); return children; }`,
+    },
+    "the root layout importing prototypes through a relative path": {
+      "app/layout.tsx": `import { getPrototypes } from "../lib/prototypes";\nexport default function RootLayout({ children }) { getPrototypes(); return children; }`,
+    },
     "a nested not-found page that imports a prototype": {
       "app/prototypes/x/not-found.tsx": `import Secret from "@/app/prototypes/x/prototype";\nexport default function NotFound() { return Secret; }`,
     },

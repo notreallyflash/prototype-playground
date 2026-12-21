@@ -30,7 +30,12 @@ const METADATA_ROUTES = new Set(["opengraph-image", "twitter-image", "icon", "ap
 /** The same, as static files (icon.png, opengraph-image.jpg, robots.txt …). */
 const STATIC_METADATA = /^(favicon|icon\d*|apple-icon\d*|opengraph-image\d*|twitter-image\d*|robots|sitemap|manifest)(\.alt)?\.(ico|png|jpe?g|gif|svg|webp|txt|xml|json|webmanifest)$/;
 /** Modules that read private prototype data. Open files (the root layout, not-found pages) must not use them. */
-const PRIVATE_MODULES = [/^@\/lib\/prototypes$/, /^@\/app\/prototypes\//, /^\.\/prototypes\//];
+const PRIVATE_MODULES = [
+  /(^@|\.)\/lib\/prototypes$/,
+  /(^|\/)lib\/entry-numbers(\.d)?(\.mjs|\.json|\.mts)?$/,
+  /^@\/app\/prototypes\//,
+  /^\.\/prototypes\//,
+];
 
 function walk(dir, root) {
   if (!fs.existsSync(dir)) return [];
