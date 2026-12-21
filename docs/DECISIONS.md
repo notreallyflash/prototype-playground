@@ -176,6 +176,23 @@ Each entry covers: context, the decision, alternatives considered, reasoning, an
 - **Alternatives:** Adopting the runtime platform now (needs approvals the assignment doesn't have, and a larger system than the time allows); deleting the research (loses work that may matter later).
 - **Trade-offs:** Non-technical colleagues can't create prototypes themselves. Each new prototype still needs a developer with a coding agent.
 
+### D-19: Trail's identity is Field Notes
+- **Status:** Accepted (Owner, 2026-12-21). Resolves P-01. Not implemented yet; the plan is [design/FIELD_NOTES_PLAN.md](design/FIELD_NOTES_PLAN.md).
+- **Decision:**
+  - The Field Notes direction in [design/IDENTITY.md](design/IDENTITY.md): Trail as a field notebook, distinctive and consistent on every screen, stepping back when a prototype is open.
+  - Blaze is the signal colour (Moss is not used): `oklch(0.76 0.155 55)` on ink, `oklch(0.52 0.15 42)` on paper. It marks selection, focus, the entry marker and "new" only.
+  - Bricolage Grotesque for headings and the wordmark, Instrument Sans for body text and controls, JetBrains Mono for annotations and numbers, self-hosted through `next/font`.
+  - Light and dark themes, dark by default, on the warm ink and paper palette.
+  - Permanent entry numbers in the private gallery, from a committed register (`lib/entry-numbers.json`): assigned once, never changed or reused, checked against the base branch. Never shown on public pages, so the size of the private collection doesn't leak.
+- **Alternatives:** Moss as the signal (reads as "success", which Stockroom needs); Geist for body text (one family fewer, but keeps the default look); numbers computed from `createdAt` (not stable).
+- **Trade-offs:** Three font families instead of two. A register file to maintain, with a script and a check so nobody edits it by hand.
+
+### D-20: Stockroom is the next major prototype
+- **Status:** Accepted (Owner, 2026-12-21). Resolves P-05. Not started: built after D-19 is implemented and validated.
+- **Decision:** as in [proposals/P-05-stockroom.md](proposals/P-05-stockroom.md): the name Stockroom; shared in-memory demo data for signed-in users, clearly documented and labelled as temporary and reset on restart; about `max-w-5xl` where needed, with tables on desktop and cards on phones; every stock change is a movement with a reason; every API route checks access; the prototype stays self-contained.
+- **Alternatives:** per-browser data in `localStorage` (leaves the API with nothing real to protect); a prototype that extends Motion Tuner (doesn't test independence).
+- **Trade-offs:** Everyone signed in shares one data set, and it resets when the server restarts.
+
 ---
 
 ## Proposed (made during implementation, awaiting owner review)
@@ -329,6 +346,7 @@ The theme decision was accepted with a System option; see D-13.
 ## Pending (owner input needed)
 
 ### P-01: Visual identity
+- **Resolved 2026-12-21 by D-19.** The history below is kept.
 - **Context:**
   - A standalone style tile (v1) was prepared outside the repo for review. It compares Instrument Sans + Geist Mono with Inter + JetBrains Mono, three accents (Ink 262, Moss 152, Clay 42) on a neutral OKLCH ramp, and thumbnails at 4:3 and 16:10.
   - The app currently uses **Geist and shadcn's default neutral tokens as placeholders**. That is not an approved direction.
@@ -362,6 +380,7 @@ The theme decision was accepted with a System option; see D-13.
   - Storage: in the repo, or with the host.
 
 ### P-05: Second prototype
+- **Resolved 2026-12-21 by D-20 (Stockroom).** The history below is kept.
 - **Context:** Milestone 2 needs a second prototype to show that prototypes really are independent.
 - **Options:**
   - Motion Tuner springs. Listed as a candidate, but they extend the existing prototype rather than testing independence.

@@ -1,6 +1,6 @@
 # P-05: Stockroom, an operations and inventory prototype
 
-**Status:** proposed 2026-12-21, for the owner's decision. Nothing is built yet. Slug: `stockroom`.
+**Status:** approved by the owner, 2026-12-21 (D-20), as the next major prototype. Not started: it is built after the Field Notes identity is implemented and validated. Slug: `stockroom`.
 
 ## Why this prototype
 
@@ -77,9 +77,11 @@ app/api/stockroom/
 - API tests in a built fixture, like the gate tests: 401 when signed out for every route and method; validation errors; 409 on a stale version; a movement changes the level and the history.
 - `check:ui`: the platform checks, plus each state reachable through `?simulate`, cards at 375 px, the table at desktop width, and both themes.
 
-## Open questions for the owner
+## Decisions (Owner, 2026-12-21, D-20)
 
-1. The name "Stockroom", or another.
-2. Shared in-memory demo data (recommended) or per-browser data.
-3. The `max-w-5xl` exception for this prototype.
-4. Build it before or after the P-01 identity lands. After is recommended, so its thumbnails don't have to be made twice.
+1. The name is Stockroom.
+2. Shared in-memory demo data for everyone signed in. The prototype's HOW_IT_WORKS.md and its interface both say that the data is temporary and resets when the server restarts.
+3. A wider layout, about `max-w-5xl`, where the content needs it: tables on desktop, cards on phones.
+4. Every stock change is a movement with a reason. There is no direct edit of a stock level.
+5. Protected API access (every route checks access first) and the self-contained prototype architecture stay as described above.
+6. Built after the Field Notes identity is implemented and validated.
