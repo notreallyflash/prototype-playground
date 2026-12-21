@@ -18,12 +18,15 @@ export function TagFilter({ tags, selected, onSelect }: TagFilterProps) {
             aria-pressed={active}
             onClick={() => onSelect(active ? null : tag)}
             className={cn(
-              "min-h-11 rounded-full border px-4 text-sm transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+              "annotation min-h-11 rounded-full border px-4 text-[0.8rem] transition-[border-color,color,box-shadow] duration-200 ease-out-quart",
+              // Selected: a signal border twice as thick and full-strength
+              // text, so it doesn't rely on colour alone.
               active
-                ? "border-transparent bg-primary text-primary-foreground"
-                : "border-border text-muted-foreground hover:text-foreground active:bg-muted",
+                ? "border-signal text-foreground shadow-[inset_0_0_0_1px_var(--signal)]"
+                : "border-border text-muted-foreground hover:border-[color-mix(in_oklch,var(--signal)_60%,var(--border))] hover:text-foreground active:border-[color-mix(in_oklch,var(--signal)_60%,var(--border))] active:text-foreground",
             )}
           >
+            <span aria-hidden="true">#</span>
             {tag}
           </button>
         );
