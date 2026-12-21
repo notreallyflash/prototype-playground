@@ -272,13 +272,16 @@ describe("entry numbers (lib/entry-numbers.json)", () => {
     ["a number given to two prototypes", { next: 3, entries: { alpha: 1, beta: 1 }, retired: {} }, /№ 001 is given to both alpha and beta/],
     ["a lower next", { next: 2, entries: { alpha: 1 }, retired: { beta: 2 } }, /"next" must be higher than every number|"next" went down/],
     ["a retired number given out again", null, /№ 003 was retired and can't be given out again/],
+    // A hand edit: alpha's № 001 handed to a new slug, alpha renumbered.
+    ["a renumbered prototype whose old number went to a new one", { next: 4, entries: { gamma: 1, beta: 2, alpha: 3 }, retired: {} }, /alpha changed from № 001 to № 003/],
+    ["a retired number moved to another slug", { next: 5, entries: { alpha: 1, beta: 2, gamma: 4 }, retired: { zeta: 3 } }, /gamma was retired with № 003; a retired entry stays as it is/],
     ["a number deleted from the file", { next: 3, entries: { alpha: 1, beta: 2 }, retired: {} }, /№ 003 \(gamma\) was removed/],
     ["an unknown key", { next: 3, entries: { alpha: 1, beta: 2 }, retired: {}, extra: 1 }, /unknown key "extra"/],
     ["invalid JSON", "{ next: 3", /not valid JSON/],
   ]) {
     test(`${name} fails`, () => {
       const repo = setup();
-      if (name === "a retired number given out again" || name === "a number deleted from the file") {
+      if (["a retired number given out again", "a number deleted from the file", "a retired number moved to another slug"].includes(name)) {
         // main already retired gamma's № 003
         repo.git("checkout", "-q", "main");
         repo.register({ next: 4, entries: { alpha: 1, beta: 2 }, retired: { gamma: 3 } });
@@ -288,9 +291,11 @@ describe("entry numbers (lib/entry-numbers.json)", () => {
           repo.metadata("gamma", OLD);
           repo.register({ next: 4, entries: { alpha: 1, beta: 2, gamma: 3 }, retired: {} });
         } else {
+          if (name === "a retired number moved to another slug") repo.metadata("gamma", OLD);
           repo.register(register);
         }
       } else {
+        if (name === "a renumbered prototype whose old number went to a new one") repo.metadata("gamma", OLD);
         repo.register(register);
       }
       repo.commit();
