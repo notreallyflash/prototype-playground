@@ -1,3 +1,4 @@
+import http from "node:http";
 // The access gate on real production builds: signed-out visitors must get
 // nothing private, by any path, header or cookie, and the server-side checks
 // must hold even with proxy.ts removed. Turns the 2026-12-20 experiments
@@ -191,6 +192,8 @@ describe("access gate", { concurrency: true }, () => {
         assert.equal((await get("/prototypes/priv-one", { cookie: session })).status, 200);
 
         assert.equal((await post(server.password, { origin: "https://evil.example" })).status, 403);
+        const fetchSite = await get("/api/auth/login", { "content-type": "application/x-www-form-urlencoded", origin: server.url, "sec-fetch-site": "cross-site" }, { method: "POST", body: new URLSearchParams({ password: server.password }) });
+        assert.equal(fetchSite.status, 403, "Sec-Fetch-Site: cross-site is refused even with a matching Origin");
         for (const next of ["//evil.example", "/\\evil.example", "https://evil.example", "/login"]) {
           assert.equal((await post(server.password, { next, ip: "10.0.0.2" })).headers.get("location"), "/", next);
         }
@@ -239,6 +242,61 @@ describe("access gate", { concurrency: true }, () => {
           assert.equal((await post(server.password, "198.51.100.2")).headers.get("location"), "/", "another client signs in");
         },
         { env: { TRAIL_CLIENT_IP_HEADER: "x-forwarded-for" } },
+      );
+    });
+
+    await t.test("hosted with TRAIL_ORIGIN: forged Host and X-Forwarded-* headers change nothing", async () => {
+      const ORIGIN = "https://trail.example.test";
+      await app.serve(
+        async (get, server) => {
+          // Node's fetch won't send a custom Host header, so this uses http directly.
+          const raw = (path, headers, { method = "GET", body } = {}) =>
+            new Promise((resolve, reject) => {
+              const request = http.request(`${server.url}${path}`, { method, headers }, (res) => {
+                res.resume();
+                res.on("end", () => resolve(res));
+              });
+              request.on("error", reject);
+              request.end(body);
+            });
+          const form = (password) => new URLSearchParams({ password, next: "/" }).toString();
+          const post = (headers, password = server.password) =>
+            raw("/api/auth/login", { "content-type": "application/x-www-form-urlencoded", ...headers }, { method: "POST", body: form(password) });
+
+          const evil = { host: "evil.example.test", "x-forwarded-host": "evil.example.test", "x-forwarded-proto": "http" };
+          const page = await raw("/prototypes/priv-one", evil);
+          assert.equal(page.statusCode, 307);
+          assert.equal(page.headers.location, `${ORIGIN}/login?next=%2Fprototypes%2Fpriv-one`, "the redirect ignores Host");
+
+          for (const headers of [
+            { ...evil, origin: "https://evil.example.test" },
+            { origin: server.url },
+            { host: "trail.example.test", origin: "https://trail.example.test.evil.test" },
+            {},
+            { origin: ORIGIN, "sec-fetch-site": "cross-site" },
+            { origin: ORIGIN, "sec-fetch-site": "same-site" },
+          ]) {
+            const response = await post(headers);
+            assert.equal(response.statusCode, 403, JSON.stringify(headers));
+            assert.equal(response.headers["set-cookie"], undefined);
+          }
+
+          // The request itself is plain http, and claims to be: the cookie is still Secure.
+          const signedIn = await post({ origin: ORIGIN, "sec-fetch-site": "same-origin", "x-forwarded-proto": "http" });
+          assert.equal(signedIn.statusCode, 303);
+          assert.equal(signedIn.headers.location, "/");
+          assert.match(signedIn.headers["set-cookie"].join(";"), /;\s*Secure/i);
+        },
+        { env: { TRAIL_ORIGIN: ORIGIN } },
+      );
+    });
+
+    await t.test("an invalid TRAIL_ORIGIN closes Trail instead of falling back to the headers", async () => {
+      await app.serve(
+        async (get) => {
+          for (const url of ["/", "/login", "/p/pub-one"]) assert.equal((await get(url)).status, 503, url);
+        },
+        { env: { TRAIL_ORIGIN: "http://trail.example.test" } },
       );
     });
 

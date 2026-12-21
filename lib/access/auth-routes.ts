@@ -21,11 +21,18 @@ const back = (_request: NextRequest, to: string) =>
   new NextResponse(null, { status: 303, headers: { location: to, "cache-control": "no-store" } });
 
 /**
- * Cross-site form posts are refused. Browsers send Origin on every POST; it
- * must name the host the request was sent to.
+ * Cross-site form posts are refused. Browsers send Origin on every POST, and
+ * Sec-Fetch-Site on most.
+ * - With TRAIL_ORIGIN (hosted), Origin must equal it exactly; no header the
+ *   client could forge is consulted.
+ * - Without it (local), Origin must name the host the request was sent to.
+ *   A request with no Origin can't come from a browser form on another site.
  */
-function crossSite(request: NextRequest) {
+function crossSite(request: NextRequest, trustedOrigin: string | null) {
+  const fetchSite = request.headers.get("sec-fetch-site");
+  if (fetchSite !== null && fetchSite !== "same-origin") return true;
   const origin = request.headers.get("origin");
+  if (trustedOrigin !== null) return origin !== trustedOrigin;
   if (origin === null) return false;
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
   try {
@@ -43,7 +50,7 @@ export async function signIn(request: NextRequest) {
   if (!gateEnabled()) return back(request, "/");
   const config = readAccessConfig();
   if (!config.ok) return closed();
-  if (crossSite(request)) return new Response("Forbidden", { status: 403 });
+  if (crossSite(request, config.origin)) return new Response("Forbidden", { status: 403 });
 
   const form = await request.formData().catch(() => null);
   const next = safeNextPath(form?.get("next"));
@@ -61,16 +68,14 @@ export async function signIn(request: NextRequest) {
     response.headers.set("retry-after", String(limit.retryAfterSeconds));
     return response;
   }
-  if (!(await verifyPassword(form?.get("password"), config.passwordHash))) {
-    limiter.fail(client);
-    return retry("invalid");
-  }
+  if (!(await verifyPassword(form?.get("password"), config.passwordHash))) return retry("invalid");
 
   limiter.succeed(client);
   const response = back(request, next);
   response.cookies.set(SESSION_COOKIE, signSession(config.secret), {
     httpOnly: true,
-    secure: request.nextUrl.protocol === "https:",
+    // Hosted: from TRAIL_ORIGIN, never from X-Forwarded-Proto.
+    secure: config.origin !== null ? config.origin.startsWith("https:") : request.nextUrl.protocol === "https:",
     sameSite: "lax",
     path: "/",
     maxAge: SESSION_MAX_AGE_SECONDS,
@@ -80,7 +85,8 @@ export async function signIn(request: NextRequest) {
 
 export async function signOut(request: NextRequest) {
   if (!gateEnabled()) return back(request, "/");
-  if (crossSite(request)) return new Response("Forbidden", { status: 403 });
+  const config = readAccessConfig();
+  if (crossSite(request, config.ok ? config.origin : null)) return new Response("Forbidden", { status: 403 });
   const response = back(request, "/login");
   response.cookies.set(SESSION_COOKIE, "", { httpOnly: true, sameSite: "lax", path: "/", maxAge: 0 });
   return response;

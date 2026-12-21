@@ -70,7 +70,8 @@ export default function proxy(request: NextRequest) {
   if (isPage) {
     // On the host the browser used (127.0.0.1 and localhost differ), so the
     // session cookie set after sign-in is sent back. Not cacheable.
-    const login = new URL("/login", `${request.nextUrl.protocol}//${request.headers.get("host") ?? request.nextUrl.host}`);
+    // Hosted, TRAIL_ORIGIN is used, never a client's Host header.
+    const login = new URL("/login", config.origin ?? `${request.nextUrl.protocol}//${request.headers.get("host") ?? request.nextUrl.host}`);
     if (pathname !== "/") login.searchParams.set("next", pathname + request.nextUrl.search);
     const response = NextResponse.redirect(login);
     response.headers.set("cache-control", "no-store");

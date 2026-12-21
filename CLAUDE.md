@@ -240,7 +240,8 @@ Every prototype has a `HOW_IT_WORKS.md`, kept current with every change. It cont
 - Missing or invalid secrets close Trail completely (503), never open it. Never add a bypass, a default password or a "gate off" switch for production.
 - Production source maps stay off.
 - The shared Tailwind CSS is open to signed-out visitors (the sign-in page loads it). Never put private text in class names, such as `content-['…']`. Prototype-specific CSS goes in a CSS module, which is gated with the prototype.
-- Trail still runs **locally only** until it is hosted and the leak tests have been repeated on the host. `npm run start:lan` is for testing on your own phone on a trusted network, with the gate on.
+- Trail still runs **locally only** until it is hosted and the leak tests have been repeated on the host. Never describe the gate as production-ready before the hosting requirements in C-15 are met (HTTPS, `TRAIL_ORIGIN`, one instance or a shared store for the in-memory sign-in limits, edge rate limiting).
+- Never read `Host`, `X-Forwarded-*` or a client address header for a security decision without going through `lib/access/`. A client can forge all of them unless a proxy overwrites them. `npm run start:lan` is for testing on your own phone on a trusted network, with the gate on.
 
 ## Workflow
 
@@ -284,3 +285,5 @@ Add these only when a prototype needs them, installed at the repo root:
 - Next's `.env` loader expands `$name` inside values, so a password hash with `$` separators breaks silently. Trail's hashes use colons.
 - In `proxy.ts`, a redirect needs an absolute URL. Build it from the request's Host header: 127.0.0.1 and localhost are different cookie hosts, and a redirect between them loses the session.
 - A negative test only counts if the broken version still compiles. A mutation that fails `tsc` makes the test fail for the wrong reason.
+- Next.js keeps any `X-Forwarded-For`, `X-Forwarded-Host` and `X-Forwarded-Proto` a client sends (it only fills in a missing `X-Forwarded-For`). On a server without a proxy, a rate limit keyed on the forwarded address lets anyone lock out anyone. Use a configured trusted header, and a configured origin (`TRAIL_ORIGIN`) for anything security-related.
+- A background `( … ) &` inside a backgrounded Bash call is killed when the outer shell exits. Run a mutation test in the foreground, with a `trap` that restores the files.

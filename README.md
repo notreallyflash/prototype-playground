@@ -32,7 +32,9 @@ npm run build
 npm start                         # http://localhost:3000, this computer only
 ```
 
-Without both values Trail refuses every request (503), by design. To try it on your phone, use `npm run start:lan` instead of `npm start`, on a network you trust, and open your computer's address on port 3000. `npm run dev` is never reachable from other devices.
+Without both values Trail refuses every request (503), by design. To try it on your phone, use `npm run start:lan` instead of `npm start`, on a network you trust, and open your computer's address on port 3000. `npm run dev` is never reachable from other devices. The LAN mode is plain HTTP, so the password crosses your network unencrypted.
+
+**Not production-ready yet.** The gate has not been tested on a host. Before any hosted release, the hosting layer must provide what C-15 in `docs/DECISIONS.md` lists, including HTTPS, `TRAIL_ORIGIN`, and a single instance or a shared store for the sign-in limits, which are in memory.
 
 Before finishing any change:
 

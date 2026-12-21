@@ -5,7 +5,7 @@ export const MIN_SECRET_LENGTH: number;
 export function gateEnabled(env?: NodeJS.ProcessEnv): boolean;
 
 export type AccessConfig =
-  | { ok: true; secret: string; passwordHash: string }
+  | { ok: true; secret: string; passwordHash: string; origin: string | null }
   | { ok: false; problems: string[] };
 export function readAccessConfig(env?: NodeJS.ProcessEnv): AccessConfig;
 
