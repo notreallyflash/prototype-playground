@@ -29,7 +29,7 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 
 **Must work**
 - The app runs locally and builds for production.
-- The visual identity and shared tokens are in place: currently placeholders, pending P-01.
+- The visual identity and shared tokens are in place: currently placeholders; Field Notes accepted (D-19), not yet applied.
 - A gallery with metadata, search and tags.
 - One polished, independently reachable prototype with controls: Motion Tuner (D-01).
 - Light and dark themes, plus mobile testing.
@@ -48,7 +48,7 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 - Every P0 item is Done and has been reviewed by the owner, and the owner has signed off the demo.
 
 **Dependencies and risks**
-- The visual identity can't be final until the owner decides P-01. Without that, the demo runs on placeholder tokens.
+- Until Field Notes (D-19) is implemented, the demo runs on placeholder tokens.
 - With only one prototype, the gallery looks thin in the demo.
 
 **Can be deferred without hurting the core**
@@ -73,7 +73,7 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 | Mobile pass at 375px: tap targets ≥ 44px, no horizontal overflow | R33 | P0 | Done | `check:ui` at 375px and 1280px; real-device check still open (M3) |
 | Root `CLAUDE.md` with brief sections 2 and 3, adapted to the project's git workflow | R24, R45, D-04 | P0 | Done* | Reviewed against the brief on 2026-12-17; no automated check possible |
 | Repo hygiene: default favicon and boilerplate removed, `.gitattributes` (LF), `.env.example` allowed, unused `tw-animate-css` removed | C-11 | P1 | Done | `npm run verify`; `git ls-files --eol` |
-| Visual identity approved and applied (type, accent, ratio) | P-01 | P0 | In review | Style tile v1 presented; placeholder tokens in use |
+| Visual identity approved and applied (type, accent, ratio) | D-19 | P0 | Approved; implementation planned | Field Notes accepted (D-19); plan in `docs/design/FIELD_NOTES_PLAN.md`; placeholder tokens still in use |
 | Owner review of the foundation | — | P0 | Not started | — |
 
 ### M2: access, sharing, CI (Mon 21 – Tue 22 Dec 2026)
@@ -85,8 +85,8 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 4. M2.3: security implementation: the gate, authorisation checks, static files, thumbnails, rate limiting, localhost by default (C-15, C-16). Done locally (PR #8); the hosting requirements in C-15 are still open.
 
 **Proposed next (2026-12-21, awaiting the owner's approval)**
-5. Product identity and gallery (P-01): choose the style tile, apply tokens, type and the gallery card, and regenerate every thumbnail. Before the next prototype, so it is designed once in the final style.
-6. The next, structurally different, API-backed prototype (P-05): a business application with a protected API and mock data.
+5. Product identity and gallery (D-19, approved 2026-12-21; plan in `docs/design/FIELD_NOTES_PLAN.md`): apply tokens, type and the gallery card, and regenerate every thumbnail. Before the next prototype, so it is designed once in the final style.
+6. The next, structurally different, API-backed prototype: Stockroom (D-20, approved 2026-12-21), after 5.
 7. og:image for public prototypes, then og:video (P-04).
 8. Hosted preview (P-02): CDN and cache behaviour, a shared rate-limit store, and the leak tests repeated on the host.
 
@@ -139,7 +139,7 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 | **og:video for public prototypes: mandatory, deferred** | R22, D-07 | P2 | Deferred |
 | M2.1 CI: check:metadata against the base branch, lint, typecheck, build and `check:ui` on every PR (C-13) | R40, R41 | P0 | Done: merged in PR #3 (`fd9d611`). Passes on GitHub, and fails when `updatedAt` isn't bumped |
 | ↳ Make the "Checks" job required on `main` | R41, D-15 | P2 | Deferred: not available for a private repo on the current GitHub plan. Manual rule until then: merge only on green CI. Revisit with P-02 |
-| Second prototype (P-05) | A1 | P0 | Not started |
+| Second prototype: Stockroom (D-20) | A1 | P0 | Not started (after D-19) |
 
 ### M3: testing and handover (Wed 23 Dec 2026; Thu 24 Dec is a buffer only)
 
@@ -229,7 +229,7 @@ This covers everything the brief requires or suggests, plus our additions. Rules
 | R43 | Add suggested libraries only when a prototype needs one | S | ongoing | Holding |
 | R44 | One example prototype that follows every rule | E | M1 | Done* (Motion Tuner) |
 | R45 | Rules file contains brief sections 2 and 3, written as instructions | E | M1 | Done*, adapted (D-04) |
-| A1 | Second prototype to test independence | A | M2 | Not started (P-05) |
+| A1 | Second prototype to test independence | A | M2 | Not started (Stockroom, D-20, after D-19) |
 | A2 | Server-side authorisation beyond `proxy.ts` | A | M2 | Not started (D-06) |
 | A5 | Unit tests for pure logic; Playwright security tests | A | M2/M3 | Not started |
 
@@ -317,11 +317,11 @@ One-off checks that are not in a script (re-run by hand if they matter):
 
 Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-needed).
 
-- **P-01:** visual identity (type pair, accent, thumbnail ratio). Blocks final tokens in M1.
+- **P-01:** decided (D-19, Field Notes).
 - **P-02:** hosting provider and account, personal or company; preview deploys per PR.
 - **P-03:** decided (D-16, D-17), except rate limiting, which depends on P-02.
 - **P-04:** how og:video is produced and where it's stored.
-- **P-05:** the second prototype. Direction set (Owner, 2026-12-20): structurally different, after the access work. Which one is still open.
+- **P-05:** decided (D-20, Stockroom), built after D-19.
 
 ## Later / ideas
 
@@ -360,3 +360,4 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 | 2026-12-21 | M2.3 production gate added and in review (C-15, C-16); proposed order for the rest of M2 recorded as awaiting approval | Owner requested the security work and localhost default; order pending owner approval |
 | 2026-12-21 | Scope decision D-18 recorded; platform research added under `docs/future/` as outside the assignment; `docs/SCOPE.md` added; no requirement changed | Owner decided (D-18) |
 | 2026-12-21 | Status corrected after the merges: M2.2 (PR #6) and M2.3 (PR #8) marked done; the gate is local only until the C-15 hosting requirements are met | Owner approved (PR #7) |
+| 2026-12-21 | Field Notes identity accepted (D-19, resolves P-01) with its implementation plan; Stockroom accepted as the next prototype (D-20, resolves P-05), after the identity | Owner decided (PR #9) |

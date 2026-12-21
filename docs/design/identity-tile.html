@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en" class="dark" data-accent="blaze">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trail identity proposal: Field Notes (P-01)</title>
+<!-- Proposal only. The app would self-host these fonts with next/font (no new npm dependency). -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,650&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --radius: 0.75rem;
+  /* Paper (light) */
+  --background: oklch(0.975 0.008 85);
+  --card: oklch(0.995 0.004 85);
+  --muted: oklch(0.94 0.01 85);
+  --border: oklch(0.88 0.012 80);
+  --foreground: oklch(0.2 0.012 70);
+  --muted-foreground: oklch(0.47 0.015 70);
+  --signal: oklch(0.52 0.15 42);
+  --signal-foreground: oklch(0.99 0.004 85);
+}
+:root[data-accent="moss"] { --signal: oklch(0.52 0.11 150); }
+.dark {
+  /* Ink (dark, the default) */
+  --background: oklch(0.165 0.006 70);
+  --card: oklch(0.2 0.007 70);
+  --muted: oklch(0.25 0.008 70);
+  --border: oklch(0.31 0.009 70);
+  --foreground: oklch(0.95 0.012 85);
+  --muted-foreground: oklch(0.72 0.012 80);
+  --signal: oklch(0.76 0.155 55);
+  --signal-foreground: oklch(0.2 0.03 50);
+}
+.dark[data-accent="moss"] { --signal: oklch(0.78 0.12 150); }
+
+* { box-sizing: border-box; }
+html { background: var(--background); color: var(--foreground); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+body { margin: 0; }
+.wrap { max-width: 64rem; margin: 0 auto; padding: 0 1rem 4rem; }
+.mono { font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.01em; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.display { font-family: var(--font-display); font-optical-sizing: auto; letter-spacing: -0.02em; }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+
+/* Proposal chrome (not part of the design) */
+.note { border: 1px dashed var(--border); border-radius: var(--radius); padding: 0.75rem 1rem; margin: 1rem 0; font-size: 0.875rem; color: var(--muted-foreground); }
+.controls { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.chip { min-height: 2.75rem; padding: 0 1rem; border-radius: 999px; border: 1px solid var(--border); background: transparent; cursor: pointer; transition: border-color .18s ease-out, background-color .18s ease-out; }
+.chip[aria-pressed="true"] { border-color: var(--signal); background: color-mix(in oklch, var(--signal) 14%, transparent); }
+.chip:hover, .chip:active { border-color: color-mix(in oklch, var(--signal) 60%, var(--border)); }
+section { margin-top: 3rem; }
+h2.section { font-family: var(--font-mono); font-size: 0.75rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted-foreground); margin: 0 0 1rem; display: flex; gap: .75rem; align-items: center; }
+h2.section::after { content: ""; flex: 1; border-top: 1px dashed var(--border); }
+
+/* Header */
+.header { height: 4rem; display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.wordmark { display: inline-flex; align-items: center; gap: .55rem; min-height: 2.75rem; padding: 0 .5rem; font-family: var(--font-display); font-weight: 650; font-size: 1.25rem; letter-spacing: -0.03em; text-decoration: none; color: inherit; }
+.mark { width: 1.9rem; height: .7rem; color: var(--signal); }
+.seg { display: flex; border: 1px solid var(--border); border-radius: .7rem; padding: 2px; }
+.seg span { display: grid; place-items: center; width: 2.75rem; height: 2.5rem; border-radius: .55rem; font-size: .8rem; color: var(--muted-foreground); }
+.seg span.on { background: var(--muted); color: var(--foreground); }
+
+/* Gallery */
+.intro { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin: 1.5rem 0 1.25rem; }
+.intro h1 { margin: 0; font-size: clamp(2rem, 6vw, 3.25rem); font-weight: 650; line-height: 1; }
+.search { position: relative; }
+.search input { width: 100%; height: 2.75rem; border-radius: .7rem; border: 1px solid var(--border); background: var(--card); padding: 0 1rem 0 2.5rem; font-size: 1rem; }
+.search svg { position: absolute; left: .9rem; top: 50%; translate: 0 -50%; width: 1rem; color: var(--muted-foreground); }
+.tags { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0 1.5rem; }
+.tag { min-height: 2.75rem; padding: 0 .9rem; border-radius: 999px; border: 1px solid var(--border); background: transparent; font-family: var(--font-mono); font-size: .8rem; color: var(--muted-foreground); cursor: pointer; }
+.tag[aria-pressed="true"] { color: var(--foreground); border-color: var(--signal); box-shadow: inset 0 0 0 1px var(--signal); }
+.grid { list-style: none; padding: 0; margin: 0; display: grid; gap: 1.25rem; grid-template-columns: 1fr; }
+@media (min-width: 640px) { .grid { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1024px) { .grid { grid-template-columns: 1fr 1fr 1fr; } }
+.card { display: flex; flex-direction: column; gap: .75rem; text-decoration: none; color: inherit; border-radius: calc(var(--radius) + 4px); padding: .5rem; margin: -.5rem; transition: background-color .2s cubic-bezier(.25,1,.5,1); }
+.card:hover, .card:active { background: color-mix(in oklch, var(--muted) 55%, transparent); }
+.thumb { position: relative; aspect-ratio: 16/10; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); background: var(--muted); }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.card:hover .thumb, .card:active .thumb { border-color: color-mix(in oklch, var(--signal) 55%, var(--border)); }
+.marker { position: absolute; top: .6rem; left: .6rem; padding: .2rem .45rem; border-radius: .4rem; background: color-mix(in oklch, var(--background) 82%, transparent); backdrop-filter: blur(6px); font-family: var(--font-mono); font-size: .7rem; color: var(--foreground); }
+.marker b { color: var(--signal); font-weight: 500; }
+.meta { display: flex; justify-content: space-between; gap: .5rem; }
+.card h3 { margin: 0; font-family: var(--font-display); font-size: 1.25rem; font-weight: 650; letter-spacing: -0.02em; }
+.card p { margin: .25rem 0 0; color: var(--muted-foreground); font-size: .9rem; line-height: 1.45; }
+.empty-thumb { display: grid; place-items: center; height: 100%; background-image: radial-gradient(var(--border) 1px, transparent 1px); background-size: 14px 14px; }
+.keys { display: flex; gap: 4%; height: 100%; padding: 14% 10%; background: oklch(0.32 0.12 300); }
+.keys i { flex: 1; border-radius: .4rem; background: oklch(0.82 0.08 300); }
+
+/* Swatches and type */
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: .75rem; }
+.sw { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--card); }
+.sw div { height: 3.5rem; }
+.sw p { margin: 0; padding: .5rem .65rem; }
+.type-row { display: grid; gap: .25rem; padding: 1rem 0; border-top: 1px dashed var(--border); }
+
+/* Sign-in and page header */
+.duo { display: grid; gap: 1.25rem; grid-template-columns: 1fr; }
+@media (min-width: 768px) { .duo { grid-template-columns: 1fr 1fr; } }
+.panel { border: 1px solid var(--border); border-radius: calc(var(--radius) + 4px); background: var(--card); padding: 1.5rem; }
+.field { display: grid; gap: .5rem; margin: 1.25rem 0 1rem; font-size: .875rem; font-weight: 500; }
+.field input { height: 2.75rem; border-radius: .7rem; border: 1px solid var(--border); background: var(--background); padding: 0 .9rem; }
+.btn { width: 100%; height: 2.75rem; border: 0; border-radius: .7rem; background: var(--foreground); color: var(--background); font-weight: 600; cursor: pointer; }
+.btn-signal { background: var(--signal); color: var(--signal-foreground); }
+.crumbs { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; font-size: .9rem; }
+.crumbs a { color: var(--muted-foreground); text-decoration: none; }
+.trail-rule { height: 2px; background-image: linear-gradient(90deg, var(--signal) 0 6px, transparent 6px 12px); background-size: 12px 2px; opacity: .8; margin: 1rem 0; }
+/* Interaction states. The .is-* classes freeze a state for the States section. */
+.btn { transition: background-color .2s cubic-bezier(.25,1,.5,1); }
+.btn:hover, .btn:active, .btn.is-hover { background: color-mix(in oklch, var(--foreground) 86%, var(--background)); }
+.btn-signal:hover, .btn-signal:active, .btn-signal.is-hover { background: color-mix(in oklch, var(--signal) 82%, var(--foreground)); }
+.btn-signal:focus-visible, .btn-signal.is-focus { outline-color: var(--foreground); }
+.btn:disabled, .btn.is-disabled { background: var(--muted); color: var(--muted-foreground); cursor: not-allowed; }
+.tag:hover, .tag:active, .tag.is-hover { border-color: color-mix(in oklch, var(--signal) 60%, var(--border)); }
+.tag:disabled, .tag.is-disabled { border-style: dashed; opacity: .75; cursor: not-allowed; }
+.field input:hover, .field input.is-hover { border-color: color-mix(in oklch, var(--foreground) 35%, var(--border)); }
+.field input:focus-visible, .field input.is-focus { border-color: var(--signal); }
+.field input:disabled, .field input.is-disabled { background: var(--muted); border-style: dashed; cursor: not-allowed; }
+.seg-btn { display: grid; place-items: center; width: 2.75rem; height: 2.5rem; border: 0; border-radius: .55rem; background: transparent; color: var(--muted-foreground); cursor: pointer; }
+.seg-btn:hover, .seg-btn:active, .seg-btn.is-hover { background: color-mix(in oklch, var(--muted) 60%, transparent); }
+.seg-btn[aria-pressed="true"] { background: var(--muted); color: var(--foreground); }
+.card.is-hover { background: color-mix(in oklch, var(--muted) 55%, transparent); }
+.card.is-hover .thumb { border-color: color-mix(in oklch, var(--signal) 55%, var(--border)); }
+.is-focus { outline: 2px solid var(--signal); outline-offset: 2px; }
+.states { display: grid; grid-template-columns: 7.5rem repeat(4, minmax(0, 1fr)); gap: .75rem 1rem; align-items: center; }
+.states > .mono { align-self: center; }
+.states .head { color: var(--foreground); }
+.states .cell { display: flex; align-items: center; min-height: 3rem; }
+.states .field { margin: 0; width: 100%; }
+.states .field input { width: 100%; min-width: 0; }
+.states .cell > * { max-width: 100%; }
+@media (max-width: 639px) {
+  .states { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .states .head { display: none; }
+  .states .row-label { grid-column: 1 / -1; margin-top: .75rem; color: var(--foreground); }
+  .states .cell { flex-direction: column; align-items: flex-start; gap: .35rem; }
+  .states .cell::before { content: attr(data-state); font-family: var(--font-mono); font-size: .7rem; color: var(--muted-foreground); }
+}
+input::placeholder { color: var(--muted-foreground); opacity: 1; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="note">
+    <strong>P-01 proposal: "Field Notes".</strong> A design mock-up for review, not the app. Rationale and the implementation plan are in <code>docs/design/IDENTITY.md</code>. Toggle the theme and the signal colour:
+    <div class="controls" style="margin-top:.75rem">
+      <button class="chip" id="theme" aria-pressed="true">Dark</button>
+      <button class="chip" data-accent="blaze" aria-pressed="true">Signal: Blaze (recommended)</button>
+      <button class="chip" data-accent="moss" aria-pressed="false">Signal: Moss</button>
+    </div>
+  </div>
+
+  <header class="header">
+    <a class="wordmark" href="#"><svg class="mark" viewBox="0 0 38 14" aria-hidden="true"><circle cx="3" cy="7" r="2.2" fill="currentColor" opacity=".45"/><circle cx="12" cy="7" r="2.2" fill="currentColor" opacity=".7"/><circle cx="21" cy="7" r="2.2" fill="currentColor"/><rect x="28" y="1.5" width="8" height="11" rx="1.5" fill="currentColor"/></svg>Trail</a>
+    <div style="display:flex;gap:.25rem;align-items:center"><div class="seg" role="group" aria-label="Theme"><button class="seg-btn" aria-pressed="false" aria-label="Light">☼</button><button class="seg-btn" aria-pressed="true" aria-label="Dark">☾</button><button class="seg-btn" aria-pressed="false" aria-label="System">▭</button></div><span class="seg" style="border:0"><span>⇥</span></span></div>
+  </header>
+
+  <div class="intro">
+    <h1 class="display">Experiments</h1>
+    <span class="mono">3 entries · newest first</span>
+  </div>
+  <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input aria-label="Search prototypes" placeholder="Search experiments"></div>
+  <div class="tags"><button class="tag" aria-pressed="false">#audio</button><button class="tag" aria-pressed="true">#motion</button><button class="tag" aria-pressed="false">#operations</button><button class="tag" aria-pressed="false">#kids</button></div>
+
+  <ul class="grid">
+    <li><a class="card" href="#">
+      <div class="thumb"><img class="t-light" alt="" src="data:image/webp;base64,UklGRiIKAABXRUJQVlA4WAoAAAAgAAAAfwIAjwEASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZWUDggNAgAAPBeAJ0BKoACkAE+bTaYSaQioiEgcug4gA2JaW72QEGELZ8YMyjO5OYHN6AP//MHO8O5ER5L/uvbJ/g+jw8D+vuTj+0/lx63d5u1x/ht75AB9Ov8B4Hup9gj/m3+34wagB/JP6X/1ftJ+Lj/Q/xXoA+iv/F/evgL/m/9P/2/939qD2FehN+pwGW+oByrI4F8Fde6SF/s1FCXwV17pIX+zURa+PPV17pIX+zUUJfBXXukhf7NRQl74Xc6tWrVq1atWrVq1atWrVq1atWrVq1atPYW+7WZIkyzeV947HkpU10exZ06dOnTp06dOnTqHlD99J0A9UX6qkfjUcE0/BgmVq22wkt4efUOHDhw4cOHDhw4cOHEQlCJun32d/Ov95SxOIECBAgQIECBAgQIECA4ODQ1GNi+tJZvYZVxAgQIECBAgQIECA/x/6SR/bjcTOH5ETiBAgQIECBAgQIECBAgOBkidelZrsScINdHsWdOnTp06dOnTo62Ta+HPRotUCdWrVq1atWrVq1atWrVq1atWrVq1atWrVq1atWrVq1atWrVq1atWrVq1atWrVq1atWrVq1atWrVq1atWq+QXwV17pIX+zUUJfBXXukhf7NQv6F2XbmsbcX+zUUJfBXXukhf7NRQl8FdQVgPJZgtneMg8KGGU9VvTt+zzcw4IGVcQIECBAgQIECBAcHmjxvF/vIK7CECBAgQIECBAgQIECA4VmvIyrlOSRx4Ve9KD52GgS+CuvdJC/2aihL4K690jsy3AcFn6G2bKq9YD7p7WWbvM5Bro9izp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTgGz2d17jfP90VDhw4cOHDhw4cOHDhw57ozYsovTIJMJ7yfYr0ANZnr9bdg+2AMe+j+HQACF3g5Lo9izp06dOnTp06dOnAiPlfwRSa44ZfYtlYRREi2MckGzzLmCriBAgQIECBAgQIECBAyHFD8StWrVq1atWrVq1atWrVq1atWrVq1atWrTQAD+8ilWR3Nw/hYzgAARsKSn/Kud8i/iHgXqqWKqZ36RROySd6eZ8AcbFW5X3TesBNkjZNXnm5DHvob44hZaPW01TneQRa8vRjfWZDnovPmoUxtl6vdKu7uY3Bp/2BIiR823B6d99mqJcL+OHx4O43E5a8uyZThj3AKIzgIUix+f+0Zw8lyzFHPa+bwI8mB56rtoE948pxjT9xmtfkU2Aqi3pFXqBqV/wq21E/eukmp0kDbX4IYQzO45UiAxNSODss0RD/3sjLC4cP76IqEVIV6O2t3dmX/ha9p+nBHx0dIOvx7H1Ul/ls9T2BzUG7p4kXR96P0Bk2aQdeOieBTwU68Yk3tseaSrDw6EYYsw4NNVQlUPEStw+2Qj9SxwLXlpQCL2fmOLFmOpyCf69dlD+RlAEpFkwWZlSarBkSRRHy17IuAkmuPzKxSH6Mc4Gr2rPgKKAOvHvXSnccDi8CetueLSAhPcAWOTHfr/yIc6pTK4mHe3nJv00Qnb0ulzn8pu/LUyF4vxwEaUDva41YQko5OKF5ks8M8ETkHXca42Gdy/zWfCAI6kjff9EL0WIHglOi0A9Gvp+rDdL198xFlbEA4djk/u52pCrT95iBU/1huJ47zwBcsH0qEiZ7Ux9ga3PI0e9NwROYtXhvKeUPB2etzwXrLAUytQN1TRg9+MCggDyd+ebOyHkeo7PtgYBIqtv6wzKjwAIpy2tRDsK8RwRiPSFbPbbmovcvoXdHERH9mU5C9T+m26vo3FA8isqsJMFJG7Ulxao5f916HFfUUj4brcQ+vdrPz2p8qK7Ht6O9fd7p5YWPjsNvJWb0EbG2OENAAAAAcqjIYAANHexp+WxAbv5ebbmfoOfmUF9n68Y7ZLkzS2zcLU62ogR/On2Q1wFMtXx4H+K/0pKaVP733g0ueX5jB/u+6PO42hgQAcIALfN3ZBPaXChzUqevjk644ALoeM2vhoK3p2i8I8QBwAQVZlHqACoOqpKcz7YDq+h/W/qtBoM3by6gzGQmCu8rSOmMv29iAAADyx5kJRNZJz1DlgjiEhAl0tS1USqIclwEsGVQmAItwDnoGlVPtKaZWvVFDQ6BKjHZnfNNWfjldNQRJ1eu3we8pRd8aLCQA9gSESOcu2xIIGVo+qY6+SrXPH4NQ+ud0sn/8rhmFQCCoxRReAanvVt06jH4P/dwL2WQn2jEnSuZlLlOBJP4CsEn19NNAHJ/z0ekfEjHNnR7p6dkuo+PEYYj3Lqn5SPVKWDQdzJCJCW6BChzQGYVygy8F8AnjzWfK5cs3xtn3puqneyQqEHAg9W//3fX/5DCuUog6baUhcuf6XScjxKoQ68b8sJH+29F0CXBeFo9bKbzGmd29S17ux1S2Pvrjdkej35blH+orBSZJ7u14SYM/AWvT0iFVB8gO+aZnDpqf/ycEjRSB2Nt1oemZALxwN+foV5O4FQ59P2Bf1kwDM+N2Pv4y2r4vTKxpRK730MJaDEty/Eo5e3yBBGhTiXXoqFtqsPrZTxNeZq5B48Gu1SyTZm7u4f8dHGfPtnTgf+gU9zs4BPEwAPrj+WXNQvzYorI+y/6hZS0/TXNZeqDAg/JuJO0JZdX6Wb/5tepKG958Fr8f8S99/gmjTPE1XlZS3RipaAc5x3lcVSbLUJ/MkGPPq8O9Pm7AvKSG0Z0On+KQG+/wTqB0xZ5kdcd25skRl3P4fS+CDlJgnBV9LoRhlMWkHWB5Fa5OlH6uO8peRCEPiMAHpUbf9jfJ+BZR6jkc8vv3Tn2AAAAAAAA=="><img class="t-dark" alt="" src="data:image/webp;base64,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"><span class="marker"><b>№</b> 001</span></div>
+      <div><div class="meta"><span class="mono">#motion #easing</span><span class="mono">2 days ago</span></div><h3>Motion Tuner</h3><p>Tune easing and duration for a single moving object and see the curve replay live.</p></div>
+    </a></li>
+    <li><a class="card" href="#">
+      <div class="thumb"><div class="keys"><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="marker"><b>№</b> 002</span></div>
+      <div><div class="meta"><span class="mono">#audio #kids</span><span class="mono">today</span></div><h3>Purple Piano</h3><p>A fullscreen piano for small hands, with big keys and soft presets.</p></div>
+    </a></li>
+    <li><a class="card" href="#">
+      <div class="thumb"><div class="empty-thumb"><span class="mono">No preview yet</span></div><span class="marker"><b>№</b> 003</span></div>
+      <div><div class="meta"><span class="mono">#operations</span><span class="mono">proposed</span></div><h3>Stockroom</h3><p>Inventory and operations: stock levels, movements and low-stock alerts, with a protected API.</p></div>
+    </a></li>
+  </ul>
+
+  <section><h2 class="section">Colour</h2>
+    <div class="swatches">
+      <div class="sw"><div style="background:var(--background)"></div><p class="mono">background · ink / paper</p></div>
+      <div class="sw"><div style="background:var(--card)"></div><p class="mono">card</p></div>
+      <div class="sw"><div style="background:var(--muted)"></div><p class="mono">muted</p></div>
+      <div class="sw"><div style="background:var(--border)"></div><p class="mono">border</p></div>
+      <div class="sw"><div style="background:var(--foreground)"></div><p class="mono">foreground</p></div>
+      <div class="sw"><div style="background:var(--muted-foreground)"></div><p class="mono">muted-foreground</p></div>
+      <div class="sw"><div style="background:var(--signal)"></div><p class="mono">signal</p></div>
+    </div>
+    <div class="trail-rule" aria-hidden="true"></div>
+    <p class="mono">Signal marks selection, focus and "new" only. It is never a background for large areas. All text pairs pass WCAG AA in both themes (checked numerically; see IDENTITY.md).</p>
+  </section>
+
+  <section><h2 class="section">Type</h2>
+    <div class="type-row"><span class="mono">Display · Bricolage Grotesque 650</span><span class="display" style="font-size:2.75rem;font-weight:650;line-height:1">Experiments, field-tested</span></div>
+    <div class="type-row"><span class="mono">Title · Bricolage Grotesque 650</span><span class="display" style="font-size:1.25rem;font-weight:650">Motion Tuner</span></div>
+    <div class="type-row"><span class="mono">Body · Instrument Sans 400 / 500</span><span>Tune easing and duration for a single moving object and see the curve replay live. Clear at small sizes, calm in long descriptions.</span></div>
+    <div class="type-row"><span class="mono">Annotation · JetBrains Mono 400</span><span class="mono" style="font-size:.8rem">№ 001 · #motion · created 2026-12-17 · updated 2 days ago</span></div>
+  </section>
+
+  <section><h2 class="section">States</h2>
+    <p class="mono" style="margin:0 0 1rem">Frozen for review. Focus is always a 2 px signal outline; every hover also applies on press. Tab through the page to see the real focus.</p>
+    <div class="states">
+      <span></span><span class="mono head">Default</span><span class="mono head">Hover / press</span><span class="mono head">Focus</span><span class="mono head">Selected or disabled</span>
+      <span class="mono row-label">Primary button</span>
+      <div class="cell" data-state="Default"><button class="btn " style="width:auto;padding:0 1.1rem">Sign in</button></div>
+      <div class="cell" data-state="Hover / press"><button class="btn is-hover" style="width:auto;padding:0 1.1rem">Sign in</button></div>
+      <div class="cell" data-state="Focus"><button class="btn is-focus" style="width:auto;padding:0 1.1rem">Sign in</button></div>
+      <div class="cell" data-state="Disabled"><button class="btn is-disabled" style="width:auto;padding:0 1.1rem" aria-disabled="true">Sign in</button></div>
+      <span class="mono row-label">Signal button</span>
+      <div class="cell" data-state="Default"><button class="btn btn-signal" style="width:auto;padding:0 1.1rem">Randomize</button></div>
+      <div class="cell" data-state="Hover / press"><button class="btn btn-signal is-hover" style="width:auto;padding:0 1.1rem">Randomize</button></div>
+      <div class="cell" data-state="Focus"><button class="btn btn-signal is-focus" style="width:auto;padding:0 1.1rem">Randomize</button></div>
+      <div class="cell" data-state="Disabled"><button class="btn btn-signal is-disabled" style="width:auto;padding:0 1.1rem" aria-disabled="true">Randomize</button></div>
+      <span class="mono row-label">Tag</span>
+      <div class="cell" data-state="Default"><button class="tag" aria-pressed="false">#audio</button></div>
+      <div class="cell" data-state="Hover / press"><button class="tag is-hover" aria-pressed="false">#audio</button></div>
+      <div class="cell" data-state="Focus"><button class="tag is-focus" aria-pressed="false">#audio</button></div>
+      <div class="cell" data-state="Selected"><span style="display:flex;gap:.5rem;flex-wrap:wrap"><button class="tag" aria-pressed="true">#motion</button><button class="tag is-disabled" aria-disabled="true">#kids</button></span></div>
+      <span class="mono row-label">Theme</span>
+      <div class="cell" data-state="Default"><div class="seg"><button class="seg-btn" aria-pressed="false" aria-label="Light">☼</button></div></div>
+      <div class="cell" data-state="Hover / press"><div class="seg"><button class="seg-btn is-hover" aria-pressed="false" aria-label="Light">☼</button></div></div>
+      <div class="cell" data-state="Focus"><div class="seg"><button class="seg-btn is-focus" aria-pressed="false" aria-label="Light">☼</button></div></div>
+      <div class="cell" data-state="Selected"><div class="seg"><button class="seg-btn" aria-pressed="true" aria-label="Dark">☾</button></div></div>
+      <span class="mono row-label">Input</span>
+      <div class="cell" data-state="Default"><label class="field"><input aria-label="Search, default" placeholder="Search experiments"></label></div>
+      <div class="cell" data-state="Hover"><label class="field"><input class="is-hover" aria-label="Search, hover" placeholder="Search experiments"></label></div>
+      <div class="cell" data-state="Focus"><label class="field"><input class="is-focus" aria-label="Search, focus" value="mot"></label></div>
+      <div class="cell" data-state="Disabled"><label class="field"><input class="is-disabled" disabled aria-label="Search, disabled" placeholder="Search experiments"></label></div>
+    </div>
+    <div class="grid" style="margin-top:1.75rem">
+      <div><p class="mono" style="margin:0 0 .5rem">Card · default</p><a class="card" href="#" style="margin:0"><div class="thumb"><div class="empty-thumb"><span class="mono">No preview yet</span></div><span class="marker"><b>№</b> 003</span></div><h3>Stockroom</h3></a></div>
+      <div><p class="mono" style="margin:0 0 .5rem">Card · hover / press</p><a class="card is-hover" href="#" style="margin:0"><div class="thumb"><div class="empty-thumb"><span class="mono">No preview yet</span></div><span class="marker"><b>№</b> 003</span></div><h3>Stockroom</h3></a></div>
+      <div><p class="mono" style="margin:0 0 .5rem">Card · focus</p><a class="card is-focus" href="#" style="margin:0"><div class="thumb"><div class="empty-thumb"><span class="mono">No preview yet</span></div><span class="marker"><b>№</b> 003</span></div><h3>Stockroom</h3></a></div>
+    </div>
+  </section>
+
+  <section><h2 class="section">Sign-in and prototype pages</h2>
+    <div class="duo">
+      <div class="panel">
+        <a class="wordmark" href="#" style="padding:0"><svg class="mark" viewBox="0 0 38 14" aria-hidden="true"><circle cx="3" cy="7" r="2.2" fill="currentColor" opacity=".45"/><circle cx="12" cy="7" r="2.2" fill="currentColor" opacity=".7"/><circle cx="21" cy="7" r="2.2" fill="currentColor"/><rect x="28" y="1.5" width="8" height="11" rx="1.5" fill="currentColor"/></svg>Trail</a>
+        <h3 class="display" style="font-size:1.75rem;margin:1.25rem 0 0">Sign in</h3>
+        <div class="field">Password<input type="password" aria-label="Password"></div>
+        <button class="btn">Sign in</button>
+      </div>
+      <div class="panel">
+        <div class="crumbs"><a href="#">← Experiments</a><span class="mono"><b style="color:var(--signal);font-weight:500">№</b> 001</span><strong>Motion Tuner</strong></div>
+        <div class="trail-rule" aria-hidden="true"></div>
+        <p class="mono" style="margin:0">Prototype pages keep a slim header: back to the gallery, the entry number and the title. The prototype owns the rest of the screen.</p>
+        <div style="margin-top:1.25rem;display:flex;gap:.5rem"><button class="btn" style="width:auto;padding:0 1.25rem">Reset</button><button class="btn btn-signal" style="width:auto;padding:0 1.25rem">Randomize</button></div>
+      </div>
+    </div>
+  </section>
+</div>
+<style>.t-dark{display:none}.dark .t-dark{display:block}.dark .t-light{display:none}</style>
+<script>
+const root = document.documentElement;
+document.getElementById("theme").addEventListener("click", (e) => {
+  const dark = root.classList.toggle("dark");
+  e.currentTarget.textContent = dark ? "Dark" : "Light";
+  e.currentTarget.setAttribute("aria-pressed", String(dark));
+});
+for (const b of document.querySelectorAll("[data-accent]:not(html)")) b.addEventListener("click", () => {
+  root.dataset.accent = b.dataset.accent;
+  for (const o of document.querySelectorAll("[data-accent]:not(html)")) o.setAttribute("aria-pressed", String(o === b));
+});
+for (const t of document.querySelectorAll(".tag")) t.addEventListener("click", () => t.setAttribute("aria-pressed", String(t.getAttribute("aria-pressed") !== "true")));
+</script>
+</body>
+</html>
