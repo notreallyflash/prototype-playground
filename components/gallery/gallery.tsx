@@ -27,7 +27,10 @@ function withViewTransition(update: () => void) {
   document.startViewTransition(() => flushSync(update));
 }
 
-export function Gallery({ prototypes }: { prototypes: GalleryPrototype[] }) {
+/**
+ * `now` comes from the server, so relative dates match on hydration.
+ */
+export function Gallery({ prototypes, now }: { prototypes: GalleryPrototype[]; now: number }) {
   // The input updates immediately; the filter query updates inside the
   // transition, so fast typing never loses characters.
   const [input, setInput] = useState("");
@@ -42,22 +45,40 @@ export function Gallery({ prototypes }: { prototypes: GalleryPrototype[] }) {
   const tags = collectTags(visibleSource);
   const results = filterPrototypes(prototypes, { query, tag, showHidden });
 
+  const filtered = Boolean(query.trim() || tag);
+  const count = `${results.length} ${results.length === 1 ? "entry" : "entries"}`;
+  const clear = () => {
+    setInput("");
+    withViewTransition(() => {
+      setQuery("");
+      setTag(null);
+    });
+  };
+
   return (
     <div className="flex flex-col gap-4">
+      <div className="mt-6 mb-1 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+        <h1 className="font-display text-[clamp(2rem,6vw,3.25rem)] leading-none font-[650]">
+          Experiments
+        </h1>
+        <p className="annotation text-muted-foreground" aria-live="polite">
+          {count} · newest first
+        </p>
+      </div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             type="search"
             aria-label="Search prototypes"
-            placeholder="Search"
+            placeholder="Search experiments"
             value={input}
             onChange={(e) => {
               const value = e.target.value;
               setInput(value);
               withViewTransition(() => setQuery(value));
             }}
-            className="h-11 pl-9 text-base sm:text-sm"
+            className="h-11 rounded-xl pl-9 text-base sm:text-sm"
           />
         </div>
         {hasHidden && (
@@ -85,20 +106,31 @@ export function Gallery({ prototypes }: { prototypes: GalleryPrototype[] }) {
       )}
 
       {results.length > 0 ? (
-        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-x-5 gap-y-7 pt-2 sm:grid-cols-2 lg:grid-cols-3">
           {results.map((p) => (
             <li
               key={p.slug}
               style={{ viewTransitionName: `card-${p.slug}` }}
             >
-              <PrototypeCard prototype={p} />
+              <PrototypeCard prototype={p} now={now} />
             </li>
           ))}
         </ul>
       ) : (
-        <p className="py-16 text-center text-sm text-muted-foreground">
-          {prototypes.length === 0 ? "No prototypes yet." : "No matches."}
-        </p>
+        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed py-14 text-center">
+          <p className="annotation text-muted-foreground">
+            {prototypes.length === 0 ? "No prototypes yet." : "No matches."}
+          </p>
+          {filtered && (
+            <button
+              type="button"
+              onClick={clear}
+              className="min-h-11 rounded-lg px-3 text-sm font-medium text-foreground underline-offset-4 hover:underline active:underline"
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

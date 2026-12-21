@@ -1,18 +1,21 @@
 /* eslint-disable @next/next/no-img-element -- thumbnails are pre-sized WebP files
    with a cache-busting query; the image optimizer adds nothing here. */
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
+import { EntryNumber } from "@/components/brand/entry-number";
 import type { GalleryPrototype } from "@/lib/prototypes";
+import { fullDate, relativeDate } from "./dates";
 
-export function PrototypeCard({ prototype }: { prototype: GalleryPrototype }) {
-  const { slug, title, description, thumbnails, hidden } = prototype;
+export function PrototypeCard({ prototype, now }: { prototype: GalleryPrototype; now: number }) {
+  const { slug, title, description, tags, updatedAt, thumbnails, hidden, entry } = prototype;
 
   return (
     <Link
       href={`/prototypes/${slug}`}
-      className="group flex flex-col gap-3 rounded-xl focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+      className="group -m-2 flex flex-col gap-3 rounded-2xl p-2 transition-colors duration-200 ease-out-quart hover:bg-muted/55 active:bg-muted/55"
     >
-      <div className="relative aspect-[16/10] overflow-hidden rounded-xl border bg-muted">
+      <div
+        className="relative aspect-[16/10] overflow-hidden rounded-xl border bg-muted transition-colors duration-200 ease-out-quart group-hover:border-[color-mix(in_oklch,var(--signal)_55%,var(--border))] group-active:border-[color-mix(in_oklch,var(--signal)_55%,var(--border))]"
+      >
         {thumbnails ? (
           <>
             {/* Light/dark switch is pure CSS, so there's no flash on load. */}
@@ -32,22 +35,30 @@ export function PrototypeCard({ prototype }: { prototype: GalleryPrototype }) {
             />
           </>
         ) : (
-          <div className="flex size-full items-center justify-center text-sm text-muted-foreground">
-            No preview yet
+          <div className="flex size-full items-center justify-center bg-[radial-gradient(var(--border)_1px,transparent_1px)] bg-[size:14px_14px]">
+            <span className="annotation text-muted-foreground">No preview yet</span>
           </div>
         )}
+        {entry !== null && (
+          <EntryNumber
+            entry={entry}
+            className="annotation absolute top-2.5 left-2.5 rounded-md bg-background/80 px-1.5 py-0.5 text-[0.7rem] text-foreground backdrop-blur-sm"
+          />
+        )}
       </div>
-      <div className="flex flex-col gap-1 px-1">
-        <div className="flex items-center gap-2">
-          <h2 className="truncate font-medium group-hover:underline group-active:underline">
-            {title}
-          </h2>
-          {hidden && <Badge variant="outline">Hidden</Badge>}
+      <div className="flex min-w-0 flex-col gap-1 px-1">
+        <div className="annotation flex justify-between gap-3 text-muted-foreground">
+          <span className="truncate">
+            {tags.map((t) => `#${t}`).join(" ")}
+            {hidden && (tags.length > 0 ? " · hidden" : "hidden")}
+          </span>
+          <time dateTime={updatedAt} title={`Updated ${fullDate(updatedAt)}`} className="shrink-0">
+            {relativeDate(updatedAt, now)}
+          </time>
         </div>
+        <h2 className="truncate font-display text-xl font-[650]">{title}</h2>
         {description && (
-          <p className="line-clamp-2 text-sm text-muted-foreground">
-            {description}
-          </p>
+          <p className="line-clamp-2 text-sm text-muted-foreground">{description}</p>
         )}
       </div>
     </Link>
