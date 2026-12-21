@@ -135,7 +135,7 @@ Each entry covers: context, the decision, alternatives considered, reasoning, an
 - **Trade-offs:** Nothing stops a mistaken merge. Revisit when the hosting and account decision (P-02) is made, or when more people can merge.
 
 ### D-16: Access-control directions for v1
-- **Status:** Accepted as directions (Owner, 2026-12-20). Implemented in M2.3 (in review; C-15). Rate limiting keeps its counts in memory until the host is chosen (P-02).
+- **Status:** Accepted as directions (Owner, 2026-12-20). Implemented in M2.3 (merged in PR #8; C-15). Rate limiting keeps its counts in memory until the host is chosen (P-02).
 - **Context:** D-06 makes a production gate mandatory. P-03 asked how it should work.
 - **Decision:**
 
@@ -154,7 +154,7 @@ Each entry covers: context, the decision, alternatives considered, reasoning, an
 - **Trade-offs:** A shared password can't show who signed in or remove one person. Rate limiting needs shared state, so it depends on the host (P-02).
 
 ### D-17: One app with a strict gate, and one generated route per public prototype
-- **Status:** Accepted (Owner, 2026-12-20). Public routes and `prototype.tsx` are implemented (M2.2); the gate is implemented in M2.3 (in review; C-15).
+- **Status:** Accepted (Owner, 2026-12-20). Public routes and `prototype.tsx` are implemented (M2.2, merged in PR #6); the gate is implemented in M2.3 (merged in PR #8; C-15).
 - **Context:** The experiments in [ACCESS_ARCHITECTURE.md](ACCESS_ARCHITECTURE.md) showed that one shared dynamic route puts private code in the files public pages load.
 - **Decision:**
   - One app, with a deny-by-default gate that also covers static files. Built in the security stage.
