@@ -2,6 +2,8 @@
 
 **Status: proposed, for review. Nothing here is approved or built.** Written 2026-12-20 against `main` at `e253e77` and PR #6 at `3fe6064`. This document changes no decision in [DECISIONS.md](DECISIONS.md) and no item in the roadmap.
 
+**Revised 2026-12-21:** corrections R1 to R6 from the review in [PLATFORM_IMPLEMENTATION_PLAN.md](PLATFORM_IMPLEMENTATION_PLAN.md) have been applied here. Where the two documents differ, the plan is newer.
+
 How to read the claims:
 
 - **[Verified]**: checked in this repository, on GitHub, or in official documentation (linked).
@@ -179,7 +181,7 @@ The orchestrator can start as a module inside the Trail app. It doesn't need to 
 **Runtime first, with a small built-in collection.** Not a hybrid of two equal systems.
 
 - **One product path.** Anything an employee creates, edits, compares or shares is a runtime prototype. New features are built only for this path.
-- **Built-in prototypes** (Motion Tuner, later perhaps Purple Piano) stay in `app/prototypes/` as maintained examples, templates and test cases. They appear in the same gallery with a "Built-in" label and are read-only. "Remix" copies one into the runtime path.
+- **Built-in prototypes** (Motion Tuner, later perhaps Purple Piano) keep their source in `app/prototypes/` as maintained examples, templates and test cases. CI publishes them as versions in the same registry and artifact pipeline, so they appear in the same gallery with a "Built-in" label, read-only, and can be previewed and compared like any other prototype. "Remix" copies one into the employee path. (Revised: the first draft kept them as Next.js pages, which would have made two products.)
 - **One contract.** Both kinds export the same `prototype.tsx` and use the same kit, so a built-in prototype can move over without a rewrite.
 - **A rule to prevent drift.** If the built-in path ever needs its own version of a platform feature, move those prototypes to runtime instead of building the feature twice.
 
@@ -318,11 +320,13 @@ The interface should stay this small until a second provider exists. A general f
 | Work before the first result | Least | Medium | Most |
 | Ties to one provider | High, contained by the interface | High, contained by the interface | Lowest |
 | Maturity | Beta | Patch releases can include breaking changes | Depends on us |
-| Data terms | Session history kept until deleted; not eligible for zero data retention, except in the fully self-hosted version | Depends on API terms | Depends on API terms |
+| Data terms | Session history kept until deleted; not eligible for zero data retention, except for self-hosted Managed Agents under Legacy ZDR | Depends on API terms | Depends on API terms |
 
 Sources **[Verified]**: [Managed Agents overview](https://platform.claude.com/docs/en/managed-agents/overview), [cloud environments](https://platform.claude.com/docs/en/managed-agents/environments), [Agent SDK hosting](https://code.claude.com/docs/en/agent-sdk/hosting). The per-session spending cap comes from Anthropic's Claude API reference for developers, and should be confirmed in the trial. The amount of work is a judgement.
 
 **Recommendation: trial Managed Agents first.** It removes the most work that isn't Trail's product. If its beta status or data terms are refused, use the Agent SDK in a sandbox, behind the same interface.
+
+**A simpler option, added in revision:** for small single-page prototypes, Trail could ask a model API directly for the files and repair build errors itself, using only its clean build sandbox. That removes a vendor and a sandbox, possibly at some cost in quality. The plan's first milestone compares it with Managed Agents.
 
 Points to design for **[Verified]**:
 
@@ -368,13 +372,15 @@ Copies of both prototypes were built as static files, served from a second addre
 |---|---|---|
 | Prototype displays and responds to a click | Yes, both | Yes, both |
 | Read Trail's page | Blocked | Blocked |
-| Read Trail's cookie | Blocked | Nothing visible |
+| Read the preview's own cookies (Trail's are on another origin in both cases) | Blocked | None present |
 | Send the whole tab to another site | Blocked | Blocked |
 | Send data out by `fetch` or an image | Blocked | Blocked |
 | Navigate the frame itself to another site | Nothing arrived | Nothing arrived |
 | Save settings in browser storage | Blocked | Works |
 
-The protection came from three things together: the separate address, the frame's restrictions and the content policies on both pages.
+The protection came from three things together: the separate address, the frame's restrictions and the content policies on both pages. The frame sandbox alone does **not** block network requests: the preview's content policy (`connect-src` and `img-src 'self'`) blocked `fetch` and images, and the stand-in Trail page's `frame-src` rule stopped the frame navigating elsewhere. A prototype opened directly in a tab could still send data out by navigating. So a preview can't be made fully leak-proof, and **prototypes must never handle real company data**.
+
+The test server also sent `Access-Control-Allow-Origin: null`, which a strict frame may need for fonts and module scripts; behaviour without it wasn't tested.
 
 The experiment used one browser (Chromium) and two local addresses. It did **not** cover Safari or Firefox, opening the preview directly, the CSP `sandbox` header, WebRTC, audio inside the frame, or a real CDN.
 
@@ -416,6 +422,8 @@ A collaborator role can come later. Admin access to private prototypes should it
 - One running job per person at first, and a limit on total running jobs.
 - Public pages carry a "Prototype" label and a report link. Password fields and payment forms are flagged, since a convincing fake sign-in page is the obvious misuse.
 - Warn against pasting customer data, and state where text is sent.
+- Show text from the agent (plans, summaries, errors) as plain text, never as HTML, so it can't attack Trail's own page.
+- When someone leaves the company, revoke their sessions and let an admin transfer their prototypes.
 - Alerts for failure rate, spending, stuck jobs and webhook failures, and a written procedure for disabling a prototype, the provider or the whole service.
 - **Previous local leak tests don't establish production security.** Caches, redirects and signed links must be tested again on a hosted preview.
 
@@ -506,7 +514,7 @@ Tools such as Lovable, v0, Bolt and Figma Make already turn a prompt into an int
 
 1. **Should `prototype.tsx` be the standard entry?** **Retain.** It separates a prototype from the page around it, which is exactly what a separately built artifact needs. Adapt later: the optional `header` property stays a Trail concern, and the component must not import from Next.js. Purple Piano currently imports `next/link` **[Verified]**, which is one thing to change if it is migrated.
 2. **Keep `app/prototypes/`?** **Retain**, with a narrower role: built-in examples, templates and test cases. Employee prototypes never go there.
-3. **Keep generated public routes?** **Retain for built-in prototypes.** They meet the current brief's `/p/<slug>` requirement and their 404 behaviour is tested. Don't extend them to employee prototypes.
+3. **Keep generated public routes?** **Retain for now.** They meet the current brief's `/p/<slug>` requirement and their 404 behaviour is tested. Don't extend them to employee prototypes, and retire them once built-ins are published as artifacts.
 4. **Should public prototypes come from dedicated artifacts instead?** **Yes for runtime prototypes.** Trail can keep `/p/<slug>` as the address and frame the published version from the preview domain. Slugs must be unique across both kinds.
 5. **Is metadata the source of truth?** **Adapt.** For built-in prototypes, yes. For runtime ones the registry is the source of truth, because owner, permissions and visibility must never be controlled by a file the AI can write. The export still includes a seven-field `metadata.json`.
 6. **Should the gallery use a registry?** **Yes, when runtime creation arrives.** The gallery then reads one list that merges the registry with built-in prototypes. Until then, the filesystem is right and D-09 stands.
@@ -528,7 +536,7 @@ Rules about minimal layouts suit a personal playground. Enforced on every employ
 |---|---|---|
 | Next.js and TypeScript foundation | Retain | Suits the Trail interface and API |
 | PR #6 | **Retain; merge when you approve** | Completes a current requirement; its contract carries forward; adds no dependencies |
-| Generated-route script | Retain, don't extend | Built-in prototypes only |
+| Generated-route script | Retain, don't extend | Retire once built-ins are published as artifacts |
 | Gallery interface | Adapt | Same design, different data source |
 | Control panel, sliders, saved settings | Adapt | Become the kit; saving goes through the bridge in previews |
 | Motion Tuner | Retain | Best reference for settings and comparison |
@@ -611,7 +619,7 @@ Vercel remains provisional (P-02). These parts are separable, so the choice for 
 | One change | 60K cache write, 1M cache read, 15K output | about $0.80 | about $0.40 |
 | 20 people, each making 5 prototypes a month with 5 changes each | 100 first versions, 500 changes | about $683 a month | about $343 a month |
 
-Failed runs, repairs, planning calls, second alternatives, database, storage and domain costs aren't included. One conclusion holds even if the figures are wrong several times over: **AI tokens, not servers, are likely to be the main cost**, so settings that avoid an AI call are also the best cost control. Anthropic likewise says token cost typically exceeds container cost by an order of magnitude or more ([hosting guide](https://code.claude.com/docs/en/agent-sdk/hosting)).
+Failed runs, repairs, planning calls, database, storage and domain costs aren't included. Nor is the second alternative that section 6 proposes, which would add roughly half again to the first-version share. The plan restates these as a range. One conclusion holds even if the figures are wrong several times over: **AI tokens, not servers, are likely to be the main cost**, so settings that avoid an AI call are also the best cost control. Anthropic likewise says token cost typically exceeds container cost by an order of magnitude or more ([hosting guide](https://code.claude.com/docs/en/agent-sdk/hosting)).
 
 ### Scalability
 
@@ -629,7 +637,7 @@ The limits should arrive in this order **[Assumption]**: AI rate limits and spen
 | Too many moving parts for a small team | Slow and fragile | One database, one queue table, rented sandboxes, static output |
 | Existing tools already solve it | Wasted effort | Hands-on comparison in phase 1 |
 | Confidential text sent to a provider | Legal | Company data decision before the pilot; clear notice in the interface |
-| Two systems drift apart | Maintenance | Rule in section 5 |
+| Two systems drift apart | Maintenance | Built-ins published through the same pipeline (section 5) |
 
 ### Trade-offs accepted
 
