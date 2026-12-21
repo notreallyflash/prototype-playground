@@ -46,7 +46,7 @@ None.
 
 ## Component Tree
 ```
-MotionTunerPage (page.tsx, server, passes SiteHeader)
+MotionTunerPage (page.tsx, server: checks access, passes SiteHeader)
 └─ MotionTunerPrototype (prototype.tsx, page layout)
    └─ MotionTuner (client, owns state)
       └─ ControlPanelLayout (shared)
@@ -62,11 +62,12 @@ MotionTunerPage (page.tsx, server, passes SiteHeader)
 ## Error Handling
 - Storage access is wrapped in try/catch. If storage is unavailable, values stay in memory for the session.
 - `sanitizeSettings` clamps and snaps every stored number, and returns defaults for anything malformed.
+- In production, `page.tsx` and its `generateMetadata` both call `requireAccess()`: signed-out visitors are sent to the sign-in page and never see the title (see the access rules in CLAUDE.md).
 
 ## File Structure
 ```
 motion-tuner/
-├─ page.tsx              thin internal page: <title> + Trail header
+├─ page.tsx              thin internal page: access check, <title> + Trail header
 ├─ prototype.tsx         entry point: page layout around MotionTuner
 ├─ metadata.json
 ├─ HOW_IT_WORKS.md

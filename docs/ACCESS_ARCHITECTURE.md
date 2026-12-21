@@ -1,6 +1,6 @@
 # Access architecture: experiment report
 
-**Status:** recommendation accepted by the owner (2026-12-20, D-17 in [DECISIONS.md](DECISIONS.md)). Items 3 and 4 of the recommended implementation are built; the gate and the rest are not. The report below is as written at the time.
+**Status:** recommendation accepted by the owner (2026-12-20, D-17 in [DECISIONS.md](DECISIONS.md)). All eight items of the recommended implementation are built: items 3 and 4 in M2.2, the rest in M2.3 (in review; C-15). Two things are still open: rate limiting keeps its counts in memory until the host is chosen, and nothing has been tested on a real host. The report below is as written at the time.
 
 ## Summary
 
