@@ -135,9 +135,11 @@ export async function identityChecks(browser, url, { check, withPage }) {
             cards: cards.length,
             count: Number(count),
             numbered: cards.every((a) => /№ \d{3,}/.test(a.querySelector("[data-entry-number] [aria-hidden]")?.textContent ?? "")),
+            // The number is in each card's accessible description too.
+            described: cards.every((a) => (a.getAttribute("aria-describedby") ?? "").split(" ").some((id) => /^Entry \d+$/.test(document.getElementById(id)?.querySelector(".sr-only")?.textContent ?? ""))),
           };
         });
-        check(`${label}: one h1, the count matches the cards, every card shows its № number`, structure.h1 === 1 && structure.cards > 0 && structure.count === structure.cards && structure.numbered, JSON.stringify(structure));
+        check(`${label}: one h1, the count matches the cards, every card shows its № number`, structure.h1 === 1 && structure.cards > 0 && structure.count === structure.cards && structure.numbered && structure.described, JSON.stringify(structure));
 
         // Text contrast on everything visible with text
         const lowText = await page.evaluate(() => {

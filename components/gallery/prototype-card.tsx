@@ -10,13 +10,13 @@ export function PrototypeCard({ prototype, now }: { prototype: GalleryPrototype;
   const { slug, title, description, tags, updatedAt, thumbnails, hidden, entry } = prototype;
   const id = useId();
 
-  // Named by its title, described by the rest, so a screen reader hears
-  // "Motion Tuner, link" first, not the marker and tags in reading order.
+  // Named by its title, described by the rest ("Entry 1", tags, date,
+  // description), so a screen reader hears "Motion Tuner, link" first.
   return (
     <Link
       href={`/prototypes/${slug}`}
       aria-labelledby={`${id}-title`}
-      aria-describedby={`${id}-meta${description ? ` ${id}-desc` : ""}`}
+      aria-describedby={[entry !== null && `${id}-entry`, `${id}-meta`, description && `${id}-desc`].filter(Boolean).join(" ")}
       className="group -m-2 flex flex-col gap-3 rounded-2xl p-2 transition-colors duration-200 ease-out-quart hover:bg-muted/55 active:bg-muted/55"
     >
       <div
@@ -47,6 +47,7 @@ export function PrototypeCard({ prototype, now }: { prototype: GalleryPrototype;
         )}
         {entry !== null && (
           <EntryNumber
+            id={`${id}-entry`}
             entry={entry}
             className="annotation absolute top-2.5 left-2.5 rounded-md bg-background/80 px-1.5 py-0.5 text-[0.7rem] text-foreground backdrop-blur-sm"
           />
