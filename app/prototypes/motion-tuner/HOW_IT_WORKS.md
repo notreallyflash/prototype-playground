@@ -46,7 +46,7 @@ None.
 
 ## Component Tree
 ```
-MotionTunerPage (page.tsx, server: checks access, passes SiteHeader)
+MotionTunerPage (page.tsx, server: checks access, passes PrototypeHeader)
 └─ MotionTunerPrototype (prototype.tsx, page layout)
    └─ MotionTuner (client, owns state)
       └─ ControlPanelLayout (shared)
