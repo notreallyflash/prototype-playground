@@ -15,7 +15,7 @@
     "check:routes": "node scripts/generate-public-routes.mjs --check",
     "test:routes": "node --test scripts/public-routes.test.mjs scripts/public-routes.build.test.mjs",
     "check:access": "node scripts/check-access.mjs",
-    "test:access": "node --test scripts/access.test.mjs scripts/access-gate.build.test.mjs",
+    "test:access": "node --test scripts/access.test.mjs scripts/check-access.test.mjs scripts/access-gate.build.test.mjs scripts/access-hardening.build.test.mjs",
     "password": "node scripts/hash-password.mjs",
     "touch": "node scripts/touch-prototype.mjs",
     "thumbnails": "node scripts/capture-thumbnails.mjs",

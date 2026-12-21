@@ -18,6 +18,20 @@ const nextConfig: NextConfig = {
       writePublicFiles({ distDir, projectDir });
     },
   },
+  // Every API response is for one signed-in person (or a refusal), so no
+  // shared cache may keep it. This holds even without proxy.ts, which also
+  // marks all signed-in pages and router data `private, no-store` (C-15).
+  async headers() {
+    return [
+      {
+        source: "/api/:path*",
+        headers: [
+          { key: "Cache-Control", value: "private, no-store" },
+          { key: "Vary", value: "Cookie" },
+        ],
+      },
+    ];
+  },
   // Thumbnails are read from disk by their route; hosts that trace files
   // need to be told.
   outputFileTracingIncludes: {
@@ -32,5 +46,12 @@ const nextConfig: NextConfig = {
     },
   },
 };
+
+// The gate is compiled into production builds (gateEnabled in
+// lib/access/core.mjs). This option would compile a build as development and
+// so turn the gate off: never allow it.
+if ((nextConfig.experimental as { allowDevelopmentBuild?: unknown } | undefined)?.allowDevelopmentBuild) {
+  throw new Error("experimental.allowDevelopmentBuild would build Trail without its access gate (C-15). Remove it.");
+}
 
 export default nextConfig;

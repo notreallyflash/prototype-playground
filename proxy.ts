@@ -8,7 +8,14 @@
 // anything on its own.
 import path from "node:path";
 import { NextResponse, type NextRequest } from "next/server";
-import { gateEnabled, readAccessConfig, SESSION_COOKIE, verifySession } from "@/lib/access/core.mjs";
+import {
+  gateEnabled,
+  isLoopbackHost,
+  readAccessConfig,
+  SESSION_COOKIE,
+  trustedOrigin,
+  verifySession,
+} from "@/lib/access/core.mjs";
 // Only small modules without discovery: the proxy bundle stays minimal.
 import { readPublicFiles } from "@/lib/access/allowlist.mjs";
 import { parseThumbnailFile } from "@/lib/thumbnail-name.mjs";
@@ -17,6 +24,7 @@ let allowlist: ReturnType<typeof readPublicFiles> | undefined;
 const getAllowlist = () => (allowlist ??= readPublicFiles(path.join(process.cwd(), ".next")));
 
 let warned = false;
+let warnedOrigin = false;
 
 const OPEN_PAGES = new Set(["/login", "/api/auth/login", "/api/auth/logout"]);
 
@@ -28,7 +36,15 @@ function refuse(status: number, message: string) {
 }
 
 export default function proxy(request: NextRequest) {
-  if (!gateEnabled()) return NextResponse.next();
+  if (!gateEnabled()) {
+    // `next dev` has no gate (D-06), so it answers only requests addressed to
+    // this computer. `npm run dev` also listens on 127.0.0.1 only (C-16); this
+    // covers a dev server started on another address, and DNS rebinding.
+    if (!isLoopbackHost(request.headers.get("host"))) {
+      return refuse(403, "Trail's development server only answers on this computer.");
+    }
+    return NextResponse.next();
+  }
 
   const config = readAccessConfig();
   if (!config.ok) {
@@ -38,17 +54,30 @@ export default function proxy(request: NextRequest) {
     }
     return refuse(503, "Trail is not configured, so it is closed.");
   }
+  // Without TRAIL_ORIGIN, only requests addressed to this computer are served.
+  const origin = trustedOrigin(config, request.headers);
+  if (origin === null) {
+    if (!warnedOrigin) {
+      console.error("Trail access gate: refusing requests to other addresses. Set TRAIL_ORIGIN to serve Trail beyond this computer.");
+      warnedOrigin = true;
+    }
+    return refuse(503, "Trail is not configured for this address, so it is closed.");
+  }
 
   const { pathname } = request.nextUrl;
   if (pathname.startsWith("/_next/image")) return refuse(404, "Not found");
-  const signedIn = verifySession(config.secret, request.cookies.get(SESSION_COOKIE)?.value) !== null;
+  const signedIn = verifySession(config.secret, config.passwordHash, request.cookies.get(SESSION_COOKIE)?.value) !== null;
 
   if (signedIn) {
     const response = NextResponse.next();
-    // Built files are cached publicly for a year by default. Private ones
-    // must never sit in a shared cache.
-    if (pathname.startsWith("/_next/static/") && !getAllowlist().files.has(pathname)) {
-      response.headers.set("cache-control", "private, max-age=31536000, immutable");
+    if (pathname.startsWith("/_next/static/")) {
+      // Built files are cached publicly for a year by default. Private ones
+      // must never sit in a shared cache; public ones keep their caching.
+      if (!getAllowlist().files.has(pathname)) response.headers.set("cache-control", "private, max-age=31536000, immutable");
+    } else if (!pathname.startsWith("/thumbnails/")) {
+      // Pages, router data and API responses are for this person only, and
+      // never stored (finding 4). Thumbnails set their own private caching.
+      response.headers.set("cache-control", "private, no-store");
     }
     return response;
   }
@@ -68,10 +97,9 @@ export default function proxy(request: NextRequest) {
     !pathname.startsWith("/thumbnails/") &&
     !/\.[a-z0-9]+$/i.test(pathname);
   if (isPage) {
-    // On the host the browser used (127.0.0.1 and localhost differ), so the
-    // session cookie set after sign-in is sent back. Not cacheable.
-    // Hosted, TRAIL_ORIGIN is used, never a client's Host header.
-    const login = new URL("/login", config.origin ?? `${request.nextUrl.protocol}//${request.headers.get("host") ?? request.nextUrl.host}`);
+    // TRAIL_ORIGIN, or the loopback address the browser used (127.0.0.1 and
+    // localhost differ, and the cookie must come back). Never another Host.
+    const login = new URL("/login", origin);
     if (pathname !== "/") login.searchParams.set("next", pathname + request.nextUrl.search);
     const response = NextResponse.redirect(login);
     response.headers.set("cache-control", "no-store");

@@ -43,5 +43,13 @@ if (process.argv[1]?.endsWith("hash-password.mjs")) {
   console.error(`Shared password (shown once; share it privately): ${password}\n`);
   console.log(`TRAIL_PASSWORD_HASH=${await hashPassword(password)}`);
   console.log(`TRAIL_SESSION_SECRET=${newSecret()}`);
-  console.error("\nKeep these out of Git. A new TRAIL_SESSION_SECRET signs everyone out; a new password needs a new hash.");
+  console.error(
+    [
+      "",
+      "Keep these out of Git.",
+      "To change the password or sign everyone out (for example after a leak): run this again,",
+      "replace BOTH lines where Trail reads them, and restart Trail. Every existing session ends:",
+      "sessions are bound to the password hash and the secret, so replacing either one ends them.",
+    ].join("\n"),
+  );
 }

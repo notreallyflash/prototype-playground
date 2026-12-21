@@ -9,36 +9,92 @@ import { describe, test } from "node:test";
 import {
   gateEnabled,
   hashPassword,
+  isLoopbackHost,
   readAccessConfig,
   safeNextPath,
   SESSION_MAX_AGE_SECONDS,
   signSession,
+  trustedOrigin,
   verifyPassword,
   verifySession,
 } from "../lib/access/core.mjs";
 import { clientKey, SignInLimiter } from "../lib/access/rate-limit.mjs";
 
 const SECRET = "s".repeat(32);
+// Any string works for signing; this one has the stored hash's shape.
+const HASH = `scrypt:16384:8:1:${"a".repeat(22)}:${"b".repeat(43)}`;
 
 describe("sessions", () => {
   test("a fresh session verifies for seven days, then expires", () => {
     const now = 1_800_000_000_000;
-    const value = signSession(SECRET, now);
-    assert.deepEqual(verifySession(SECRET, value, now), { expiresAt: now + SESSION_MAX_AGE_SECONDS * 1000 });
-    assert.ok(verifySession(SECRET, value, now + SESSION_MAX_AGE_SECONDS * 1000 - 1));
-    assert.equal(verifySession(SECRET, value, now + SESSION_MAX_AGE_SECONDS * 1000), null);
+    const value = signSession(SECRET, HASH, now);
+    assert.deepEqual(verifySession(SECRET, HASH, value, now), { expiresAt: now + SESSION_MAX_AGE_SECONDS * 1000 });
+    assert.ok(verifySession(SECRET, HASH, value, now + SESSION_MAX_AGE_SECONDS * 1000 - 1));
+    assert.equal(verifySession(SECRET, HASH, value, now + SESSION_MAX_AGE_SECONDS * 1000), null);
   });
 
   test("tampered, foreign, far-future and malformed values are refused", () => {
     const now = 1_800_000_000_000;
-    const value = signSession(SECRET, now);
+    const value = signSession(SECRET, HASH, now);
     const [version, expires, signature] = value.split(".");
-    assert.equal(verifySession("t".repeat(32), value, now), null);
-    assert.equal(verifySession(SECRET, `${version}.${Number(expires) + 1}.${signature}`, now), null);
-    assert.equal(verifySession(SECRET, signSession(SECRET, now + 30 * 86_400_000), now), null, "issued in the future");
-    for (const bad of [undefined, "", "v1", `${value}x`, value.replace("v1", "v2"), "v1.1.2", "x".repeat(500)]) {
-      assert.equal(verifySession(SECRET, bad, now), null, String(bad));
+    assert.equal(verifySession("t".repeat(32), HASH, value, now), null);
+    assert.equal(verifySession(SECRET, HASH, `${version}.${Number(expires) + 1}.${signature}`, now), null);
+    assert.equal(verifySession(SECRET, HASH, signSession(SECRET, HASH, now + 30 * 86_400_000), now), null, "issued in the future");
+    for (const bad of [undefined, "", "v2", `${value}x`, value.replace("v2", "v1"), "v2.1.2", "x".repeat(500)]) {
+      assert.equal(verifySession(SECRET, HASH, bad, now), null, String(bad));
     }
+  });
+});
+
+describe("sessions end when the password changes", () => {
+  test("a session made under one password hash is refused under another", async () => {
+    const now = 1_800_000_000_000;
+    const before = await hashPassword("first password here");
+    const session = signSession(SECRET, before, now);
+    assert.ok(verifySession(SECRET, before, session, now));
+    assert.equal(verifySession(SECRET, await hashPassword("second password here"), session, now), null, "new password");
+    assert.equal(verifySession(SECRET, await hashPassword("first password here"), session, now), null, "same password, new salt");
+  });
+
+  test("the cookie holds neither the hash nor the secret", async () => {
+    const hash = await hashPassword("pw");
+    const session = signSession(SECRET, hash);
+    assert.match(session, /^v2\.\d{13}\.[\w-]{43}$/);
+    for (const part of [SECRET, hash, ...hash.split(":").slice(4)]) assert.ok(!session.includes(part));
+  });
+});
+
+describe("the gate and the trusted origin", () => {
+  test("uncompiled, the gate is off only for NODE_ENV=development (fails closed otherwise)", () => {
+    // In a build, Next replaces process.env.NODE_ENV with "production"; the
+    // build tests check that. This is the fallback if it ever weren't.
+    const saved = process.env.NODE_ENV;
+    try {
+      for (const [value, on] of [["production", true], ["test", true], ["", true], [undefined, true], ["development", false]]) {
+        if (value === undefined) delete process.env.NODE_ENV;
+        else process.env.NODE_ENV = value;
+        assert.equal(gateEnabled(), on, String(value));
+      }
+    } finally {
+      if (saved === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = saved;
+    }
+  });
+
+  test("loopback hosts are only this computer's names", () => {
+    for (const host of ["127.0.0.1", "127.0.0.1:3000", "localhost", "localhost:3000", "[::1]:3000", "LOCALHOST:3000"]) assert.ok(isLoopbackHost(host), host);
+    for (const host of [null, undefined, "", "192.168.1.5:3000", "localhost.evil.test", "127.0.0.1.evil.test", "evil.test", "user@localhost", "localhost/x", "localhost:3000 evil", "[::2]", "127.0.0.2"]) {
+      assert.equal(isLoopbackHost(host), false, String(host));
+    }
+  });
+
+  test("without TRAIL_ORIGIN only loopback requests get an origin; with it, Host is ignored", () => {
+    const local = { origin: null };
+    assert.equal(trustedOrigin(local, new Headers({ host: "127.0.0.1:3000" })), "http://127.0.0.1:3000");
+    assert.equal(trustedOrigin(local, new Headers({ host: "trail.example.test", "x-forwarded-host": "localhost" })), null);
+    assert.equal(trustedOrigin(local, new Headers()), null);
+    const hosted = { origin: "https://trail.example.test" };
+    assert.equal(trustedOrigin(hosted, new Headers({ host: "evil.test" })), "https://trail.example.test");
   });
 });
 
@@ -61,8 +117,6 @@ describe("passwords and configuration", () => {
       assert.equal(result.ok, false);
       assert.doesNotMatch(result.problems.join(" "), /tiny-value-x|hunter2-plain/);
     }
-    assert.equal(gateEnabled({ NODE_ENV: "production" }), true);
-    assert.equal(gateEnabled({ NODE_ENV: "development" }), false);
   });
 
   test("only same-site paths are followed after sign-in", () => {
@@ -178,7 +232,7 @@ describe("generated passwords", () => {
 describe("TRAIL_ORIGIN", () => {
   const base = async () => ({ TRAIL_SESSION_SECRET: SECRET, TRAIL_PASSWORD_HASH: await hashPassword("x".repeat(20)) });
 
-  test("is optional, and must be an https origin (http only for localhost)", async () => {
+  test("is optional, and must be an https origin (http only for localhost or a private network)", async () => {
     const env = await base();
     assert.equal(readAccessConfig(env).origin, null);
     for (const [value, origin] of [
@@ -187,10 +241,13 @@ describe("TRAIL_ORIGIN", () => {
       ["https://trail.example.com:8443", "https://trail.example.com:8443"],
       ["http://127.0.0.1:3000", "http://127.0.0.1:3000"],
       ["http://localhost:3000", "http://localhost:3000"],
+      ["http://192.168.1.5:3000", "http://192.168.1.5:3000"],
+      ["http://10.0.0.2:3000", "http://10.0.0.2:3000"],
+      ["http://172.20.1.1", "http://172.20.1.1"],
     ]) {
       assert.equal(readAccessConfig({ ...env, TRAIL_ORIGIN: value }).origin, origin, value);
     }
-    for (const value of ["http://trail.example.com", "https://trail.example.com/app", "trail.example.com", "https://a.com?x=1", "javascript:alert(1)"]) {
+    for (const value of ["http://trail.example.com", "http://8.8.8.8", "http://172.32.0.1", "http://192.169.0.1", "https://trail.example.com/app", "trail.example.com", "https://a.com?x=1", "javascript:alert(1)"]) {
       const config = readAccessConfig({ ...env, TRAIL_ORIGIN: value });
       assert.equal(config.ok, false, value);
       assert.ok(!config.problems.join().includes(value), "values are never echoed");

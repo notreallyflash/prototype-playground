@@ -10,6 +10,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { after, describe, test } from "node:test";
+import { signSession } from "../lib/access/core.mjs";
 import { PUBLIC_FILES_NAME } from "../lib/access/public-files.mjs";
 import { cleanFixtures, Fixture, KINDS, markersIn } from "./lib/fixture.mjs";
 
@@ -114,9 +115,10 @@ describe("access gate", { concurrency: true }, () => {
         const now = Date.now() + 1e6;
         const sign = (secret, payload) => `${payload}.${crypto.createHmac("sha256", secret).update(`trail-session:${payload}`).digest("base64url")}`;
         const cookies = [
-          "trail_session=", "trail_session=x", `trail_session=v1.${now}.${"A".repeat(43)}`, `trail_session=${sign("wrong-secret-wrong-secret-wrong-secret", `v1.${now}`)}`,
+          "trail_session=", "trail_session=x", `trail_session=v2.${now}.${"A".repeat(43)}`, `trail_session=${sign("wrong-secret-wrong-secret-wrong-secret", `v1.${now}`)}`,
+          `trail_session=${signSession("wrong-secret-wrong-secret-wrong-secret", "any-hash")}`,
           `trail_session=${server.cookie.value.replace(/.$/, (c) => (c === "A" ? "B" : "A"))}`,
-          `trail_session=${server.cookie.value}; trail_session=x`.replace(/^trail_session=v1/, "other=v1"),
+          `trail_session=${server.cookie.value}; trail_session=x`.replace(/^trail_session=v2/, "other=v2"),
         ];
         const bad = [];
         for (const target of targets) {
@@ -186,7 +188,7 @@ describe("access gate", { concurrency: true }, () => {
         const right = await post(server.password);
         assert.equal(right.headers.get("location"), "/prototypes/priv-one");
         const cookie = right.headers.get("set-cookie");
-        assert.match(cookie, /^trail_session=v1\.\d{13}\.[\w-]{43};/);
+        assert.match(cookie, /^trail_session=v2\.\d{13}\.[\w-]{43};/);
         for (const part of [/HttpOnly/, /SameSite=lax/i, /Max-Age=604800/, /Path=\//]) assert.match(cookie, part);
         const session = cookie.split(";")[0];
         assert.equal((await get("/prototypes/priv-one", { cookie: session })).status, 200);

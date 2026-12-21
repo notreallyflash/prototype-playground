@@ -101,8 +101,12 @@ export async function GET() {
     for (const theme of ["light", "dark"]) this.write(`thumbnails/${slug}-${theme}.webp`, `RIFF MARK_${tagOf(slug)}_THUMB`);
   }
   run(...args) {
+    return this.runWith({}, ...args);
+  }
+  /** Runs node with extra environment variables (e.g. NODE_ENV for a build). */
+  runWith(extraEnv, ...args) {
     return new Promise((resolve) => {
-      const env = { ...process.env, NEXT_TELEMETRY_DISABLED: "1" };
+      const env = { ...process.env, NEXT_TELEMETRY_DISABLED: "1", ...extraEnv };
       delete env.NODE_TEST_CONTEXT;
       const child = spawn(process.execPath, args, { cwd: this.dir, env });
       let output = "";
@@ -114,12 +118,12 @@ export async function GET() {
   generate() {
     return this.run("scripts/generate-public-routes.mjs");
   }
-  nextBuild() {
-    return this.run(NEXT, "build");
+  nextBuild(env = {}) {
+    return this.runWith(env, NEXT, "build");
   }
-  /** What `npm run build` does. */
-  async build() {
-    for (const step of [await this.generate(), await this.nextBuild()]) assert.equal(step.status, 0, step.output);
+  /** What `npm run build` does. `env` is added to the build's environment. */
+  async build({ env } = {}) {
+    for (const step of [await this.generate(), await this.nextBuild(env)]) assert.equal(step.status, 0, step.output);
   }
   files(dir = this.dist) {
     return fs.readdirSync(dir, { recursive: true, withFileTypes: true })

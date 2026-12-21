@@ -1,8 +1,8 @@
 import "server-only";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { gateEnabled, readAccessConfig, SESSION_COOKIE, verifySession } from "./core.mjs";
+import { gateEnabled, readAccessConfig, SESSION_COOKIE, trustedOrigin, verifySession } from "./core.mjs";
 
 /**
  * The second layer of the gate (the first is proxy.ts). Every private page,
@@ -19,7 +19,19 @@ export async function hasAccess(): Promise<boolean> {
   // into a page prerendered at build time.
   const value = (await cookies()).get(SESSION_COOKIE)?.value;
   const config = readAccessConfig();
-  return config.ok && verifySession(config.secret, value) !== null;
+  if (!config.ok) return false;
+  // Without TRAIL_ORIGIN, only requests addressed to this computer (C-15).
+  if (trustedOrigin(config, await headers()) === null) return false;
+  return verifySession(config.secret, config.passwordHash, value) !== null;
+}
+
+/**
+ * Can the sign-in form be used for this request? False when the secrets are
+ * missing or invalid, or TRAIL_ORIGIN is needed and not set.
+ */
+export async function signInAvailable(): Promise<boolean> {
+  const config = readAccessConfig();
+  return config.ok && trustedOrigin(config, await headers()) !== null;
 }
 
 /** For pages and `generateMetadata`: signed out goes to the sign-in page. */

@@ -3,8 +3,8 @@ import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { gateEnabled, readAccessConfig, safeNextPath } from "@/lib/access/core.mjs";
-import { hasAccess } from "@/lib/access/server";
+import { gateEnabled, safeNextPath } from "@/lib/access/core.mjs";
+import { hasAccess, signInAvailable } from "@/lib/access/server";
 
 // Open to signed-out visitors by design. It shows nothing private.
 export const metadata: Metadata = { title: "Sign in", robots: { index: false } };
@@ -20,7 +20,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const params = await searchParams;
   const next = safeNextPath(params.next);
   const error = typeof params.error === "string" ? MESSAGES[params.error] : undefined;
-  const configured = readAccessConfig().ok;
+  const configured = await signInAvailable();
 
   return (
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-8 px-6 py-16">
