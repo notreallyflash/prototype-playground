@@ -3,7 +3,7 @@
 The central tracker for Trail: milestones, requirements, priorities, dependencies, acceptance criteria, completed work and deferred items. **Changes need the owner's approval.**
 
 - **Sources:** the original brief ("Designers, you need a prototype playground"), especially its section 5 (Definition of Done), and the decisions in [docs/DECISIONS.md](docs/DECISIONS.md) (`D-` accepted, `C-` proposed, `P-` pending).
-- **Last updated:** 2026-12-20 (P-03 directions accepted; access experiments done, report in review).
+- **Last updated:** 2026-12-21 (scope decision D-18; platform research moved to `docs/future/`).
 
 ## Legend
 
@@ -317,6 +317,7 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 - Motion Tuner: spring controls.
 - Owner and status metadata, CONTRIBUTING, PR template, CODEOWNERS (company adoption; needs a decision, because D-08 currently limits metadata to the brief's fields).
 - Real sandboxing (iframes on a separate origin), if prototypes ever handle sensitive data.
+- **Outside the current assignment (D-18):** a runtime-managed platform where employees create prototypes inside Trail. Research only, in [docs/future/](docs/future/); see [docs/SCOPE.md](docs/SCOPE.md). Needs the owner's decision and the supervisor's approval.
 
 ---
 
@@ -344,3 +345,4 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 | 2026-12-20 | Required "Checks" on `main` deferred in favour of a manual rule (D-15); no longer a condition for completing M2.1 | Owner decided |
 | 2026-12-20 | M2.1 marked Done after PR #3 was merged; git workflow rows updated to match the amended D-04 | Owner approved (PR #4) |
 | 2026-12-20 | P-03 directions recorded (D-16); access experiments and report added; no implementation | Owner requested; pending owner review |
+| 2026-12-21 | Scope decision D-18 recorded; platform research added under `docs/future/` as outside the assignment; `docs/SCOPE.md` added; no requirement changed | Owner decided (D-18) |

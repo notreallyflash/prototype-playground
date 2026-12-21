@@ -1,6 +1,8 @@
 # Trail platform: architecture and implementation plan
 
-**Status: proposed, for the owner's decision. Nothing here is approved or built.** Written 2026-12-21. It builds on [PLATFORM_ARCHITECTURE_REVIEW.md](PLATFORM_ARCHITECTURE_REVIEW.md) (the review) and corrects it where noted in section 0. It changes no accepted decision, roadmap item or application code.
+> **Future direction: outside the current assignment.** On 2026-12-21 the owner decided that Trail follows the supervisor's brief (D-18 in [DECISIONS.md](../DECISIONS.md)). Nothing in this document is a requirement, an accepted decision or planned work. It is kept as research for a possible later phase, which would need the supervisor's approval. Current scope: [SCOPE.md](../SCOPE.md).
+
+**Status: future direction, not approved, not planned.** Written 2026-12-21. It builds on [PLATFORM_ARCHITECTURE_REVIEW.md](PLATFORM_ARCHITECTURE_REVIEW.md) (the review) and corrects it where noted in section 0. It changes no accepted decision, roadmap item or application code.
 
 Labels:
 
@@ -82,7 +84,7 @@ The comparison of build-time, runtime and hybrid; the separate preview domain; t
 - **Hybrid with two equal paths:** keeps everything, but duplicates every feature and splits the gallery. Rejected.
 - **Buying a tool instead:** commercial prompt-to-app tools exist. They weren't evaluated hands-on, so this remains open **[Assumption]**. Trail's case rests on company control of data and on the evaluation workflow, which phase 1 must confirm with real users.
 
-**Do now:** take the approval brief (section 12) to the supervisor. On approval, run milestone M1, a technical spike with synthetic briefs only (section 10).
+**Superseded 2026-12-21:** the owner decided not to pursue this phase now (D-18). The approval brief in section 12 has not been sent.
 
 ## 2. Proposed architecture
 

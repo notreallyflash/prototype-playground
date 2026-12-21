@@ -189,13 +189,24 @@ Every prototype has a `HOW_IT_WORKS.md`, kept current with every change. It cont
 
 - **Claude handles routine git (D-04):** branches, worktrees, commits, pushes, PRs, watching CI and ordinary merge conflicts. Other agents prepare the change, then stop and report.
 - **Ask the owner first, every time:** merging into `main`, deploying, force-pushing or rewriting shared history, changing a security decision, installing tools.
-- Check `git status` and review the staged changes before every commit. Commit with the owner's identity from earlier commits, without changing global git config. Never add AI attribution (`Co-Authored-By`, "Generated with") to commits, PRs or merge messages. Never overwrite or discard work you didn't make, including in other worktrees.
+- Check `git status` and review the staged changes before every commit. Never overwrite or discard work you didn't make, including in other worktrees.
 - Work on a branch, never on `main`, and open a PR when done. The PR triggers CI (`.github/workflows/ci.yml`): metadata against the base branch, `verify` and `check:ui` (and a preview deployment once hosting exists).
 - Never merge into `main` unless the "Checks" job is green on the PR's latest commit. GitHub can't enforce this on the current plan, so check it by hand (D-15).
 - Before finishing, run `npm run verify` (metadata, lint, typecheck, production build) and `npm run check:ui -- --no-build`.
 - End every task with a short summary: what changed, how you checked it, and once hosting exists, the preview link so the owner can open it on their phone.
 - Record significant implementation decisions in `docs/DECISIONS.md`. `ROADMAP.md` is the central tracker; propose changes to it, but don't make them without the owner's approval.
 - When something goes wrong and gets fixed, add the lesson to this file under "Lessons". This file should grow over time.
+- Scope: follow [docs/SCOPE.md](docs/SCOPE.md). Anything under `docs/future/` is research, not a requirement (D-18).
+
+### Authorship
+
+The owner is the sole project owner and the only person named as an author. For every Git operation:
+
+- Commit with the owner's GitHub name and verified no-reply email, as used in earlier commits, set per commit (`git -c user.name=… -c user.email=… commit`). Never change global Git configuration.
+- No `Co-Authored-By` lines for Claude or any AI agent. Commit messages, PR descriptions and merge messages never name an AI agent as an author or contributor, and carry no "Generated with" line.
+- Never rewrite historical commits just to change their authorship.
+- Keep commit messages and PR descriptions accurate about what changed.
+- AI tools are development assistance; ownership, technical decisions, review and approval stay with the owner. If the supervisor or company requires AI-assisted work to be disclosed, follow that requirement.
 
 ## Suggested libraries
 

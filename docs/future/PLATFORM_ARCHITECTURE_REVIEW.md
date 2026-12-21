@@ -1,6 +1,8 @@
 # Trail platform: product and architecture review
 
-**Status: proposed, for review. Nothing here is approved or built.** Written 2026-12-20 against `main` at `e253e77` and PR #6 at `3fe6064`. This document changes no decision in [DECISIONS.md](DECISIONS.md) and no item in the roadmap.
+> **Future direction: outside the current assignment.** On 2026-12-21 the owner decided that Trail follows the supervisor's brief (D-18 in [DECISIONS.md](../DECISIONS.md)). Nothing in this document is a requirement, an accepted decision or planned work. It is kept as research for a possible later phase, which would need the supervisor's approval. Current scope: [SCOPE.md](../SCOPE.md).
+
+**Status: future direction, not approved, not planned.** Written 2026-12-20 against `main` at `e253e77` and PR #6 at `3fe6064`. This document changes no decision in [DECISIONS.md](../DECISIONS.md) and no item in the roadmap.
 
 **Revised 2026-12-21:** corrections R1 to R6 from the review in [PLATFORM_IMPLEMENTATION_PLAN.md](PLATFORM_IMPLEMENTATION_PLAN.md) have been applied here. Where the two documents differ, the plan is newer.
 
@@ -702,7 +704,7 @@ Finish and hand over the current brief, including PR #6. Present this as a propo
 - Vercel: [Sandbox](https://vercel.com/docs/sandbox), [Sandbox firewall](https://vercel.com/docs/sandbox/concepts/firewall), [Sandbox pricing](https://vercel.com/docs/sandbox/pricing), [Hobby plan](https://vercel.com/docs/plans/hobby), [terms](https://vercel.com/legal/terms), [pricing](https://vercel.com/pricing), [private storage](https://vercel.com/docs/vercel-blob/private-storage), [firewall rate limiting](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting)
 - Others: [MDN iframe](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe), [MDN CSP sandbox](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/sandbox), [Public Suffix List](https://publicsuffix.org/learn/), [PostgreSQL SELECT](https://www.postgresql.org/docs/current/sql-select.html), [GitHub repository limits](https://docs.github.com/en/repositories/creating-and-managing-repositories/repository-limits), [Cloudflare Workers for Platforms](https://developers.cloudflare.com/cloudflare-for-platforms/workers-for-platforms/), [E2B pricing](https://e2b.dev/pricing)
 
-**In this project:** the supervisor's brief (PDF, read in full), [ROADMAP.md](../ROADMAP.md), [DECISIONS.md](DECISIONS.md), [ACCESS_ARCHITECTURE.md](ACCESS_ARCHITECTURE.md), and PRs #1 to #6. D-17 and C-14 exist only on PR #6's branch until it is merged.
+**In this project:** the supervisor's brief (PDF, read in full), [ROADMAP.md](../../ROADMAP.md), [DECISIONS.md](../DECISIONS.md), [ACCESS_ARCHITECTURE.md](../ACCESS_ARCHITECTURE.md), and PRs #1 to #6. D-17 and C-14 exist only on PR #6's branch until it is merged.
 
 **Experiment:** disposable copies outside the repository, existing dependencies, Next.js static export, Playwright with Chromium, and local servers. Nothing was deployed and no project files changed. Results and limits are in section 9.
 
