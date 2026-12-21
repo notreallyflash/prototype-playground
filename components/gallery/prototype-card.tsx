@@ -2,9 +2,9 @@
    with a cache-busting query; the image optimizer adds nothing here. */
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
-import type { Prototype } from "@/lib/prototypes";
+import type { GalleryPrototype } from "@/lib/prototypes";
 
-export function PrototypeCard({ prototype }: { prototype: Prototype }) {
+export function PrototypeCard({ prototype }: { prototype: GalleryPrototype }) {
   const { slug, title, description, thumbnails, hidden } = prototype;
 
   return (

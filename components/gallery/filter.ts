@@ -7,10 +7,10 @@ export type GalleryFilter = {
 };
 
 /** Pure filtering so it can be tested without React. Input is pre-sorted. */
-export function filterPrototypes(
-  prototypes: Prototype[],
+export function filterPrototypes<T extends Prototype>(
+  prototypes: T[],
   { query, tag, showHidden }: GalleryFilter,
-): Prototype[] {
+): T[] {
   const q = query.trim().toLowerCase();
   return prototypes.filter((p) => {
     if (p.hidden && !showHidden) return false;

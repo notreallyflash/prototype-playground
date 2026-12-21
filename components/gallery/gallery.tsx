@@ -6,7 +6,7 @@ import { SearchIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import type { Prototype } from "@/lib/prototypes";
+import type { GalleryPrototype } from "@/lib/prototypes";
 import { collectTags, filterPrototypes } from "./filter";
 import { PrototypeCard } from "./prototype-card";
 import { TagFilter } from "./tag-filter";
@@ -27,7 +27,7 @@ function withViewTransition(update: () => void) {
   document.startViewTransition(() => flushSync(update));
 }
 
-export function Gallery({ prototypes }: { prototypes: Prototype[] }) {
+export function Gallery({ prototypes }: { prototypes: GalleryPrototype[] }) {
   // The input updates immediately; the filter query updates inside the
   // transition, so fast typing never loses characters.
   const [input, setInput] = useState("");

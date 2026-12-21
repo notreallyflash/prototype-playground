@@ -51,6 +51,16 @@ class Repo {
     const data = { title: slug, description: "", tags: [], createdAt: "2026-01-01", updatedAt, hidden: false, public: false, ...extra };
     this.write(`app/prototypes/${slug}/metadata.json`, JSON.stringify(data));
   }
+  register(data) {
+    this.write("lib/entry-numbers.json", typeof data === "string" ? data : JSON.stringify(data, null, 2));
+  }
+  readRegister() {
+    return JSON.parse(fs.readFileSync(path.join(this.dir, "lib/entry-numbers.json"), "utf8"));
+  }
+  number(...args) {
+    const run = spawnSync(process.execPath, ["scripts/number-prototype.mjs", ...args], { cwd: this.dir, env, encoding: "utf8" });
+    return { status: run.status, output: run.stdout + run.stderr };
+  }
   commit() {
     this.git("add", "-A");
     this.git("commit", "-q", "-m", "change");
@@ -64,13 +74,14 @@ class Repo {
 /** `main` holds prototypes alpha and beta; a `feature` branch is checked out. */
 function setup() {
   const repo = new Repo(newFolder());
-  for (const entry of ["scripts/check-metadata.mjs", "scripts/lib", "lib/metadata.mjs", "lib/prototype-discovery.mjs", "lib/thumbnail-name.mjs"]) {
+  for (const entry of ["scripts/check-metadata.mjs", "scripts/number-prototype.mjs", "scripts/lib", "lib/metadata.mjs", "lib/prototype-discovery.mjs", "lib/thumbnail-name.mjs", "lib/entry-numbers.mjs"]) {
     fs.cpSync(path.join(ROOT, entry), path.join(repo.dir, entry), { recursive: true });
   }
   for (const slug of ["alpha", "beta"]) {
     repo.metadata(slug, OLD);
     repo.write(`app/prototypes/${slug}/data.ts`, "1");
   }
+  repo.register({ next: 3, entries: { alpha: 1, beta: 2 }, retired: {} });
   repo.git("init", "-q", "-b", "main");
   repo.commit();
   repo.git("checkout", "-q", "-b", "feature");
@@ -149,6 +160,7 @@ describe("branch compared with --base", () => {
     const repo = setup();
     repo.metadata("gamma", OLD);
     repo.remove("app/prototypes/beta");
+    repo.register({ next: 4, entries: { alpha: 1, gamma: 3 }, retired: { beta: 2 } });
     repo.write("README.md", "hello");
     repo.commit();
     passes(repo.check("--base", "main"));
@@ -205,5 +217,108 @@ describe("without --base (local default)", () => {
     fails(repo.check(), NOT_BUMPED);
     repo.metadata("alpha", NEW);
     passes(repo.check());
+  });
+});
+
+describe("entry numbers (lib/entry-numbers.json)", () => {
+  test("a new prototype without a number fails, naming the command; the script fixes it", () => {
+    const repo = setup();
+    repo.metadata("gamma", OLD);
+    repo.commit();
+    fails(repo.check("--base", "main"), /app\/prototypes\/gamma: has no entry number \(run: npm run number -- gamma\)/);
+    const run = repo.number("gamma");
+    assert.equal(run.status, 0, run.output);
+    assert.match(run.output, /gamma: № 003/);
+    assert.deepEqual(repo.readRegister(), { next: 4, entries: { alpha: 1, beta: 2, gamma: 3 }, retired: {} });
+    repo.commit();
+    passes(repo.check("--base", "main"));
+  });
+
+  test("the script refuses a slug that has a number, a retired slug, and an unknown folder", () => {
+    const repo = setup();
+    assert.match(repo.number("alpha").output, /alpha already has № 001/);
+    assert.match(repo.number("nope").output, /No prototype "nope"/);
+    repo.register({ next: 4, entries: { alpha: 1, beta: 2 }, retired: { gamma: 3 } });
+    repo.metadata("gamma", OLD);
+    const run = repo.number("gamma");
+    assert.equal(run.status, 1);
+    assert.match(run.output, /gamma was retired with № 003/);
+  });
+
+  test("removing a prototype needs --retire; its number is never given out again", () => {
+    const repo = setup();
+    repo.remove("app/prototypes/beta");
+    repo.commit();
+    fails(repo.check("--base", "main"), /beta has a number but no prototype folder \(removed: npm run number -- --retire beta/);
+    assert.equal(repo.number("--retire", "beta").status, 0);
+    repo.metadata("gamma", OLD);
+    assert.match(repo.number("gamma").output, /gamma: № 003/);
+    repo.commit();
+    passes(repo.check("--base", "main"));
+  });
+
+  test("renaming keeps the number", () => {
+    const repo = setup();
+    fs.renameSync(path.join(repo.dir, "app/prototypes/beta"), path.join(repo.dir, "app/prototypes/beta-two"));
+    assert.match(repo.number("--rename", "beta", "beta-two").output, /beta → beta-two: keeps № 002/);
+    repo.metadata("beta-two", NEW);
+    repo.commit();
+    passes(repo.check("--base", "main"));
+  });
+
+  for (const [name, register, pattern] of [
+    ["a changed number", { next: 3, entries: { alpha: 1, beta: 5 }, retired: {} }, /beta changed from № 002 to № 005|"next" is 3/],
+    ["swapped numbers", { next: 3, entries: { alpha: 2, beta: 1 }, retired: {} }, /alpha changed from № 001 to № 002/],
+    ["a number given to two prototypes", { next: 3, entries: { alpha: 1, beta: 1 }, retired: {} }, /№ 001 is given to both alpha and beta/],
+    ["a lower next", { next: 2, entries: { alpha: 1 }, retired: { beta: 2 } }, /"next" must be higher than every number|"next" went down/],
+    ["a retired number given out again", null, /№ 003 was retired and can't be given out again/],
+    ["a number deleted from the file", { next: 3, entries: { alpha: 1, beta: 2 }, retired: {} }, /№ 003 \(gamma\) was removed/],
+    ["an unknown key", { next: 3, entries: { alpha: 1, beta: 2 }, retired: {}, extra: 1 }, /unknown key "extra"/],
+    ["invalid JSON", "{ next: 3", /not valid JSON/],
+  ]) {
+    test(`${name} fails`, () => {
+      const repo = setup();
+      if (name === "a retired number given out again" || name === "a number deleted from the file") {
+        // main already retired gamma's № 003
+        repo.git("checkout", "-q", "main");
+        repo.register({ next: 4, entries: { alpha: 1, beta: 2 }, retired: { gamma: 3 } });
+        repo.commit();
+        repo.git("checkout", "-q", "-B", "feature");
+        if (name === "a retired number given out again") {
+          repo.metadata("gamma", OLD);
+          repo.register({ next: 4, entries: { alpha: 1, beta: 2, gamma: 3 }, retired: {} });
+        } else {
+          repo.register(register);
+        }
+      } else {
+        repo.register(register);
+      }
+      repo.commit();
+      fails(repo.check("--base", "main"), pattern);
+    });
+  }
+
+  test("a missing register fails", () => {
+    const repo = setup();
+    repo.remove("lib/entry-numbers.json");
+    repo.commit();
+    fails(repo.check("--base", "main"), /lib.entry-numbers\.json is missing/);
+  });
+
+  test("two branches taking the same number conflict in Git", () => {
+    const repo = setup();
+    repo.metadata("gamma", OLD);
+    assert.equal(repo.number("gamma").status, 0);
+    repo.commit();
+    repo.git("checkout", "-q", "main");
+    repo.git("checkout", "-q", "-b", "other");
+    repo.metadata("delta", OLD);
+    assert.equal(repo.number("delta").status, 0);
+    repo.commit();
+    repo.git("checkout", "-q", "main");
+    repo.git("merge", "-q", "--no-ff", "-m", "first", "feature");
+    const merge = spawnSync("git", ["merge", "--no-ff", "-m", "second", "other"], { cwd: repo.dir, env, encoding: "utf8" });
+    assert.notEqual(merge.status, 0, "the second merge must stop on a conflict");
+    assert.match(merge.stdout + merge.stderr, /CONFLICT.*entry-numbers\.json/);
   });
 });
