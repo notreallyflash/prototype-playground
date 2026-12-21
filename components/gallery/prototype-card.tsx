@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element -- thumbnails are pre-sized WebP files
    with a cache-busting query; the image optimizer adds nothing here. */
+import { useId } from "react";
 import Link from "next/link";
 import { EntryNumber } from "@/components/brand/entry-number";
 import type { GalleryPrototype } from "@/lib/prototypes";
@@ -7,10 +8,15 @@ import { fullDate, relativeDate } from "./dates";
 
 export function PrototypeCard({ prototype, now }: { prototype: GalleryPrototype; now: number }) {
   const { slug, title, description, tags, updatedAt, thumbnails, hidden, entry } = prototype;
+  const id = useId();
 
+  // Named by its title, described by the rest, so a screen reader hears
+  // "Motion Tuner, link" first, not the marker and tags in reading order.
   return (
     <Link
       href={`/prototypes/${slug}`}
+      aria-labelledby={`${id}-title`}
+      aria-describedby={`${id}-meta${description ? ` ${id}-desc` : ""}`}
       className="group -m-2 flex flex-col gap-3 rounded-2xl p-2 transition-colors duration-200 ease-out-quart hover:bg-muted/55 active:bg-muted/55"
     >
       <div
@@ -47,7 +53,7 @@ export function PrototypeCard({ prototype, now }: { prototype: GalleryPrototype;
         )}
       </div>
       <div className="flex min-w-0 flex-col gap-1 px-1">
-        <div className="annotation flex justify-between gap-3 text-muted-foreground">
+        <div id={`${id}-meta`} className="annotation flex justify-between gap-3 text-muted-foreground">
           <span className="truncate">
             {tags.map((t) => `#${t}`).join(" ")}
             {hidden && (tags.length > 0 ? " · hidden" : "hidden")}
@@ -56,9 +62,9 @@ export function PrototypeCard({ prototype, now }: { prototype: GalleryPrototype;
             {relativeDate(updatedAt, now)}
           </time>
         </div>
-        <h2 className="truncate font-display text-xl font-[650]">{title}</h2>
+        <h2 id={`${id}-title`} className="truncate font-display text-xl font-[650]">{title}</h2>
         {description && (
-          <p className="line-clamp-2 text-sm text-muted-foreground">{description}</p>
+          <p id={`${id}-desc`} className="line-clamp-2 text-sm text-muted-foreground">{description}</p>
         )}
       </div>
     </Link>
