@@ -18,7 +18,7 @@ Read this whole file before working. The rules in "Rules for every prototype" an
 npm run dev                      local dev server, this computer only (127.0.0.1), no gate
 npm run verify                   check:metadata + check:routes + check:access + lint + typecheck + build (run before finishing)
 npm start                        production server, this computer only; needs the two secrets (.env.example)
-npm run start:lan                the same, reachable from other devices: trusted networks only, for phone testing
+npm run start:lan                the same, reachable from other devices (needs TRAIL_ORIGIN=http://<LAN address>:3000): trusted networks only
 npm run password                 generate the shared password, TRAIL_PASSWORD_HASH and TRAIL_SESSION_SECRET
 npm run check:access             fail if a page or API route lacks its own access check
 npm run test:access              gate tests: units, plus leak tests on real fixture builds (about a minute)
@@ -231,13 +231,15 @@ Every prototype has a `HOW_IT_WORKS.md`, kept current with every change. It cont
 - Each public prototype has its own generated route file in `app/p/`. After changing `"public"`, or removing or renaming a public prototype, run `npm run routes` and include the change in `app/p/`. Never edit or add files there by hand.
 - Never add a shared dynamic route (`[slug]`) that imports prototypes: it puts private prototypes' code in the files public pages load (D-17).
 - When a prototype is public it **must** have both an og:image and an og:video.
-- **The production gate (D-16, D-17)** is on in every production build and off in `npm run dev`. It has two layers, and both are required:
+- **The production gate (D-16, D-17)** is on in every production build and off in `npm run dev`. It is decided when the code is built (`gateEnabled()` in `lib/access/core.mjs`), so no environment variable can turn it off; never change it to read the environment at runtime, and never set `experimental.allowDevelopmentBuild`. `next dev` answers only requests addressed to this computer. The gate has two layers, and both are required:
   - `proxy.ts` refuses every request without a session, built files included, except the sign-in page, public prototypes and the files those load. That list is made at build time (`lib/access/public-files.mjs`).
-  - Every private page and its `generateMetadata` call `await requireAccess()`. Every API route starts with `const denied = await apiAccessDenied(); if (denied) return denied;`. Functions that read private data check too (`getPrototypes`).
+  - Every private page, layout, template and `generateMetadata` **starts with** `await requireAccess();`. Every API route handler starts with `const denied = await apiAccessDenied(); if (denied) return denied;`. Metadata routes (Open Graph and Twitter images, icons, sitemaps, robots, manifest) start with `await requireAccess();` or `if (!(await hasAccess())) notFound();`, and so does every server action (`"use server"`). Define handlers in the file itself (no re-exports). Static metadata files (an `opengraph-image.png`, an `icon.png`) are allowed only directly in `app/`, generic. Functions that read private data check too (`getPrototypes`). `npm run check:access` parses the code and enforces all of this.
 - A prototype's own API lives in `app/api/<slug>/` and follows the same rule. It is not a way to create prototypes; there is none (D-18).
 - Never put anything private in `public/`: every file there is open to anyone. Prototype images are imported (they become built files behind the gate); thumbnails live in `thumbnails/`.
 - Don't use `next/image` optimisation or `/_next/image`: it is switched off and refused, because it fetches without the visitor's session.
-- Missing or invalid secrets close Trail completely (503), never open it. Never add a bypass, a default password or a "gate off" switch for production.
+- Missing or invalid secrets close Trail completely (503), never open it, and so does a request to another address when `TRAIL_ORIGIN` isn't set. Never add a bypass, a default password or a "gate off" switch for production.
+- Signed-in pages, router data and API responses are `private, no-store`. Don't set a public `Cache-Control` on anything private.
+- Sessions are bound to the password hash. To change the password or sign everyone out: `npm run password`, replace both values, restart.
 - Production source maps stay off.
 - The shared Tailwind CSS is open to signed-out visitors (the sign-in page loads it). Never put private text in class names, such as `content-['…']`. Prototype-specific CSS goes in a CSS module, which is gated with the prototype.
 - Trail still runs **locally only** until it is hosted and the leak tests have been repeated on the host. Never describe the gate as production-ready before the hosting requirements in C-15 are met (HTTPS, `TRAIL_ORIGIN`, one instance or a shared store for the in-memory sign-in limits, edge rate limiting).
@@ -287,3 +289,5 @@ Add these only when a prototype needs them, installed at the repo root:
 - A negative test only counts if the broken version still compiles. A mutation that fails `tsc` makes the test fail for the wrong reason.
 - Next.js keeps any `X-Forwarded-For`, `X-Forwarded-Host` and `X-Forwarded-Proto` a client sends (it only fills in a missing `X-Forwarded-For`). On a server without a proxy, a rate limit keyed on the forwarded address lets anyone lock out anyone. Use a configured trusted header, and a configured origin (`TRAIL_ORIGIN`) for anything security-related.
 - A background `( … ) &` inside a backgrounded Bash call is killed when the outer shell exits. Run a mutation test in the foreground, with a `trap` that restores the files.
+- `next start` keeps any `NODE_ENV` it is given (it only warns), so a check of `NODE_ENV` at runtime is not a build check: a production build started with `NODE_ENV=development` served everything. Next replaces `process.env.NODE_ENV` in compiled code (even `process.env["NODE_" + "ENV"]`), but not through an alias such as `env.NODE_ENV`. When writing a negative test for this, put back the exact old code: a near copy may be compiled away and prove nothing.
+- Next rewrites a redirect's `Location`: same-origin becomes relative, and a loopback one becomes `localhost` when `X-Forwarded-Proto` disagrees. Test where a redirect leads (its host stays on this computer or `TRAIL_ORIGIN`), not its exact text.
