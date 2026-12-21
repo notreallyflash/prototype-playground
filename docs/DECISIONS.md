@@ -90,12 +90,12 @@ Each entry covers: context, the decision, alternatives considered, reasoning, an
 - **Trade-offs:** No owner or status fields for now, so the gallery can't filter by them.
 
 ### D-09: Follow the brief's folder structure, without a generated registry
-- **Status:** Accepted (Owner approved the overall direction, 2026-12-17). Implemented.
+- **Status:** Accepted (Owner approved the overall direction, 2026-12-17). Implemented. Amended by D-17: public routes are generated. There is still no registry.
 - **Context:** In planning, Claude first proposed a generated registry (a script mapping each slug to its component), then withdrew it.
 - **Decision:** Each prototype lives in `app/prototypes/<slug>/`, and Next.js routes it natively. `lib/prototypes.ts` reads the metadata.
 - **Alternatives:** A generated registry; prototypes outside `app/` with one shared dynamic route.
 - **Reasoning:** No codegen step, no stale generated files, and agents already know the pattern.
-- **Trade-offs:** The public route `/p/<slug>` needs another way to render the same component; that's decided with P-03. Folders and import rules keep prototypes **structurally** separate. They are **not a security sandbox**: prototypes share one origin, cookies, localStorage and server environment.
+- **Trade-offs:** The public route `/p/<slug>` needs another way to render the same component (D-17). Folders and import rules keep prototypes **structurally** separate. They are **not a security sandbox**: prototypes share one origin, cookies, localStorage and server environment.
 
 ### D-10: npm is the package manager
 - **Status:** Accepted (Owner, 2026-12-17).
@@ -135,7 +135,7 @@ Each entry covers: context, the decision, alternatives considered, reasoning, an
 - **Trade-offs:** Nothing stops a mistaken merge. Revisit when the hosting and account decision (P-02) is made, or when more people can merge.
 
 ### D-16: Access-control directions for v1
-- **Status:** Accepted as directions (Owner, 2026-12-20). The final architecture still needs approval (P-03). Nothing is implemented.
+- **Status:** Accepted as directions (Owner, 2026-12-20). Implemented in M2.3 (merged in PR #8; C-15). Rate limiting keeps its counts in memory until the host is chosen (P-02).
 - **Context:** D-06 makes a production gate mandatory. P-03 asked how it should work.
 - **Decision:**
 
@@ -152,6 +152,29 @@ Each entry covers: context, the decision, alternatives considered, reasoning, an
 
 - **Alternatives:** Individual accounts or SSO from the start; a fixed delay instead of rate limiting; the signed-header rewrite for `/p/<slug>`.
 - **Trade-offs:** A shared password can't show who signed in or remove one person. Rate limiting needs shared state, so it depends on the host (P-02).
+
+### D-17: One app with a strict gate, and one generated route per public prototype
+- **Status:** Accepted (Owner, 2026-12-20). Public routes and `prototype.tsx` are implemented (M2.2, merged in PR #6); the gate is implemented in M2.3 (merged in PR #8; C-15).
+- **Context:** The experiments in [ACCESS_ARCHITECTURE.md](ACCESS_ARCHITECTURE.md) showed that one shared dynamic route puts private code in the files public pages load.
+- **Decision:**
+  - One app, with a deny-by-default gate that also covers static files. Built in the security stage.
+  - Each `"public": true` prototype gets its own generated `app/p/<slug>/page.tsx`. `metadata.json` is the only source.
+  - Each prototype's `prototype.tsx` is its entry point, used by both its internal and its public page.
+  - Prototypes are created by coding agents in the repository. There is no Add Prototype button. A guided way to prepare briefs for agents may come later.
+- **Alternatives:** Two builds, public-only and private (stronger, but two deployments); one dynamic route (leaks); a rewrite with a signed header.
+- **Trade-offs:** Adds a generation step and generated files, which D-09 avoided. The checks in C-14 keep them in step.
+
+### D-18: Trail follows the brief; the runtime platform is a future direction only
+- **Status:** Accepted (Owner, 2026-12-21).
+- **Context:** A review on 2026-12-21 (PR #7) designed a runtime-managed platform in which employees create prototypes inside Trail through an AI agent. That contradicts the brief, which rules out creating prototypes from inside the app.
+- **Decision:**
+  - Trail follows the supervisor's brief. Claude Code is the development agent, working in the repository. It is not a feature of Trail.
+  - No Add Prototype button, prototype-creation API, AI generation service or employee-facing coding agent.
+  - The platform research is kept in `docs/future/`, labelled as outside the assignment. It needs the owner's decision and the supervisor's approval before any of it becomes work.
+  - The aim is to do the brief exceptionally well: a distinctive product identity, meaningful and working prototypes, and high engineering quality.
+  - [SCOPE.md](SCOPE.md) separates current requirements, accepted decisions, proposed improvements and ideas outside the assignment.
+- **Alternatives:** Adopting the runtime platform now (needs approvals the assignment doesn't have, and a larger system than the time allows); deleting the research (loses work that may matter later).
+- **Trade-offs:** Non-technical colleagues can't create prototypes themselves. Each new prototype still needs a developer with a coding agent.
 
 ---
 
@@ -176,7 +199,7 @@ These are in the code now. Each can be changed after review.
 ### C-03: No `app/prototypes/[slug]` dynamic route
 - **Who:** Claude, 2026-12-17. **Departs from the brief's structure listing.**
 - **Context:** The brief's tree includes a `[slug]` dynamic route alongside the static prototype folders, without saying what it's for.
-- **Decision:** Leave it out. Static folders already serve `/prototypes/<slug>`, and Next returns 404 for unknown slugs. The public `/p/[slug]` route comes with the access work (D-06, P-03).
+- **Decision:** Leave it out. Static folders already serve `/prototypes/<slug>`, and Next returns 404 for unknown slugs. Public routes are separate files, not `/p/[slug]` (D-17).
 - **Trade-offs:** If the brief meant something specific by that route, we'd add it back once we know what.
 
 ### C-04: Gallery data is read at build time
@@ -239,6 +262,68 @@ The theme decision was accepted with a System option; see D-13.
 - **Alternatives:** Parallel jobs (each would install and build again); fetching the full history to diff against `origin/main`.
 - **Trade-offs:** Steps run one after another, so the first failure hides later ones. Pinned actions have to be updated by hand. GitHub doesn't block merging when CI fails; see D-15.
 
+### C-14: How public routes are generated and checked
+- **Who:** Claude, 2026-12-20 (implements D-17).
+- **Decision:**
+  - Generated files are committed, so making a prototype public shows up in the PR.
+  - `npm run dev` and `npm run build` regenerate them. `npm run verify` (so CI too) fails if the committed ones are out of date, and so does a plain `next build`.
+  - The generator checks everything before it writes or deletes anything. It removes only files with its own marker, and refuses if `app/p` holds anything else, including a `[slug]` route.
+  - Each public page also checks `public` on every request, and returns 404 if it is no longer true.
+  - Public pages don't show Trail's header, because its back link leads to the private gallery. They have no theme selector, so they are dark unless the visitor has another theme saved.
+  - `"hidden"` only affects the gallery. A hidden public prototype still has its public page.
+  - Tests build fixtures with planted markers for real, then search what each public page can load.
+- **Alternatives:** Ignoring the generated files in git (a prototype could become public without a visible change); static public pages (no check per request).
+- **Trade-offs:** Per-request checks mean public pages aren't prerendered. The tests add about half a minute to CI.
+
+### C-15: How the production gate is built
+- **Who:** Claude, 2026-12-21 (implements D-16 and D-17, M2.3).
+- **Decision:**
+  - **When the gate is on (revised 2026-12-21, second review, finding 1):** in every production build, decided when the code is built. `gateEnabled()` is `process.env.NODE_ENV !== "development"`, which Next replaces with a literal in compiled code ("production" for every `next build`). So a production build stays gated even when started with `NODE_ENV=development` or `test`, which `next start` allows with only a warning; before this fix such a start served everything. Next itself refuses `next build` with `NODE_ENV=development`, and `next.config.ts` throws if `experimental.allowDevelopmentBuild` (the one switch that would compile a build as development) is set. No environment variable can turn the gate off. In `next dev` there is no gate (D-06), and the proxy answers only requests whose `Host` is `localhost`, `127.0.0.1` or `[::1]` (403 otherwise), on top of `npm run dev` listening on 127.0.0.1 only (C-16).
+  - **Layer 1, `proxy.ts`:** no `matcher`, so it sees every request. Off in `next dev` (D-06). Signed out, it allows only `/login`, the two auth routes, `/p/*`, a public prototype's thumbnails, and the build-time allowlist of built files. Pages redirect to `/login?next=…`; everything else gets 401. Private built files are sent as `private, max-age=31536000, immutable` when signed in.
+  - **The allowlist** is written by `compiler.runAfterProductionCompile` in `next.config.ts`, so a plain `next build` makes it too. It starts from each open route's client manifest and the root files, then follows every file those name, including fonts named relatively in CSS. If it is missing, signed-out visitors get no built files at all.
+  - **Layer 2, the server:** `requireAccess()` in every private page, layout, template and `generateMetadata`; `apiAccessDenied()` in every API route; a check in every metadata route (Open Graph and Twitter images, icons, sitemaps, robots, manifest) and every server action; and a check in `getPrototypes()`. `npm run check:access` parses the code (TypeScript's parser), so a check in a comment or a string doesn't count, and it must be the first statement, so no branch skips it and nothing runs before it. Re-exported handlers, `export *` and static metadata files below `app/` are refused, because they can't be checked. The open files (the root layout, the sign-in page and routes, the thumbnails route) are listed with reasons and have their own rules. Reading the cookie first makes every gated page dynamic, so nothing private is prerendered.
+  - **Secrets:** `TRAIL_PASSWORD_HASH` (scrypt, N = 2^14, written with colons because Next's `.env` loader expands `$`) and `TRAIL_SESSION_SECRET` (at least 32 characters), made by `npm run password`. If either is missing or invalid, every request gets a 503, signed in or not.
+  - **Session:** `trail_session` = `v2.<expiry>.<HMAC-SHA256>`, seven days, `HttpOnly`, `SameSite=Lax`, `Secure` whenever the trusted origin is https (never from `X-Forwarded-Proto`). The HMAC covers a SHA-256 of the current `TRAIL_PASSWORD_HASH` as well as the expiry (finding 5), so a new hash (a new password, or the same one hashed again) ends every earlier session, and so does a new `TRAIL_SESSION_SECRET`. The cookie holds neither. Cookies dated further ahead than seven days are refused. Only `lib/access/core.mjs` reads it, so SSO replaces that file.
+    - **Procedure, to change the password or sign everyone out (for example after a leak):** run `npm run password`, replace **both** `TRAIL_PASSWORD_HASH` and `TRAIL_SESSION_SECRET` where Trail reads them (`.env.local`, or the host's secret settings), and restart Trail. Every existing session is refused from then on, on every page, API route, thumbnail and built file (tested).
+  - **Sign-in:** a plain HTML form, so it works without JavaScript. After sign-in, only same-site paths are followed. Sign-in and sign-out POSTs are refused when `Sec-Fetch-Site` is present and not `same-origin`.
+  - **The trusted origin (revised 2026-12-21, second review, finding 3):** every security decision (the `Origin` check, the sign-in redirect, the `Secure` flag) uses one origin, and no decision reads `X-Forwarded-*` any more.
+    - **`TRAIL_ORIGIN` set:** that origin, whatever `Host` says. `Origin` must equal it exactly, and a POST without one is refused. It must be https, or http for `localhost` or a private network address (10/8, 172.16/12, 192.168/16) for `npm run start:lan`. An invalid value closes Trail (503) instead of falling back.
+    - **Unset:** only requests addressed to this computer (`Host` `localhost`, `127.0.0.1` or `[::1]`) are served, and their origin is that address. Every other request gets 503, in the proxy and again in `hasAccess()`, the sign-in routes and the sign-in page, so a hosted Trail without `TRAIL_ORIGIN` is closed rather than quietly trusting headers. A non-browser client can forge a loopback `Host`, but gains nothing: it still needs the password, and its cookie and redirect are its own. This also refuses DNS-rebinding requests to a local server.
+  - **Guessing and rate limiting (revised 2026-12-21 after review):** Next.js keeps any `X-Forwarded-For` a client sends and never adds the real address, so without a proxy Trail has no trustworthy client identity. A limit keyed on a forged address lets anyone lock out a victim, and the earlier global limit (100 per 15 minutes) let anyone lock out everyone. Now:
+    - `npm run password` generates the password: six groups of four characters, about 119 bits, so online guessing is hopeless. There is no option to type your own (revised in the second review): length says nothing about how guessable a phrase is, and anyone who reads `TRAIL_PASSWORD_HASH` can guess offline without any throttle.
+    - A global throttle on password checks (burst 10, then 5 a second) caps guessing and scrypt's CPU cost. **Under a sustained flood, legitimate sign-ins fail, not just slow down** (finding 2): in a test, one client sending 8 wrong passwords a second made 7 of the owner's 10 sign-ins fail with "too many sign-ins". The throttle is kept because removing it would let anyone tie up the CPU with scrypt; no tested alternative protects both. Before any hosted release, the edge must rate-limit `/api/auth/login` per client address (for example 10 a minute), so one source can't empty the throttle; a distributed flood still needs the host's DDoS protection.
+    - A per-client limit (10 attempts per 15 minutes, cleared by a success) applies only when `TRAIL_CLIENT_IP_HEADER` names a header that a trusted proxy sets and overwrites. For `x-forwarded-for` the last entry is used. Off by default. Each attempt counts when it starts, so parallel requests can't overshoot. IPv6 clients count per /64. **Everyone behind one address shares one limit** (finding 7): an office NAT, a VPN exit or mobile carrier NAT. Ten wrong attempts from any of them, a colleague's typos or an attacker on the same network, lock all of them out of signing in for up to 15 minutes, and a success by any of them clears the count for all. Signed-in people are unaffected. Enable it only where users don't share addresses with untrusted people, or rely on edge rate limiting instead.
+    - Signed-in sessions are never affected.
+  - **Thumbnails** moved from `public/thumbnails/` to `thumbnails/`, served by `app/thumbnails/[file]/route.ts` (`private, max-age=3600` when signed in; `public, max-age=300` for public prototypes). The image optimizer is off (`images.unoptimized`), and `/_next/image` is refused.
+  - **Caching (revised 2026-12-21, second review, finding 4):** signed in, the proxy marks every response except built files and thumbnails `private, no-store`: pages, router data, prefetches and API responses. `next.config.ts` also sends `private, no-store` and `Vary: Cookie` on every `/api` response, so API responses stay private without the proxy. Private built files are `private, max-age=31536000, immutable` when signed in. Allowlisted public built files keep Next's `public, max-age=31536000, immutable`, and public thumbnails `public, max-age=300`.
+  - Production source maps stay off.
+  - A Sign out button appears in the header in production.
+- **Tests:** `npm run test:access` (in CI): unit tests; the access checker's tests (every kind of entry point without its check, and checks only in comments, strings or branches); and real fixture builds. One crawls every built file and its `.map` signed out, and tries path tricks, forged Next headers, forged and expired cookies, missing secrets, sign-in, throttling, a trusted proxy, a hosted `TRAIL_ORIGIN` and sign-out. One has `proxy.ts` deleted, to show the server checks hold alone. The hardening suite (`access-hardening.build.test.mjs`) starts the same build with `NODE_ENV` development, test and production; builds under `NODE_ENV=test`; refuses `allowDevelopmentBuild`; sends forged `Host` and `X-Forwarded-*` headers with and without `TRAIL_ORIGIN`; checks caching for pages, router data, prefetches, HEAD and API responses; rotates the password hash and secret; and checks that `next dev` refuses other addresses. Each fix was shown to be caught by these tests when the old behaviour was put back.
+- **Alternatives:** two builds, public-only and private (D-17 keeps it as the fallback); an allowlist crawled from a running server (needs a server during the build); the host's own login (tied to one host, untested).
+- **Trade-offs:** The proxy runs on every request, built files included, which adds a little latency. The allowlist depends on Next's manifest format, so a Next upgrade must pass `test:access`. **Rate limiting is not production-ready for more than one server instance:** counts are in memory, so each instance has its own, and they reset on restart. Any host needs a shared store or its firewall's per-IP rule (P-02).
+  - **Flooding:** see the global throttle above: during a sustained flood, new sign-ins fail until it stops or the edge blocks it. Signed-in people are unaffected.
+  - **Misconfiguration:** setting `TRAIL_CLIENT_IP_HEADER` when Trail is not behind a proxy that overwrites that header brings back victim lockout. Set it only for a known host.
+  - **Scrypt memory:** each check uses about 16 MB. The throttle bounds how many run at once (about ten), so the peak is around 160 MB.
+  - **The LAN mode** (`npm run start:lan`) is plain HTTP, so the password and cookie cross the network unencrypted. Use it only on a network you trust.
+  - **Signing out** clears the cookie in that browser only. A copied cookie stays valid until it expires, unless the hash or secret is replaced (the procedure above).
+  - **What the hosting layer must provide (P-02), before any hosted release:**
+    1. HTTPS only, with HTTP redirected and HSTS set at the edge.
+    2. `TRAIL_ORIGIN` set to the one public origin, plus the two secrets, in the host's secret settings. Without it, Trail refuses every request that isn't addressed to localhost (503), so a forgotten value shows at once.
+    3. Exactly one server instance, or a shared store for the sign-in limits. With several instances the in-memory limits multiply and reset independently, so they are **not** suitable as they are.
+    4. Per-client rate limiting on `/api/auth/login` at the edge (for example 10 a minute per address), plus DDoS protection. This is what keeps a flood from making sign-in fail for everyone; the in-app throttle only protects the CPU.
+    5. `TRAIL_CLIENT_IP_HEADER` only if the platform documents a header it sets itself and overwrites (a single-value one such as a CDN's connecting-IP header is best). Behind several proxies, the last `X-Forwarded-For` entry is a proxy, so every client would share one key.
+    6. No shared cache for anything but `/p/*`, public thumbnails and allowlisted built files. Trail sends `no-store` or `private` everywhere else, and the edge must respect it.
+    7. Start the server with `next start` (or the host's equivalent) from a `next build`. The value of `NODE_ENV` doesn't matter any more, but never deploy a `next dev` server.
+    8. A body-size limit on requests at the edge (Next keeps at most 10 MB of a body for the proxy).
+  - **What the application enforces on its own:** the gate in every production build; the session signature, expiry and binding to the current password hash; the server-side checks on every page, layout, API route, metadata route, server action and thumbnail; deny-by-default for built files; fail-closed on missing or invalid configuration and on requests to other addresses without `TRAIL_ORIGIN`; `private, no-store` on signed-in and API responses; the `Origin` and `Sec-Fetch-Site` checks; the global throttle; and the per-client limit when configured.
+  - **The shared Tailwind CSS** is loaded by the sign-in page, so it is open to signed-out visitors. It is built from every source file, so a private prototype's arbitrary-value classes (such as `content-['…']`) would be visible there. Prototype-specific CSS belongs in a CSS module, which gets its own gated file.
+
+### C-16: Trail listens only on this computer by default
+- **Who:** Claude, 2026-12-21 (the owner asked for it).
+- **Decision:** `npm run dev` and `npm start` bind to 127.0.0.1. `npm run start:lan` (0.0.0.0) is the one explicit way to test from a phone, with the gate on. There is no `dev:lan`: `next dev` opened from another device never becomes interactive (Lessons), and the dev server has no gate. (Revised 2026-12-21: the LAN mode also needs `TRAIL_ORIGIN=http://<LAN address>:3000`, because without it Trail answers only requests addressed to this computer. And `next dev` now refuses requests whose `Host` isn't this computer's, in case it is started on another address.)
+- **Alternatives:** `localhost` (Node may bind only to ::1 on Windows, so 127.0.0.1 can fail); a LAN dev mode with `allowedDevOrigins` (exposes an ungated server).
+- **Trade-offs:** Phone testing needs a production build and the two secrets.
+
 ---
 
 ## Pending (owner input needed)
@@ -267,7 +352,8 @@ The theme decision was accepted with a System option; see D-13.
   - Public OG assets come from a public-only route.
 - **Constraints already accepted:** D-06 and D-16.
 - **Experiments (2026-12-20):** done; see [ACCESS_ARCHITECTURE.md](ACCESS_ARCHITECTURE.md). They support a deny-by-default gate that also covers static files, and one route file per public prototype in place of the signed header proposed above.
-- **Still needed:** the owner's approval of the final architecture.
+- **Decided (Owner, 2026-12-20):** the overall architecture (D-17).
+- **Still needed:** a shared rate-limit store or host firewall rule, which depends on the host (P-02); the owner's review of the gate (C-15); repeating the leak tests on the host.
 
 ### P-04: How og:video is produced and stored
 - **Options:**

@@ -12,6 +12,7 @@
 
 # testing
 /coverage
+/.route-fixtures/
 
 # next.js
 /.next/

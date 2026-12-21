@@ -46,26 +46,29 @@ None.
 
 ## Component Tree
 ```
-MotionTunerPage (page.tsx, server)
-└─ MotionTuner (client, owns state)
-   └─ ControlPanelLayout (shared)
-      ├─ stage: MotionStage
-      │  ├─ CurvePreview
-      │  └─ Replay button
-      └─ controls: MotionControls
-         ├─ PresetPicker
-         ├─ SliderControl (Duration)
-         └─ SliderControl × 4 (X1, Y1, X2, Y2) + CSS readout
+MotionTunerPage (page.tsx, server: checks access, passes SiteHeader)
+└─ MotionTunerPrototype (prototype.tsx, page layout)
+   └─ MotionTuner (client, owns state)
+      └─ ControlPanelLayout (shared)
+         ├─ stage: MotionStage
+         │  ├─ CurvePreview
+         │  └─ Replay button
+         └─ controls: MotionControls
+            ├─ PresetPicker
+            ├─ SliderControl (Duration)
+            └─ SliderControl × 4 (X1, Y1, X2, Y2) + CSS readout
 ```
 
 ## Error Handling
 - Storage access is wrapped in try/catch. If storage is unavailable, values stay in memory for the session.
 - `sanitizeSettings` clamps and snaps every stored number, and returns defaults for anything malformed.
+- In production, `page.tsx` and its `generateMetadata` both call `requireAccess()`: signed-out visitors are sent to the sign-in page and never see the title (see the access rules in CLAUDE.md).
 
 ## File Structure
 ```
 motion-tuner/
-├─ page.tsx              thin server page + <title>
+├─ page.tsx              thin internal page: access check, <title> + Trail header
+├─ prototype.tsx         entry point: page layout around MotionTuner
 ├─ metadata.json
 ├─ HOW_IT_WORKS.md
 ├─ types.ts              Bezier, MotionSettings, EasingPreset, Range

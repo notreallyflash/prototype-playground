@@ -1,9 +1,11 @@
 import { Gallery } from "@/components/gallery/gallery";
 import { SiteHeader } from "@/components/site-header";
+import { requireAccess } from "@/lib/access/server";
 import { getPrototypes } from "@/lib/prototypes";
 
-export default function Home() {
-  const prototypes = getPrototypes();
+export default async function Home() {
+  await requireAccess();
+  const prototypes = await getPrototypes();
 
   return (
     <>
