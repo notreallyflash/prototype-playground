@@ -109,6 +109,38 @@ h2.section::after { content: ""; flex: 1; border-top: 1px dashed var(--border); 
 .crumbs { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; font-size: .9rem; }
 .crumbs a { color: var(--muted-foreground); text-decoration: none; }
 .trail-rule { height: 2px; background-image: linear-gradient(90deg, var(--signal) 0 6px, transparent 6px 12px); background-size: 12px 2px; opacity: .8; margin: 1rem 0; }
+/* Interaction states. The .is-* classes freeze a state for the States section. */
+.btn { transition: background-color .2s cubic-bezier(.25,1,.5,1); }
+.btn:hover, .btn:active, .btn.is-hover { background: color-mix(in oklch, var(--foreground) 86%, var(--background)); }
+.btn-signal:hover, .btn-signal:active, .btn-signal.is-hover { background: color-mix(in oklch, var(--signal) 82%, var(--foreground)); }
+.btn-signal:focus-visible, .btn-signal.is-focus { outline-color: var(--foreground); }
+.btn:disabled, .btn.is-disabled { background: var(--muted); color: var(--muted-foreground); cursor: not-allowed; }
+.tag:hover, .tag:active, .tag.is-hover { border-color: color-mix(in oklch, var(--signal) 60%, var(--border)); }
+.tag:disabled, .tag.is-disabled { border-style: dashed; opacity: .75; cursor: not-allowed; }
+.field input:hover, .field input.is-hover { border-color: color-mix(in oklch, var(--foreground) 35%, var(--border)); }
+.field input:focus-visible, .field input.is-focus { border-color: var(--signal); }
+.field input:disabled, .field input.is-disabled { background: var(--muted); border-style: dashed; cursor: not-allowed; }
+.seg-btn { display: grid; place-items: center; width: 2.75rem; height: 2.5rem; border: 0; border-radius: .55rem; background: transparent; color: var(--muted-foreground); cursor: pointer; }
+.seg-btn:hover, .seg-btn:active, .seg-btn.is-hover { background: color-mix(in oklch, var(--muted) 60%, transparent); }
+.seg-btn[aria-pressed="true"] { background: var(--muted); color: var(--foreground); }
+.card.is-hover { background: color-mix(in oklch, var(--muted) 55%, transparent); }
+.card.is-hover .thumb { border-color: color-mix(in oklch, var(--signal) 55%, var(--border)); }
+.is-focus { outline: 2px solid var(--signal); outline-offset: 2px; }
+.states { display: grid; grid-template-columns: 7.5rem repeat(4, minmax(0, 1fr)); gap: .75rem 1rem; align-items: center; }
+.states > .mono { align-self: center; }
+.states .head { color: var(--foreground); }
+.states .cell { display: flex; align-items: center; min-height: 3rem; }
+.states .field { margin: 0; width: 100%; }
+.states .field input { width: 100%; min-width: 0; }
+.states .cell > * { max-width: 100%; }
+@media (max-width: 639px) {
+  .states { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .states .head { display: none; }
+  .states .row-label { grid-column: 1 / -1; margin-top: .75rem; color: var(--foreground); }
+  .states .cell { flex-direction: column; align-items: flex-start; gap: .35rem; }
+  .states .cell::before { content: attr(data-state); font-family: var(--font-mono); font-size: .7rem; color: var(--muted-foreground); }
+}
+input::placeholder { color: var(--muted-foreground); opacity: 1; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -125,7 +157,7 @@ h2.section::after { content: ""; flex: 1; border-top: 1px dashed var(--border); 
 
   <header class="header">
     <a class="wordmark" href="#"><svg class="mark" viewBox="0 0 38 14" aria-hidden="true"><circle cx="3" cy="7" r="2.2" fill="currentColor" opacity=".45"/><circle cx="12" cy="7" r="2.2" fill="currentColor" opacity=".7"/><circle cx="21" cy="7" r="2.2" fill="currentColor"/><rect x="28" y="1.5" width="8" height="11" rx="1.5" fill="currentColor"/></svg>Trail</a>
-    <div style="display:flex;gap:.25rem;align-items:center"><div class="seg" role="group" aria-label="Theme"><span>☼</span><span class="on">☾</span><span>▭</span></div><span class="seg" style="border:0"><span>⇥</span></span></div>
+    <div style="display:flex;gap:.25rem;align-items:center"><div class="seg" role="group" aria-label="Theme"><button class="seg-btn" aria-pressed="false" aria-label="Light">☼</button><button class="seg-btn" aria-pressed="true" aria-label="Dark">☾</button><button class="seg-btn" aria-pressed="false" aria-label="System">▭</button></div><span class="seg" style="border:0"><span>⇥</span></span></div>
   </header>
 
   <div class="intro">
@@ -169,6 +201,43 @@ h2.section::after { content: ""; flex: 1; border-top: 1px dashed var(--border); 
     <div class="type-row"><span class="mono">Title · Bricolage Grotesque 650</span><span class="display" style="font-size:1.25rem;font-weight:650">Motion Tuner</span></div>
     <div class="type-row"><span class="mono">Body · Instrument Sans 400 / 500</span><span>Tune easing and duration for a single moving object and see the curve replay live. Clear at small sizes, calm in long descriptions.</span></div>
     <div class="type-row"><span class="mono">Annotation · JetBrains Mono 400</span><span class="mono" style="font-size:.8rem">№ 001 · #motion · created 2026-12-17 · updated 2 days ago</span></div>
+  </section>
+
+  <section><h2 class="section">States</h2>
+    <p class="mono" style="margin:0 0 1rem">Frozen for review. Focus is always a 2 px signal outline; every hover also applies on press. Tab through the page to see the real focus.</p>
+    <div class="states">
+      <span></span><span class="mono head">Default</span><span class="mono head">Hover / press</span><span class="mono head">Focus</span><span class="mono head">Selected or disabled</span>
+      <span class="mono row-label">Primary button</span>
+      <div class="cell" data-state="Default"><button class="btn " style="width:auto;padding:0 1.1rem">Sign in</button></div>
+      <div class="cell" data-state="Hover / press"><button class="btn is-hover" style="width:auto;padding:0 1.1rem">Sign in</button></div>
+      <div class="cell" data-state="Focus"><button class="btn is-focus" style="width:auto;padding:0 1.1rem">Sign in</button></div>
+      <div class="cell" data-state="Disabled"><button class="btn is-disabled" style="width:auto;padding:0 1.1rem" aria-disabled="true">Sign in</button></div>
+      <span class="mono row-label">Signal button</span>
+      <div class="cell" data-state="Default"><button class="btn btn-signal" style="width:auto;padding:0 1.1rem">Randomize</button></div>
+      <div class="cell" data-state="Hover / press"><button class="btn btn-signal is-hover" style="width:auto;padding:0 1.1rem">Randomize</button></div>
+      <div class="cell" data-state="Focus"><button class="btn btn-signal is-focus" style="width:auto;padding:0 1.1rem">Randomize</button></div>
+      <div class="cell" data-state="Disabled"><button class="btn btn-signal is-disabled" style="width:auto;padding:0 1.1rem" aria-disabled="true">Randomize</button></div>
+      <span class="mono row-label">Tag</span>
+      <div class="cell" data-state="Default"><button class="tag" aria-pressed="false">#audio</button></div>
+      <div class="cell" data-state="Hover / press"><button class="tag is-hover" aria-pressed="false">#audio</button></div>
+      <div class="cell" data-state="Focus"><button class="tag is-focus" aria-pressed="false">#audio</button></div>
+      <div class="cell" data-state="Selected"><span style="display:flex;gap:.5rem;flex-wrap:wrap"><button class="tag" aria-pressed="true">#motion</button><button class="tag is-disabled" aria-disabled="true">#kids</button></span></div>
+      <span class="mono row-label">Theme</span>
+      <div class="cell" data-state="Default"><div class="seg"><button class="seg-btn" aria-pressed="false" aria-label="Light">☼</button></div></div>
+      <div class="cell" data-state="Hover / press"><div class="seg"><button class="seg-btn is-hover" aria-pressed="false" aria-label="Light">☼</button></div></div>
+      <div class="cell" data-state="Focus"><div class="seg"><button class="seg-btn is-focus" aria-pressed="false" aria-label="Light">☼</button></div></div>
+      <div class="cell" data-state="Selected"><div class="seg"><button class="seg-btn" aria-pressed="true" aria-label="Dark">☾</button></div></div>
+      <span class="mono row-label">Input</span>
+      <div class="cell" data-state="Default"><label class="field"><input aria-label="Search, default" placeholder="Search experiments"></label></div>
+      <div class="cell" data-state="Hover"><label class="field"><input class="is-hover" aria-label="Search, hover" placeholder="Search experiments"></label></div>
+      <div class="cell" data-state="Focus"><label class="field"><input class="is-focus" aria-label="Search, focus" value="mot"></label></div>
+      <div class="cell" data-state="Disabled"><label class="field"><input class="is-disabled" disabled aria-label="Search, disabled" placeholder="Search experiments"></label></div>
+    </div>
+    <div class="grid" style="margin-top:1.75rem">
+      <div><p class="mono" style="margin:0 0 .5rem">Card · default</p><a class="card" href="#" style="margin:0"><div class="thumb"><div class="empty-thumb"><span class="mono">No preview yet</span></div><span class="marker"><b>№</b> 003</span></div><h3>Stockroom</h3></a></div>
+      <div><p class="mono" style="margin:0 0 .5rem">Card · hover / press</p><a class="card is-hover" href="#" style="margin:0"><div class="thumb"><div class="empty-thumb"><span class="mono">No preview yet</span></div><span class="marker"><b>№</b> 003</span></div><h3>Stockroom</h3></a></div>
+      <div><p class="mono" style="margin:0 0 .5rem">Card · focus</p><a class="card is-focus" href="#" style="margin:0"><div class="thumb"><div class="empty-thumb"><span class="mono">No preview yet</span></div><span class="marker"><b>№</b> 003</span></div><h3>Stockroom</h3></a></div>
+    </div>
   </section>
 
   <section><h2 class="section">Sign-in and prototype pages</h2>

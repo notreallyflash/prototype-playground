@@ -58,10 +58,52 @@ Cost: three families instead of two. Only the weights above are loaded, Latin su
 
 ### Motifs
 
-- **Entry numbers:** each prototype gets `№ 001`, `№ 002`… in creation order. Computed from `createdAt` (ties broken by slug), so `metadata.json` keeps the brief's exact fields (D-08). Numbers never change once given, as long as `createdAt` doesn't.
+- **Entry numbers:** each prototype gets `№ 001`, `№ 002`… once, when it is added, and keeps it. See [Entry numbers](#entry-numbers-how-they-stay-unique-and-stable) below.
 - **The mark:** three dots and a blaze, a trail leading somewhere. Inline SVG in `currentColor`/signal; it doubles as the favicon.
 - **Dashed rules** as section dividers. Used rarely.
 - **Tags** in mono with `#`, as plain outlined chips.
+
+### Entry numbers: how they stay unique and stable
+
+**Revised 2026-12-21.** The first draft computed numbers from `createdAt` order. That is not stable: `createdAt` is a date only, so a prototype added later with the same or an earlier date (or a slug that sorts first) would push every later number up by one, and removing a prototype would pull them down.
+
+**Proposal: a committed, append-only register**, `lib/entry-numbers.json`:
+
+```json
+{
+  "next": 3,
+  "entries": { "motion-tuner": 1, "purple-piano": 2 },
+  "retired": {}
+}
+```
+
+- **Assigned once.** A new prototype gets `next`, and `next` goes up by one. A script does it (`npm run number -- <slug>`), and `check:metadata` fails if a prototype folder has no number, with a message naming the command.
+- **Never changed, never reused.** `check:metadata` compares the register with the base branch, as it already does for `updatedAt`: a number that existed must still exist, with the same value. Removing a prototype moves its entry to `retired`; the number is never given out again.
+- **Renaming** a slug moves its entry to the new name in the same change. The number stays.
+- **Two branches at once.** Both take `next`, so both edit the same line of the register. Git reports a conflict on the second merge, and the second branch takes the next number. CI checks that numbers are unique on the merged result as well.
+- **Why not in `metadata.json`:** its keys are fixed by the brief (D-08). The register is one file beside the code, reviewed like any other.
+- **Shown only behind the gate.** Public pages (`/p/<slug>`) and their og:images don't show the number: gaps between public numbers would tell visitors how many private prototypes exist.
+- **Format:** `№` and at least three digits (`№ 001`, then `№ 1000` if it ever comes to that), in the mono annotation face with tabular figures.
+- **Today:** Motion Tuner would be № 001. Purple Piano isn't committed yet, so it gets its number when it is. The numbers in the tile are illustrative.
+
+### Interaction states
+
+One rule for everything that can be focused: **focus is always a 2 px signal outline, 2 px out**, separate from hover and selection, so keyboard users never lose their place. Every state has a non-colour cue as well, and every hover style also applies on press (`active:`) for touch. The tile has a "States" section that shows them all, side by side, in both themes.
+
+| Component | Hover / press | Focus (keyboard) | Selected | Disabled |
+|---|---|---|---|---|
+| Primary button (ink) | Slightly lighter fill | Signal outline | — | Muted fill, muted text, no pointer |
+| Signal button (Randomize) | Fill mixed toward the text colour | Outline in the text colour (a signal ring beside a signal fill reads as a bigger button, not focus) | — | Same as primary disabled |
+| Tag chip | Border tints toward the signal | Signal outline | Signal border, twice as thick, and the text goes from muted to full | Dashed border, faded |
+| Theme segment | Muted tint | Signal outline | Muted fill and full text (as now) | — |
+| Input | Border darkens | Signal border plus the outline | — | Muted fill, dashed border |
+| Card | Card and thumbnail frame tint (200 ms) | Signal outline round the whole card | — (cards aren't selectable) | — |
+
+**Measured** in the tile with Chromium, in both themes, with transitions off (the lowest value in either theme):
+
+- Text on hover and selected states: at least 6.4:1.
+- Disabled labels: at least 3.6:1. WCAG exempts disabled controls, but they stay readable. They use `disabled` or `aria-disabled`, and the dashed border means they don't rely on colour alone.
+- The focus ring against every surface it sits on (page, card, hovered card, panel): at least 4.5:1, against the 3:1 that WCAG requires for non-text contrast. Around the signal button, the ring in the text colour is 16.7:1 against the page.
 
 ### Components
 
