@@ -72,7 +72,7 @@ The PR description will carry before/after screenshots at 375 px and 1280 px in 
 
 ## 5. Gallery and cards
 
-- **Heading row:** `h1` "Experiments" in the display face (`clamp(2rem, 6vw, 3.25rem)`), and a count annotation, "2 entries · newest first". The count sits under the heading below `sm:`, and beside it from `sm:` up. The page gains its first `h1`.
+- **Heading row:** `h1` "Experiments" in the display face (`clamp(2rem, 6vw, 3.25rem)`), and a count annotation, "2 entries · recently updated first" (it sorts by `updatedAt`, so "newest" would read as creation order). The count sits under the heading below `sm:`, and beside it from `sm:` up. The page gains its first `h1`.
 - **Search:** same behaviour, placeholder "Search experiments", accessible name unchanged so tests and screen readers don't change.
 - **Card** (`prototype-card.tsx`):
   - Thumbnail frame 16:10 as now, with the **entry marker** `№ 001` top-left on a translucent paper/ink chip.

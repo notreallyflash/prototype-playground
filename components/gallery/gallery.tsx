@@ -62,7 +62,7 @@ export function Gallery({ prototypes, now }: { prototypes: GalleryPrototype[]; n
           Experiments
         </h1>
         <p className="annotation text-muted-foreground" aria-live="polite">
-          {count} · newest first
+          {count} · recently updated first
         </p>
       </div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
