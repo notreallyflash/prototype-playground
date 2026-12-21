@@ -75,7 +75,7 @@ idea (owner) → agent creates app/prototypes/<slug>/ → Trail discovers metada
             → gallery card + /prototypes/<slug> → checks → PR → owner reviews and merges
 ```
 
-The folder is the prototype. The one thing to register is its permanent entry number (D-19), which `check:metadata` requires: `npm run number -- <slug>` when it is added, `npm run number -- --retire <slug>` when its folder is deleted, `--rename <old> <new>` when its slug changes. Never edit `lib/entry-numbers.json` by hand: numbers are never changed or reused.
+The folder is the prototype. The one thing to register is its permanent entry number (D-19), which `check:metadata` requires: `npm run number -- <slug>` when it is added, `npm run number -- --retire <slug>` when its folder is deleted, `--rename <old> <new>` when its slug changes. Never edit `lib/entry-numbers.json` by hand: numbers are never changed or reused. A renamed prototype's old slug can't be numbered again in the same PR.
 
 1. Pick a kebab-case slug and create `app/prototypes/<slug>/`. Every folder there must be a valid prototype: a non-kebab name, a missing `metadata.json` or invalid metadata fails the build. Next's reserved folders (`_private`, `(group)`, `[dynamic]`) are skipped.
 2. Add `metadata.json` (exact shape below), `prototype.tsx`, `page.tsx` (see "Entry point") and `HOW_IT_WORKS.md`, plus any assets the prototype imports. Then run `npm run number -- <slug>`.
@@ -308,6 +308,8 @@ Add these only when a prototype needs them, installed at the repo root:
 - Next.js keeps any `X-Forwarded-For`, `X-Forwarded-Host` and `X-Forwarded-Proto` a client sends (it only fills in a missing `X-Forwarded-For`). On a server without a proxy, a rate limit keyed on the forwarded address lets anyone lock out anyone. Use a configured trusted header, and a configured origin (`TRAIL_ORIGIN`) for anything security-related.
 - A background `( … ) &` inside a backgrounded Bash call is killed when the outer shell exits. Run a mutation test in the foreground, with a `trap` that restores the files.
 - `next start` keeps any `NODE_ENV` it is given (it only warns), so a check of `NODE_ENV` at runtime is not a build check: a production build started with `NODE_ENV=development` served everything. Next replaces `process.env.NODE_ENV` in compiled code (even `process.env["NODE_" + "ENV"]`), but not through an alias such as `env.NODE_ENV`. When writing a negative test for this, put back the exact old code: a near copy may be compiled away and prove nothing.
+- A focus outline on a visually hidden element is never seen. Base UI's `Slider` focuses a clipped `<input>`, so the outline goes on the thumb with `has-[:focus-visible]:`. Check focus by what is visible, not by the focused element's styles.
+- `transition-colors` fades `outline-color` too, from the element's text colour. Wait for `getAnimations()` to finish before measuring a focus outline, or a selected (inverted) button reads 1:1.
 - "№" (U+2116) is not in JetBrains Mono's latin subset; it fell back to another font with no error. Load the cyrillic subset too, and check `document.fonts` covers a glyph you rely on.
 - Contrast read while a theme transition runs is wrong. Measure with `reducedMotion: "reduce"` and after the theme settles, from computed colours composited over what's behind (`scripts/lib/identity-checks.mjs`).
 - Tailwind only sees whole class names in source. `border-[${tint}]` generates nothing; write each class out literally.

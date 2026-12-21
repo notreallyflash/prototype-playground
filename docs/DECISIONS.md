@@ -191,7 +191,8 @@ Each entry covers: context, the decision, alternatives considered, reasoning, an
   - JetBrains Mono loads its cyrillic subset as well as latin, because "№" is only there (about 10 KB more).
   - The 404 (`app/not-found.tsx`) is static and the same for everyone: it doesn't read the session, so private and unknown addresses stay byte-identical. Its link goes to the root, not to "Experiments". `check:access` treats not-found pages as open and forbids private imports there.
   - On phones the prototype header shows the back arrow and the title, not the entry number, so the title fits; the number shows from `sm:` up and on every gallery card.
-  - Motion Tuner's own preset picker keeps its own focus ring; it is prototype code, outside this change. Its page now uses `PrototypeHeader`, so its `updatedAt` was bumped.
+  - Motion Tuner's preset buttons dropped their own 50% signal ring (2.2–2.95:1, hidden in forced colours) for the shared outline, and slider thumbs now show it too. Its page uses `PrototypeHeader`. Both are prototype-folder changes, so its `updatedAt` was bumped; at rest it looks the same, so its thumbnails stand.
+  - `check:metadata` holds a slug to its number: a slug in the base and the branch keeps its number, and a retired entry stays retired under its slug. So a renamed prototype's old slug can't be numbered again in the same PR.
 
 ### D-20: Stockroom is the next major prototype
 - **Status:** Accepted (Owner, 2026-12-21). Resolves P-05. Not started: built after D-19 is implemented and validated.
