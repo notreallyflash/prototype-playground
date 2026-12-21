@@ -15,10 +15,18 @@ Read this whole file before working. The rules in "Rules for every prototype" an
 ## Commands
 
 ```
-npm run dev                      local dev server
-npm run verify                   check:metadata + lint + typecheck + build (run before finishing)
+npm run dev                      local dev server, this computer only (127.0.0.1), no gate
+npm run verify                   check:metadata + check:routes + check:access + lint + typecheck + build (run before finishing)
+npm start                        production server, this computer only; needs the two secrets (.env.example)
+npm run start:lan                the same, reachable from other devices (needs TRAIL_ORIGIN=http://<LAN address>:3000): trusted networks only
+npm run password                 generate the shared password, TRAIL_PASSWORD_HASH and TRAIL_SESSION_SECRET
+npm run check:access             fail if a page or API route lacks its own access check
+npm run test:access              gate tests: units, plus leak tests on real fixture builds (about a minute)
 npm run check:ui                 browser checks on a production build (add -- --no-build to reuse the last build)
 npm run touch -- <slug>          bump updatedAt for a prototype
+npm run routes                   write app/p from metadata.json (dev and build run it too)
+npm run check:routes             fail if app/p is out of date
+npm run test:routes              public route tests, with real builds of fixtures (about 30 s)
 npm run check:metadata           validate every metadata.json + updatedAt bump check (add -- --base origin/main for the whole branch)
 npm run test:metadata            tests for check:metadata, in throwaway git repos
 npm run thumbnails -- <slug>     capture light/dark thumbnails (also: several slugs, --only a,b, --missing, --no-build, --port)
@@ -29,10 +37,15 @@ npm run thumbnails -- <slug>     capture light/dark thumbnails (also: several sl
 ```
 app/
 ├── prototypes/<slug>/        one folder per prototype (kebab-case slug)
-│   ├── page.tsx              thin server page (~60 lines max)
+│   ├── prototype.tsx         the entry point: default export renders the whole prototype
+│   ├── page.tsx              thin internal page: metadata + <Prototype header={…} />
 │   ├── metadata.json
 │   ├── HOW_IT_WORKS.md
 │   └── ...                   types.ts, data.ts, pure logic, one file per component
+├── p/<slug>/page.tsx         GENERATED public routes, one per public prototype; never edit
+├── login/page.tsx            sign-in page (open)
+├── api/auth/                 sign-in and sign-out (open)
+├── thumbnails/[file]/        serves thumbnails after an access check
 ├── page.tsx                  gallery
 └── layout.tsx                root layout + ThemeProvider
 components/ui/                shadcn components (only the ones in use)
@@ -40,9 +53,13 @@ components/control-panel/     shared ControlPanelLayout, SliderControl, usePersi
 components/gallery/           gallery UI
 components/theme-selector.tsx Light / Dark / System
 lib/prototype-discovery.mjs   THE discovery rules + thumbnail names, shared by app and scripts
+lib/public-routes.mjs         the rules for generated public routes
+lib/prototype-props.ts        props every prototype.tsx takes
 lib/metadata.mjs              the metadata rules, shared by app and scripts
-lib/prototypes.ts             app-side wrapper: getPrototypes() / getPrototype() (build time)
-public/thumbnails/            <slug>-light.webp, <slug>-dark.webp (never host as-is; see Access)
+lib/prototypes.ts             app-side wrapper: getPrototypes() (signed in) / requirePublicPrototype()
+lib/access/                   the gate: sessions, passwords, rate limit, allowlist, requireAccess()
+proxy.ts                      the gate's first layer: deny by default, every request
+thumbnails/                   <slug>-light.webp, <slug>-dark.webp (outside public/: served by a route)
 scripts/                      thumbnails, metadata check, touch, check-ui
 ```
 
@@ -50,8 +67,17 @@ scripts/                      thumbnails, metadata check, touch, check-ui
 
 Prototypes are only ever created by an agent, never from inside the app. Never build a "new prototype" button or a create API.
 
+How a prototype enters Trail:
+
+```
+idea (owner) → agent creates app/prototypes/<slug>/ → Trail discovers metadata.json
+            → gallery card + /prototypes/<slug> → checks → PR → owner reviews and merges
+```
+
+There is nothing to register: the folder is the prototype, and deleting the folder removes it.
+
 1. Pick a kebab-case slug and create `app/prototypes/<slug>/`. Every folder there must be a valid prototype: a non-kebab name, a missing `metadata.json` or invalid metadata fails the build. Next's reserved folders (`_private`, `(group)`, `[dynamic]`) are skipped.
-2. Add `metadata.json` (exact shape below), `page.tsx` and `HOW_IT_WORKS.md`.
+2. Add `metadata.json` (exact shape below), `prototype.tsx`, `page.tsx` (see "Entry point") and `HOW_IT_WORKS.md`, plus any assets the prototype imports.
 3. Split the code as described under "Self-contained and decomposed".
 4. If it has tunable parameters, use `ControlPanelLayout` + `SliderControl` + `usePersistentState`.
 5. Check it at 375px and at desktop width, in light and dark.
@@ -81,6 +107,27 @@ Every prototype has a `metadata.json` with exactly these keys and no others:
 - `updatedAt` is a full ISO timestamp (`new Date().toISOString()`); `createdAt` is a date only.
 - New prototypes start with `"hidden": false, "public": false`.
 - Invalid metadata fails the build on purpose.
+
+### Entry point
+
+Every prototype has a `prototype.tsx`; the build fails without one. Its default export renders the whole prototype, layout included:
+
+```tsx
+import type { PrototypeProps } from "@/lib/prototype-props";
+
+export default function MyPrototype({ header }: PrototypeProps) {
+  return (
+    <>
+      {header}
+      <main>…</main>
+    </>
+  );
+}
+```
+
+- `page.tsx` is the internal page at `/prototypes/<slug>`. Both its `generateMetadata` and the page call `await requireAccess()` first, then set the title and description from `metadata.json` and render `<Prototype header={<SiteHeader title={meta.title} />} />`. Copy Motion Tuner's. Never use a `metadata` export there: titles are private too. `npm run check:access` enforces this.
+- The public page at `/p/<slug>` renders `<Prototype />` with no header, because the header links to the private gallery. The prototype must look right without it.
+- Put nothing the prototype needs in `page.tsx`: the public page never loads it.
 
 ### Documentation
 
@@ -159,7 +206,7 @@ Every prototype has a `HOW_IT_WORKS.md`, kept current with every change. It cont
 - If a model generates UI or layout, put explicit layout constraints in the system prompt (max columns, no wide tables). Defensive CSS is a backup, not the fix.
 - Parse JSON from model output defensively by extracting the first `{...}` block.
 - Wrap every API route in try/catch and return proper status codes.
-- Every API route must check authorization itself once the access layer exists (see "Access and privacy").
+- Every API route checks access itself (see "Access and privacy").
 
 ### Storage
 
@@ -174,16 +221,29 @@ Every prototype has a `HOW_IT_WORKS.md`, kept current with every change. It cont
 - A global style change means regenerating all of them (`npm run thumbnails`).
 - Look at the captured images before finishing. A stale thumbnail is worse than none.
 - Mark chrome you don't want in thumbnails (headers, toggles) with `data-thumbnail-hide`. Capture emulates reduced motion, so animated prototypes should show a sensible resting state with it on.
-- The gallery checks for thumbnails at build time, so rebuild to see new ones in a local production build. `npm run dev` picks them up straight away.
+- The gallery checks for thumbnails on each request. They are served by `app/thumbnails/[file]/route.ts`: any thumbnail when signed in, and only a public prototype's when signed out.
 
 ### Access and privacy
 
 - Every prototype is **private by default**.
 - Make a prototype public (`"public": true`) only when the owner explicitly asks, for that specific prototype.
-- Public prototypes are served at `/p/<slug>` and render the same component. Unknown or private slugs return 404, not a login redirect, so private names don't leak.
+- Public prototypes are served at `/p/<slug>` and render the same `prototype.tsx`. Unknown or private slugs return 404, not a login redirect, so private names don't leak.
+- Each public prototype has its own generated route file in `app/p/`. After changing `"public"`, or removing or renaming a public prototype, run `npm run routes` and include the change in `app/p/`. Never edit or add files there by hand.
+- Never add a shared dynamic route (`[slug]`) that imports prototypes: it puts private prototypes' code in the files public pages load (D-17).
 - When a prototype is public it **must** have both an og:image and an og:video.
-- The production password gate is not built yet (see ROADMAP.md). It is mandatory before any hosted release, and it must not rely on `proxy.ts` alone: every protected page and API route also checks authorization on the server. Do not add a temporary password or a local-only gate.
-- Thumbnails in `public/thumbnails/` are served to anyone. **Do not deploy them as-is.** Thumbnail access control (M2) must exist before any hosted release.
+- **The production gate (D-16, D-17)** is on in every production build and off in `npm run dev`. It is decided when the code is built (`gateEnabled()` in `lib/access/core.mjs`), so no environment variable can turn it off; never change it to read the environment at runtime, and never set `experimental.allowDevelopmentBuild`. `next dev` answers only requests addressed to this computer. The gate has two layers, and both are required:
+  - `proxy.ts` refuses every request without a session, built files included, except the sign-in page, public prototypes and the files those load. That list is made at build time (`lib/access/public-files.mjs`).
+  - Every private page, layout, template and `generateMetadata` **starts with** `await requireAccess();`. Every API route handler starts with `const denied = await apiAccessDenied(); if (denied) return denied;`. Metadata routes (Open Graph and Twitter images, icons, sitemaps, robots, manifest) start with `await requireAccess();` or `if (!(await hasAccess())) notFound();`, and so does every server action (`"use server"`). Define handlers in the file itself (no re-exports). Static metadata files (an `opengraph-image.png`, an `icon.png`) are allowed only directly in `app/`, generic. Functions that read private data check too (`getPrototypes`). `npm run check:access` parses the code and enforces all of this.
+- A prototype's own API lives in `app/api/<slug>/` and follows the same rule. It is not a way to create prototypes; there is none (D-18).
+- Never put anything private in `public/`: every file there is open to anyone. Prototype images are imported (they become built files behind the gate); thumbnails live in `thumbnails/`.
+- Don't use `next/image` optimisation or `/_next/image`: it is switched off and refused, because it fetches without the visitor's session.
+- Missing or invalid secrets close Trail completely (503), never open it, and so does a request to another address when `TRAIL_ORIGIN` isn't set. Never add a bypass, a default password or a "gate off" switch for production.
+- Signed-in pages, router data and API responses are `private, no-store`. Don't set a public `Cache-Control` on anything private.
+- Sessions are bound to the password hash. To change the password or sign everyone out: `npm run password`, replace both values, restart.
+- Production source maps stay off.
+- The shared Tailwind CSS is open to signed-out visitors (the sign-in page loads it). Never put private text in class names, such as `content-['…']`. Prototype-specific CSS goes in a CSS module, which is gated with the prototype.
+- Trail still runs **locally only** until it is hosted and the leak tests have been repeated on the host. Never describe the gate as production-ready before the hosting requirements in C-15 are met (HTTPS, `TRAIL_ORIGIN`, one instance or a shared store for the in-memory sign-in limits, edge rate limiting).
+- Never read `Host`, `X-Forwarded-*` or a client address header for a security decision without going through `lib/access/`. A client can forge all of them unless a proxy overwrites them. `npm run start:lan` is for testing on your own phone on a trusted network, with the gate on.
 
 ## Workflow
 
@@ -231,4 +291,14 @@ Add these only when a prototype needs them, installed at the repo root:
 - View transitions start asynchronously. To check that one ran, await `transition.ready` before reading `document.getAnimations()`; a fixed frame or two is too early.
 - Removing `tw-animate-css` breaks shadcn components that use `animate-in` classes, without any error. Check component classes before adding one.
 - A check that compares with `HEAD` always passes in CI, where nothing is uncommitted. Compare with the base branch, and fail (don't skip) if it can't be found.
+- A bundle-leak test must be shown to fail. Turbopack resolves `import()` with a constant slug to one file, so only a slug it can't predict (a param or header) reproduces the shared-route leak.
 - `npm ci --dry-run` still deletes `node_modules` (npm 10), even though it installs nothing. Don't use it to check the lockfile; run `npm ls` instead, or `npm ci` in a separate clone. If `eslint` or `playwright` suddenly can't be found, run `npm ci`.
+- A page that reads no request data is prerendered at build time. An access check that returns before reading the cookie gets baked into that page (it became a permanent redirect). Read the cookie first, and check `next build` marks gated pages `ƒ` (dynamic).
+- Fonts and images in built CSS are named relative to the CSS file (`url(../media/x.woff2)`). A crawl that only matches `static/media/…` misses them.
+- Next's `.env` loader expands `$name` inside values, so a password hash with `$` separators breaks silently. Trail's hashes use colons.
+- In `proxy.ts`, a redirect needs an absolute URL. Build it from the request's Host header: 127.0.0.1 and localhost are different cookie hosts, and a redirect between them loses the session.
+- A negative test only counts if the broken version still compiles. A mutation that fails `tsc` makes the test fail for the wrong reason.
+- Next.js keeps any `X-Forwarded-For`, `X-Forwarded-Host` and `X-Forwarded-Proto` a client sends (it only fills in a missing `X-Forwarded-For`). On a server without a proxy, a rate limit keyed on the forwarded address lets anyone lock out anyone. Use a configured trusted header, and a configured origin (`TRAIL_ORIGIN`) for anything security-related.
+- A background `( … ) &` inside a backgrounded Bash call is killed when the outer shell exits. Run a mutation test in the foreground, with a `trap` that restores the files.
+- `next start` keeps any `NODE_ENV` it is given (it only warns), so a check of `NODE_ENV` at runtime is not a build check: a production build started with `NODE_ENV=development` served everything. Next replaces `process.env.NODE_ENV` in compiled code (even `process.env["NODE_" + "ENV"]`), but not through an alias such as `env.NODE_ENV`. When writing a negative test for this, put back the exact old code: a near copy may be compiled away and prove nothing.
+- Next rewrites a redirect's `Location`: same-origin becomes relative, and a loopback one becomes `localhost` when `X-Forwarded-Proto` disagrees. Test where a redirect leads (its host stays on this computer or `TRAIL_ORIGIN`), not its exact text.

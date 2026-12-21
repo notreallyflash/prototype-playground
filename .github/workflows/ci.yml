@@ -42,6 +42,12 @@ jobs:
       - name: Metadata, lint, types and build
         run: npm run verify
 
+      - name: Public route tests, including production builds of fixtures
+        run: npm run test:routes
+
+      - name: Access gate tests, including leak tests on production builds
+        run: npm run test:access
+
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 

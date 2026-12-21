@@ -1,6 +1,8 @@
 import Link from "next/link";
-import { ArrowLeftIcon } from "lucide-react";
+import { ArrowLeftIcon, LogOutIcon } from "lucide-react";
 import { ThemeSelector } from "@/components/theme-selector";
+import { Button } from "@/components/ui/button";
+import { gateEnabled } from "@/lib/access/core.mjs";
 
 type SiteHeaderProps = {
   /** Page title shown next to the back link on prototype pages. */
@@ -29,7 +31,18 @@ export function SiteHeader({ title }: SiteHeaderProps) {
           Trail
         </Link>
       )}
-      <ThemeSelector />
+      <div className="flex items-center gap-1">
+        <ThemeSelector />
+        {/* Production only: there is nothing to sign out of in `next dev`. */}
+        {gateEnabled() && (
+          <form method="post" action="/api/auth/logout">
+            <Button type="submit" variant="ghost" className="h-11 min-w-11 gap-2 px-3">
+              <LogOutIcon aria-hidden />
+              <span className="sr-only sm:not-sr-only">Sign out</span>
+            </Button>
+          </form>
+        )}
+      </div>
     </header>
   );
 }

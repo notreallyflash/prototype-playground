@@ -8,10 +8,14 @@
 // Platform checks run for every prototype; Motion Tuner checks run when it
 // exists. Prints one PASS/FAIL line per check and exits 1 on any failure.
 // Record the summary line in ROADMAP.md when it is used as evidence.
-import { spawn, spawnSync } from "node:child_process";
+//
+// The server runs with the access gate on, as in production, with throwaway
+// secrets. Pages are visited signed in unless a check says otherwise.
+import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { chromium } from "playwright";
 import { ROOT, discover, failOnDiscoveryErrors, parseArgs } from "./lib/prototypes.mjs";
+import { startGatedServer } from "./lib/server.mjs";
 
 const MOBILE = { width: 375, height: 740 };
 const DESKTOP = { width: 1280, height: 800 };
@@ -25,24 +29,6 @@ function check(name, ok, detail = "") {
 
 const nextBin = createRequire(import.meta.url).resolve("next/dist/bin/next");
 
-async function startServer(port) {
-  const server = spawn(process.execPath, [nextBin, "start", "-p", String(port)], {
-    cwd: ROOT,
-    stdio: ["ignore", "ignore", "inherit"],
-  });
-  const url = `http://localhost:${port}`;
-  for (const deadline = Date.now() + 60_000; Date.now() < deadline; ) {
-    if (server.exitCode !== null) throw new Error("next start exited early");
-    try {
-      if ((await fetch(url)).ok) return { server, url };
-    } catch {
-      // not up yet
-    }
-    await new Promise((r) => setTimeout(r, 300));
-  }
-  server.kill();
-  throw new Error(`Server did not start on ${url}`);
-}
 
 /** Visible interactive elements smaller than 44×44px. */
 function smallTargets(page) {
@@ -128,8 +114,12 @@ const noOverflow = (page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 const isDark = (page) => page.evaluate(() => document.documentElement.classList.contains("dark"));
 
-async function withPage(browser, options, fn) {
+/** Set once the server is up: a session cookie for signed-in pages. */
+let session;
+
+async function withPage(browser, { signedOut = false, ...options }, fn) {
   const context = await browser.newContext(options);
+  if (!signedOut) await context.addCookies([session]);
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -141,7 +131,32 @@ async function withPage(browser, options, fn) {
   }
 }
 
-async function platformChecks(browser, url, slugs) {
+/** The sign-in page, signed out, as a visitor first sees Trail. */
+async function signInChecks(browser, url) {
+  for (const [label, viewport] of [["mobile", MOBILE], ["desktop", DESKTOP]]) {
+    await withPage(browser, { viewport, hasTouch: label === "mobile", signedOut: true }, async (page, errors) => {
+      const res = await page.goto(url, { waitUntil: "networkidle" });
+      check(`${label}: signed out, / shows the sign-in page`, res?.ok() && new URL(page.url()).pathname === "/login", page.url());
+      check(`${label}: sign-in has no horizontal overflow`, await noOverflow(page));
+      const small = await smallTargets(page);
+      check(`${label}: sign-in tap targets ≥ 44px`, small.length === 0, JSON.stringify(small));
+      check(`${label}: sign-in password field is labelled`, (await page.getByLabel("Password").count()) === 1);
+      await page.getByLabel("Password").fill("not-the-password");
+      await page.getByRole("button", { name: "Sign in" }).click();
+      await page.waitForURL(/error=invalid/);
+      // By id: Next's route announcer also has role="alert".
+      const alert = page.locator("#login-error[role=alert]");
+      check(`${label}: a wrong password shows an alert`, (await alert.count()) === 1 && /isn't right/.test(await alert.innerText()));
+      check(`${label}: sign-in has no console errors`, errors.length === 0, errors.join(" | "));
+    });
+  }
+}
+
+async function platformChecks(browser, url, prototypes) {
+  // Public prototypes are checked at both addresses.
+  const pages = prototypes.flatMap(({ slug, metadata }) =>
+    metadata.public ? [`/prototypes/${slug}`, `/p/${slug}`] : [`/prototypes/${slug}`],
+  );
   for (const [label, viewport] of [["mobile", MOBILE], ["desktop", DESKTOP]]) {
     await withPage(browser, { viewport, hasTouch: label === "mobile" }, async (page, errors) => {
       await page.goto(url, { waitUntil: "networkidle" });
@@ -150,12 +165,12 @@ async function platformChecks(browser, url, slugs) {
       const small = await smallTargets(page);
       check(`${label}: gallery tap targets ≥ 44px`, small.length === 0, JSON.stringify(small));
 
-      for (const slug of slugs) {
-        const res = await page.goto(`${url}/prototypes/${slug}`, { waitUntil: "networkidle" });
-        check(`${label}: /prototypes/${slug} loads`, res?.ok(), String(res?.status()));
-        check(`${label}: ${slug} has no horizontal overflow`, await noOverflow(page));
+      for (const path of pages) {
+        const res = await page.goto(`${url}${path}`, { waitUntil: "networkidle" });
+        check(`${label}: ${path} loads`, res?.ok(), String(res?.status()));
+        check(`${label}: ${path} has no horizontal overflow`, await noOverflow(page));
         const smallP = await smallTargets(page);
-        check(`${label}: ${slug} tap targets ≥ 44px`, smallP.length === 0, JSON.stringify(smallP));
+        check(`${label}: ${path} tap targets ≥ 44px`, smallP.length === 0, JSON.stringify(smallP));
       }
       check(`${label}: no console errors`, errors.length === 0, errors.join(" | "));
     });
@@ -224,8 +239,11 @@ async function platformChecks(browser, url, slugs) {
   });
 
   await withPage(browser, {}, async (page) => {
-    const res = await page.goto(`${url}/prototypes/does-not-exist`);
-    check("routing: unknown prototype returns 404", res?.status() === 404, String(res?.status()));
+    const hidden = prototypes.filter((p) => !p.metadata.public).map((p) => `/p/${p.slug}`);
+    for (const path of ["/prototypes/does-not-exist", "/p/does-not-exist", ...hidden]) {
+      const res = await page.goto(`${url}${path}`);
+      check(`routing: ${path} returns 404`, res?.status() === 404, String(res?.status()));
+    }
   });
 }
 
@@ -324,11 +342,13 @@ async function main() {
     if (build.status !== 0) throw new Error("next build failed");
   }
 
-  const { server, url } = await startServer(port);
+  const { server, url, cookie } = await startGatedServer({ root: ROOT, port });
+  session = cookie;
   const browser = await chromium.launch();
   const version = browser.version();
   try {
-    await platformChecks(browser, url, slugs);
+    await platformChecks(browser, url, prototypes);
+    await signInChecks(browser, url);
     if (slugs.includes("motion-tuner")) await motionTunerChecks(browser, url);
   } finally {
     await browser.close();
