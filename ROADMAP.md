@@ -3,7 +3,7 @@
 The central tracker for Trail: milestones, requirements, priorities, dependencies, acceptance criteria, completed work and deferred items. **Changes need the owner's approval.**
 
 - **Sources:** the original brief ("Designers, you need a prototype playground"), especially its section 5 (Definition of Done), and the decisions in [docs/DECISIONS.md](docs/DECISIONS.md) (`D-` accepted, `C-` proposed, `P-` pending).
-- **Last updated:** 2026-12-20 (M2.2 public routes and `prototype.tsx` in review).
+- **Last updated:** 2026-12-21 (M2.3 production gate in review, on top of M2.2).
 
 ## Legend
 
@@ -82,9 +82,13 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 1. M2.1: CI. Done.
 2. Access-control decisions (P-03). Done: D-16, D-17 ([report](docs/ACCESS_ARCHITECTURE.md)). Rate limiting waits for the host (P-02).
 3. M2.2: generated public routes and `prototype.tsx`. In review.
-4. Security implementation: the gate, authorisation checks, static files and thumbnails. Trail stays local until this is done.
-5. Hosted preview: CDN, caching and signed-out leak tests.
-6. The next, structurally different, API-backed prototype (P-05).
+4. M2.3: security implementation: the gate, authorisation checks, static files, thumbnails, rate limiting, localhost by default (C-15, C-16). In review, stacked on M2.2.
+
+**Proposed next (2026-12-21, awaiting the owner's approval)**
+5. Product identity and gallery (P-01): choose the style tile, apply tokens, type and the gallery card, and regenerate every thumbnail. Before the next prototype, so it is designed once in the final style.
+6. The next, structurally different, API-backed prototype (P-05): a business application with a protected API and mock data.
+7. og:image for public prototypes, then og:video (P-04).
+8. Hosted preview (P-02): CDN and cache behaviour, a shared rate-limit store, and the leak tests repeated on the host.
 
 **Must work**
 - The production gate and the public/private routes (D-06).
@@ -111,7 +115,7 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 **Dependencies and risks**
 - Rate limiting depends on the host (P-02).
 - P-02 (hosting) blocks any hosted check.
-- Thumbnails in `public/` conflict with D-06 (C-05). **The current `public/thumbnails/` files must not be hosted before thumbnail access control is implemented:** anything in `public/` is served to anyone, with no gate.
+- Thumbnails: moved out of `public/` in M2.3. Purple Piano's uncommitted thumbnails are still in `public/thumbnails/` in its own worktree and must move to `thumbnails/` when it is committed.
 - Installing Playwright in CI.
 
 **Can be deferred**
@@ -119,13 +123,16 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 
 | Item | Ref | Pri | Status |
 |---|---|---|---|
-| **Production gate, mandatory before any hosted release** | R17, D-06, D-16 | P0 | Not started; architecture approved (D-17) |
-| ↳ `proxy.ts` gate on every route except `/p/*`, the login page and the auth route | D-06 | P0 | Not started |
-| ↳ Server-side authorisation in every protected page and API route as well (defence in depth) | D-06 | P0 | Not started |
-| ↳ Internal `/prototypes/*` stays gated even for public prototypes; only `/p/<slug>` is public | D-06 | P0 | Not started |
-| ↳ No temporary or local-only placeholder password | D-06 | P0 | Holding (nothing added) |
+| **Production gate, mandatory before any hosted release** | R17, D-06, D-16 | P0 | In review (M2.3, C-15) |
+| ↳ `proxy.ts` gate on every request, built files included, except `/p/*`, the sign-in page, the auth routes and the build-time allowlist | D-06, D-17 | P0 | In review (M2.3) |
+| ↳ Server-side authorisation in every protected page, `generateMetadata`, API route and data function as well (defence in depth), enforced by `check:access` | D-06 | P0 | In review (M2.3) |
+| ↳ Internal `/prototypes/*` stays gated even for public prototypes; only `/p/<slug>` is public | D-06 | P0 | In review (M2.3) |
+| ↳ No temporary or local-only placeholder password | D-06 | P0 | Holding (nothing added; missing secrets close Trail) |
+| ↳ Rate limiting on sign-in | D-16 | P0 | In review (M2.3): in memory, one server. A shared store or firewall rule waits for P-02 |
+| ↳ Leak tests in CI (`test:access`), shown to fail when the gate is broken | D-17 | P0 | In review (M2.3) |
+| Local development on this computer only; `start:lan` for phones (C-16) | Owner, 2026-12-21 | P1 | In review (M2.3) |
 | M2.2 Public route `/p/<slug>`: one generated route per `"public": true` prototype, same `prototype.tsx`, 404 otherwise (D-17, C-14) | R19 | P0 | In review |
-| Thumbnails gated like their prototype; public previews served from a public-only route. **Blocks any hosted release:** `public/thumbnails/` must not be deployed as-is | D-06, C-05 | P0 | Not started |
+| Thumbnails gated like their prototype: moved out of `public/`, served by a route that checks the session or the public flag | D-06, C-05 | P0 | In review (M2.3) |
 | og:image for public prototypes | R21 | P1 | Not started |
 | **og:video for public prototypes: mandatory, deferred** | R22, D-07 | P2 | Deferred |
 | M2.1 CI: check:metadata against the base branch, lint, typecheck, build and `check:ui` on every PR (C-13) | R40, R41 | P0 | Done: merged in PR #3 (`fd9d611`). Passes on GitHub, and fails when `updatedAt` isn't bumped |
@@ -191,8 +198,8 @@ This covers everything the brief requires or suggests, plus our additions. Rules
 | R14 | Capture script: production build, headless browser, light and dark | E | M1 | Done* |
 | R15 | Capture modes: one, several, missing only | E | M1 | Done* |
 | R16 | Re-capture on visual change; review images before committing (process rule) | E | M1 | In CLAUDE.md* |
-| R17 | Password gate in production (proxy, login page, auth route) | E | M2 | Not started; architecture approved (D-17) |
-| R18 | Private by default; `"public": true` flag | E | M1/M2 | Flag in schema; enforcement in M2 |
+| R17 | Password gate in production (proxy, login page, auth route) | E | M2 | In review (M2.3, C-15) |
+| R18 | Private by default; `"public": true` flag | E | M1/M2 | Enforced by the gate (M2.3, in review) |
 | R19 | `/p/<slug>` renders the same component; private or unknown slugs return 404 | E | M2 | In review (M2.2) |
 | R20 | A prototype is made public only when the owner asks for that specific one | E | M1 | In CLAUDE.md* |
 | R21 | og:image for public prototypes | E | M2 | Not started |
@@ -249,6 +256,7 @@ Recorded runs (Node 22.23.5, Windows 11). Runs up to 2026-12-19 20:13 UTC used t
 
 | Date | Command | Result |
 |---|---|---|
+| 2026-12-21 | M2.3 gate, local (Windows, Node 22): `verify`, `check:ui -- --no-build`, `test:access`, `test:routes`, `test:metadata` | All pass: `check:ui` 64/64; `test:access` 22/22, shown to fail with the gate broken on purpose; `test:routes` 24/24; `test:metadata` 13/13. Manual: sign-in, protected thumbnail and sign-out with a real `.env.local`; `npm run dev` unreachable from the LAN address |
 | 2026-12-17 | `npm run verify` | Passed: metadata OK (1 prototype), lint clean, types OK, production build OK |
 | 2026-12-17 (before 11:40 UTC) | `npm run check:ui` | Historical: passed 44/44, before the six checks below were added. Superseded by the 50/50 runs |
 | 2026-12-17 (11:54 UTC) | `npm run check:ui -- --no-build` | Passed: 50/50 checks, Chromium 160.0.8195.19 (headless), viewports 375×740 and 1280×800 |
@@ -346,3 +354,4 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 | 2026-12-20 | M2.1 marked Done after PR #3 was merged; git workflow rows updated to match the amended D-04 | Owner approved (PR #4) |
 | 2026-12-20 | P-03 directions recorded (D-16); access experiments and report added; no implementation | Owner approved (PR #5) |
 | 2026-12-20 | Access architecture approved (D-17); M2.2 added and in review; M2 order extended with the hosted preview; P-05 is now API-backed | Owner decided; M2.2 pending owner review |
+| 2026-12-21 | M2.3 production gate added and in review (C-15, C-16); proposed order for the rest of M2 recorded as awaiting approval | Owner requested the security work and localhost default; order pending owner approval |

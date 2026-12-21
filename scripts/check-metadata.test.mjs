@@ -64,7 +64,7 @@ class Repo {
 /** `main` holds prototypes alpha and beta; a `feature` branch is checked out. */
 function setup() {
   const repo = new Repo(newFolder());
-  for (const entry of ["scripts/check-metadata.mjs", "scripts/lib", "lib/metadata.mjs", "lib/prototype-discovery.mjs"]) {
+  for (const entry of ["scripts/check-metadata.mjs", "scripts/lib", "lib/metadata.mjs", "lib/prototype-discovery.mjs", "lib/thumbnail-name.mjs"]) {
     fs.cpSync(path.join(ROOT, entry), path.join(repo.dir, entry), { recursive: true });
   }
   for (const slug of ["alpha", "beta"]) {

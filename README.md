@@ -2,7 +2,7 @@
 
 The company's prototype playground: one Next.js app that holds many small, self-contained prototypes (apps, games, simulations, tools), each built by a coding agent and shown in a gallery.
 
-**Status:** local foundation (milestone M1). Not hosted. Nothing may be deployed until the production access gate exists, and `public/thumbnails/` must not be served as-is (see [ROADMAP.md](ROADMAP.md) and D-06 in [docs/DECISIONS.md](docs/DECISIONS.md)).
+**Status:** milestone M2. The production sign-in gate is built and in review. Not hosted: nothing may be deployed until the gate's leak tests also pass on the host (see [ROADMAP.md](ROADMAP.md) and [docs/DECISIONS.md](docs/DECISIONS.md)).
 
 ## Getting started
 
@@ -16,12 +16,23 @@ git clone https://github.com/notreallyflash/prototype-playground.git
 cd prototype-playground
 npm ci                            # installs exactly what package-lock.json lists
 npx playwright install chromium   # headless browser for thumbnails and check:ui
-npm run dev                       # http://localhost:3000
+npm run dev                       # http://localhost:3000, this computer only, no sign-in
 ```
 
 Use `npm ci` on a fresh clone. `npm install` also works, but it can rewrite `package-lock.json`; use it only when adding or upgrading a dependency.
 
 **Windows:** in PowerShell, `npm` and `npx` may fail with "running scripts is disabled on this system". Use Git Bash or Command Prompt, call `npm.cmd` / `npx.cmd` instead, or allow signed scripts for your account once with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. Line endings are normalised to LF by `.gitattributes`, so no Git line-ending setup is needed.
+
+To run the production build as it will be hosted, with the sign-in gate on:
+
+```
+npm run password                  # type a long shared password; prints two lines
+                                  # put both lines in .env.local (never commit it)
+npm run build
+npm start                         # http://localhost:3000, this computer only
+```
+
+Without both values Trail refuses every request (503), by design. To try it on your phone, use `npm run start:lan` instead of `npm start`, on a network you trust, and open your computer's address on port 3000. `npm run dev` is never reachable from other devices.
 
 Before finishing any change:
 
@@ -48,7 +59,7 @@ Prototypes are built by a coding agent in this repository, not through the websi
 
 New prototypes are private. To make one public, ask for that prototype specifically: the agent sets `"public": true` and runs `npm run routes`, which adds its `/p/<slug>` page to the pull request for you to see.
 
-Until the access gate exists, "private" only means there is no public page. Keep Trail on your own computer.
+Private prototypes, their code and their thumbnails need a signed-in session in production (see "Access and privacy" in CLAUDE.md). Trail is still not hosted: the leak tests must be repeated on the host first.
 
 ## Where things are documented
 

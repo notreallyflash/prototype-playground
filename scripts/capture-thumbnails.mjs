@@ -9,10 +9,12 @@
 //   npm run thumbnails -- --only a,b         several, comma-separated
 //   npm run thumbnails -- --port 3100
 //
-// Output: public/thumbnails/<slug>-light.webp and <slug>-dark.webp
+// Output: thumbnails/<slug>-light.webp and <slug>-dark.webp, served by
+// app/thumbnails/[file]/route.ts (never from public/). The server runs with
+// the access gate on and a throwaway session.
 // Elements marked `data-thumbnail-hide` (the site header, mobile control
 // bars) are hidden. Reduced motion is emulated so animated prototypes settle.
-import { spawn, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import { chromium } from "playwright";
@@ -25,6 +27,7 @@ import {
   parseArgs,
   thumbnailPaths,
 } from "./lib/prototypes.mjs";
+import { startGatedServer } from "./lib/server.mjs";
 
 const VIEWPORT = { width: 640, height: 400 };
 const SETTLE_MS = 1000;
@@ -71,28 +74,8 @@ function build() {
   if (result.status !== 0) throw new Error("next build failed");
 }
 
-async function startServer(port) {
-  const server = spawn(process.execPath, [nextBin, "start", "-p", String(port)], {
-    cwd: ROOT,
-    stdio: ["ignore", "ignore", "inherit"],
-  });
-  const url = `http://localhost:${port}`;
-  const deadline = Date.now() + 60_000;
-  while (Date.now() < deadline) {
-    if (server.exitCode !== null) throw new Error("next start exited early");
-    try {
-      const res = await fetch(url);
-      if (res.ok) return { server, url };
-    } catch {
-      // not up yet
-    }
-    await new Promise((r) => setTimeout(r, 300));
-  }
-  server.kill();
-  throw new Error(`Server did not start on ${url}`);
-}
 
-async function capture(browser, baseUrl, slug) {
+async function capture(browser, baseUrl, slug, cookie) {
   for (const theme of THEMES) {
     const context = await browser.newContext({
       viewport: VIEWPORT,
@@ -100,6 +83,7 @@ async function capture(browser, baseUrl, slug) {
       colorScheme: theme,
       reducedMotion: "reduce",
     });
+    await context.addCookies([cookie]);
     // next-themes reads this key; the theme is set before first paint.
     await context.addInitScript((t) => {
       try {
@@ -128,14 +112,14 @@ async function main() {
   fs.mkdirSync(THUMBNAILS_DIR, { recursive: true });
   if (opts.build) build();
 
-  const { server, url } = await startServer(opts.port);
+  const { server, url, cookie } = await startGatedServer({ root: ROOT, port: opts.port });
   const browser = await chromium.launch();
   let failed = 0;
   try {
     console.log(`Capturing ${slugs.length} prototype(s)…`);
     for (const slug of slugs) {
       try {
-        await capture(browser, url, slug);
+        await capture(browser, url, slug, cookie);
       } catch (error) {
         failed++;
         console.error(`  ✗ ${slug}: ${error.message}`);

@@ -135,7 +135,7 @@ Each entry covers: context, the decision, alternatives considered, reasoning, an
 - **Trade-offs:** Nothing stops a mistaken merge. Revisit when the hosting and account decision (P-02) is made, or when more people can merge.
 
 ### D-16: Access-control directions for v1
-- **Status:** Accepted as directions (Owner, 2026-12-20). The final architecture still needs approval (P-03). Nothing is implemented.
+- **Status:** Accepted as directions (Owner, 2026-12-20). Implemented in M2.3 (in review; C-15). Rate limiting keeps its counts in memory until the host is chosen (P-02).
 - **Context:** D-06 makes a production gate mandatory. P-03 asked how it should work.
 - **Decision:**
 
@@ -154,7 +154,7 @@ Each entry covers: context, the decision, alternatives considered, reasoning, an
 - **Trade-offs:** A shared password can't show who signed in or remove one person. Rate limiting needs shared state, so it depends on the host (P-02).
 
 ### D-17: One app with a strict gate, and one generated route per public prototype
-- **Status:** Accepted (Owner, 2026-12-20). Public routes and `prototype.tsx` are implemented; the gate is not.
+- **Status:** Accepted (Owner, 2026-12-20). Public routes and `prototype.tsx` are implemented (M2.2); the gate is implemented in M2.3 (in review; C-15).
 - **Context:** The experiments in [ACCESS_ARCHITECTURE.md](ACCESS_ARCHITECTURE.md) showed that one shared dynamic route puts private code in the files public pages load.
 - **Decision:**
   - One app, with a deny-by-default gate that also covers static files. Built in the security stage.
@@ -263,6 +263,33 @@ The theme decision was accepted with a System option; see D-13.
 - **Alternatives:** Ignoring the generated files in git (a prototype could become public without a visible change); static public pages (no check per request).
 - **Trade-offs:** Per-request checks mean public pages aren't prerendered. The tests add about half a minute to CI.
 
+### C-15: How the production gate is built
+- **Who:** Claude, 2026-12-21 (implements D-16 and D-17, M2.3).
+- **Decision:**
+  - **Layer 1, `proxy.ts`:** no `matcher`, so it sees every request. Off in `next dev` (D-06). Signed out, it allows only `/login`, the two auth routes, `/p/*`, a public prototype's thumbnails, and the build-time allowlist of built files. Pages redirect to `/login?next=…`; everything else gets 401. Private built files are sent as `private, max-age=31536000, immutable` when signed in.
+  - **The allowlist** is written by `compiler.runAfterProductionCompile` in `next.config.ts`, so a plain `next build` makes it too. It starts from each open route's client manifest and the root files, then follows every file those name, including fonts named relatively in CSS. If it is missing, signed-out visitors get no built files at all.
+  - **Layer 2, the server:** `requireAccess()` in every private page and its `generateMetadata`, `apiAccessDenied()` in every API route, and a check in `getPrototypes()`. `npm run check:access` fails the build check if a page or route lacks it, or uses a `metadata` export. Reading the cookie first makes every gated page dynamic, so nothing private is prerendered.
+  - **Secrets:** `TRAIL_PASSWORD_HASH` (scrypt, N = 2^14, written with colons because Next's `.env` loader expands `$`) and `TRAIL_SESSION_SECRET` (at least 32 characters), made by `npm run password`. If either is missing or invalid, every request gets a 503, signed in or not.
+  - **Session:** `trail_session` = `v1.<expiry>.<HMAC-SHA256>`, seven days, `HttpOnly`, `SameSite=Lax`, `Secure` whenever the request is HTTPS (plain HTTP only on this computer or a trusted LAN). Changing the secret signs everyone out. Cookies dated further ahead than seven days are refused. Only `lib/access/core.mjs` reads it, so SSO replaces that file.
+  - **Sign-in:** a plain HTML form, so it works without JavaScript. POSTs must come from the same host (`Origin` check). After sign-in, only same-site paths are followed.
+  - **Rate limiting:** counted before the password is checked: 10 attempts per client and 100 overall per 15 minutes, in memory. The client key comes from `X-Forwarded-For`, which only a host's proxy makes trustworthy. The overall limit covers forged keys: it is stored apart from the per-client counts, so a flood of new keys can't reset it (a test sends 50,000 forged keys and gets exactly 100 attempts).
+  - **Thumbnails** moved from `public/thumbnails/` to `thumbnails/`, served by `app/thumbnails/[file]/route.ts` (`private` cache when signed in; `public, max-age=300` for public prototypes). The image optimizer is off (`images.unoptimized`), and `/_next/image` is refused.
+  - Production source maps stay off.
+  - A Sign out button appears in the header in production.
+- **Tests:** `npm run test:access` (in CI): unit tests, plus two real fixture builds. One crawls every built file and its `.map` signed out, and tries path tricks, forged Next headers, forged and expired cookies, missing secrets, sign-in, rate limiting and sign-out. The other has `proxy.ts` deleted, to show the server checks hold alone. Both were shown to fail when the gate is broken on purpose.
+- **Alternatives:** two builds, public-only and private (D-17 keeps it as the fallback); an allowlist crawled from a running server (needs a server during the build); the host's own login (tied to one host, untested).
+- **Trade-offs:** The proxy runs on every request, built files included, which adds a little latency. The allowlist depends on Next's manifest format, so a Next upgrade must pass `test:access`. In-memory rate limiting is only correct on one long-running server. Any host needs a shared store or a firewall rule (P-02).
+  - **Lockout:** 100 wrong attempts in 15 minutes block sign-in for everyone, the owner included, until the window ends. Chosen over letting guessing continue, because a limit that a forged key can't bypass is the only real limit on one shared password. A host's per-IP firewall rule makes the overall limit a last resort.
+  - **Signing out** clears the cookie in that browser only. A copied cookie stays valid until it expires; a new `TRAIL_SESSION_SECRET` signs everyone out.
+  - **Behind a reverse proxy,** it must pass the original `Host` or set `X-Forwarded-Host`. Otherwise the sign-in origin check refuses real users, and the sign-in redirect points at the wrong host.
+  - **The shared Tailwind CSS** is loaded by the sign-in page, so it is open to signed-out visitors. It is built from every source file, so a private prototype's arbitrary-value classes (such as `content-['…']`) would be visible there. Prototype-specific CSS belongs in a CSS module, which gets its own gated file.
+
+### C-16: Trail listens only on this computer by default
+- **Who:** Claude, 2026-12-21 (the owner asked for it).
+- **Decision:** `npm run dev` and `npm start` bind to 127.0.0.1. `npm run start:lan` (0.0.0.0) is the one explicit way to test from a phone, with the gate on. There is no `dev:lan`: `next dev` opened from another device never becomes interactive (Lessons), and the dev server has no gate.
+- **Alternatives:** `localhost` (Node may bind only to ::1 on Windows, so 127.0.0.1 can fail); a LAN dev mode with `allowedDevOrigins` (exposes an ungated server).
+- **Trade-offs:** Phone testing needs a production build and the two secrets.
+
 ---
 
 ## Pending (owner input needed)
@@ -292,7 +319,7 @@ The theme decision was accepted with a System option; see D-13.
 - **Constraints already accepted:** D-06 and D-16.
 - **Experiments (2026-12-20):** done; see [ACCESS_ARCHITECTURE.md](ACCESS_ARCHITECTURE.md). They support a deny-by-default gate that also covers static files, and one route file per public prototype in place of the signed header proposed above.
 - **Decided (Owner, 2026-12-20):** the overall architecture (D-17).
-- **Still needed:** rate limiting, which depends on the host (P-02), and the owner's review of the gate when it is built.
+- **Still needed:** a shared rate-limit store or host firewall rule, which depends on the host (P-02); the owner's review of the gate (C-15); repeating the leak tests on the host.
 
 ### P-04: How og:video is produced and stored
 - **Options:**

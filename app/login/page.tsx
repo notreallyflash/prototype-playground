@@ -1,0 +1,63 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { gateEnabled, readAccessConfig, safeNextPath } from "@/lib/access/core.mjs";
+import { hasAccess } from "@/lib/access/server";
+
+// Open to signed-out visitors by design. It shows nothing private.
+export const metadata: Metadata = { title: "Sign in", robots: { index: false } };
+
+const MESSAGES: Record<string, string> = {
+  invalid: "That password isn't right.",
+  rate: "Too many attempts. Wait a few minutes, then try again.",
+};
+
+export default async function LoginPage({ searchParams }: PageProps<"/login">) {
+  if (!gateEnabled() || (await hasAccess())) redirect("/");
+  const params = await searchParams;
+  const next = safeNextPath(params.next);
+  const error = typeof params.error === "string" ? MESSAGES[params.error] : undefined;
+  const configured = readAccessConfig().ok;
+
+  return (
+    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-8 px-6 py-16">
+      <div className="flex flex-col gap-2">
+        <p className="text-sm font-medium tracking-tight text-muted-foreground">Trail</p>
+        <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
+      </div>
+      {configured ? (
+        <form method="post" action="/api/auth/login" className="flex flex-col gap-4">
+          <input type="hidden" name="next" value={next} />
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="password">Password</Label>
+            <Input
+              id="password"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              required
+              autoFocus
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? "login-error" : undefined}
+              className="h-11"
+            />
+            {error && (
+              <p id="login-error" role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
+          </div>
+          <Button type="submit" className="h-11">
+            Sign in
+          </Button>
+        </form>
+      ) : (
+        <p role="alert" className="text-sm text-muted-foreground">
+          Sign-in isn&apos;t configured on this server, so Trail is closed.
+        </p>
+      )}
+    </main>
+  );
+}
