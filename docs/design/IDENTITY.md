@@ -1,6 +1,6 @@
 # Trail identity: "Field Notes" (P-01 proposal)
 
-**Status:** proposed 2026-12-21, for the owner's decision. Nothing in the app has changed. Open [identity-tile.html](identity-tile.html) in a browser to see it; it has theme and signal-colour toggles.
+**Status:** accepted by the owner, 2026-12-21 (D-19): Field Notes, Blaze, the three typefaces, ink and paper with dark as the default, and permanent entry numbers from the register, never shown on public pages. Not implemented yet; the plan is [FIELD_NOTES_PLAN.md](FIELD_NOTES_PLAN.md). Open [identity-tile.html](identity-tile.html) in a browser to see it; it has theme and signal-colour toggles.
 
 The earlier style tile (v1) was kept in a temporary folder and has been lost, as DECISIONS.md warned. This proposal replaces it and is kept in the repository.
 
@@ -37,9 +37,10 @@ What works and stays: the single column with a responsive card grid, the 16:10 t
 | `border` | `0.31 0.009 70` | `0.88 0.012 80` | Lines, card frames |
 | `foreground` | `0.95 0.012 85` | `0.2 0.012 70` | Text, primary buttons |
 | `muted-foreground` | `0.72 0.012 80` | `0.47 0.015 70` | Secondary text, annotations |
-| `signal` (new) | `0.76 0.155 55` | `0.555 0.16 42` | Selection, focus ring, entry marker, "new" |
+| `signal` (new) | `0.76 0.155 55` | `0.52 0.15 42` | Selection, focus ring, entry marker, "new" |
 
-- **Contrast (checked numerically, WCAG 2):** body text 16.7:1 (dark) and 16.9:1 (light). Muted text at least 6.4:1 and 5.7:1 on every surface. Signal at least 7.1:1 and 4.3:1 against every surface, and text on signal 8.1:1 and 5.0:1. Every pair passes AA, and the body text passes AAA. The first light signal (`0.6 0.165 45`) gave 4.1:1 for text on it, so it was darkened.
+- **Contrast (WCAG 2, measured in Chromium from the rendered colours):** body text 16.7:1 (dark) and 16.8:1 (light). Muted text at least 6.4:1 and 5.7:1 on every surface. The signal against every surface it sits on (page, card, muted, a hovered card) at least 7.1:1 in dark and 4.95:1 in light, so it passes 4.5:1 even where it is text, such as the `№` marker. Text on the signal 8.1:1 and 5.7:1. Every pair passes AA, and the body text passes AAA.
+- **Why the light signal is `0.52 0.15 42` (revised 2026-12-21):** the first value, `0.555 0.16 42`, measured 4.48:1 against a hovered card and 4.28:1 against muted surfaces. An earlier note rounded the first to "at least 4.5:1", which was wrong. The new value is the same orange, slightly deeper, and inside the sRGB gamut (the first darker candidates at chroma 0.16 were not, and would have been clipped). The original light signal (`0.6 0.165 45`) had already been darkened once, for text on it.
 - **The signal is used sparingly:** never for large areas, never as the only way to show state (the active tag also gets a thicker outline).
 - **Alternative signal: Moss** (`0.78 0.12 150` / `0.52 0.11 150`), the recommendation from the lost v1 tile. Blaze is recommended now: it is warmer against the ink, it matches the trail metaphor, and green reads as "success", which the Operations prototype needs for its own meaning.
 - Primary buttons stay ink-on-paper (foreground colour). Randomize, the one "try something" action, may use the signal.
@@ -103,7 +104,8 @@ One rule for everything that can be focused: **focus is always a 2 px signal out
 
 - Text on hover and selected states: at least 6.4:1.
 - Disabled labels: at least 3.6:1. WCAG exempts disabled controls, but they stay readable. They use `disabled` or `aria-disabled`, and the dashed border means they don't rely on colour alone.
-- The focus ring against every surface it sits on (page, card, hovered card, panel): at least 4.5:1, against the 3:1 that WCAG requires for non-text contrast. Around the signal button, the ring in the text colour is 16.7:1 against the page.
+- The focus ring against every surface it sits on (page, card, hovered card, panel): at least 5.18:1 in light and 7.88:1 in dark, against the 3:1 that WCAG requires for non-text contrast. Around the signal button, the ring in the text colour is 16.7:1 against the page.
+- `check:ui` will measure the same pairs in the app (FIELD_NOTES_PLAN.md, section 12), so the numbers can't drift from the implementation.
 
 ### Components
 
@@ -122,6 +124,8 @@ Motion stays as it is: decelerating curves, no overshoot, reduced motion respect
 
 ## How it would be implemented
 
+**Superseded by [FIELD_NOTES_PLAN.md](FIELD_NOTES_PLAN.md)**, which has the full plan. The summary below is kept for reference.
+
 One PR, after PR #8 (it changes the header that PR #8 touches):
 
 - `app/globals.css`: the tokens above, plus `--signal` and its Tailwind colour. The tokens shadcn uses keep their names, so components don't change.
@@ -134,9 +138,10 @@ One PR, after PR #8 (it changes the header that PR #8 touches):
 
 Prototypes keep using the same tokens, so they inherit the new palette. Purple Piano overrides tokens in its own scoped CSS module (C-12), so it keeps its purple.
 
-## Decisions needed
+## Decisions (Owner, 2026-12-21, D-19)
 
-1. The direction: Field Notes, or changes to it.
-2. Signal colour: **Blaze** (recommended) or Moss.
-3. The three fonts, or keep Geist for body text (saves one family, keeps some of the default look).
-4. Entry numbers on cards: yes or no.
+1. Field Notes is the direction.
+2. Blaze is the signal colour; Moss is not used.
+3. Bricolage Grotesque for headings and the wordmark, Instrument Sans for body text and controls, JetBrains Mono for annotations and numbers.
+4. Light and dark themes, dark by default, on the warm ink and paper palette.
+5. Permanent entry numbers in the private gallery, from the committed register, assigned once and never reused, and never shown on public pages.
