@@ -3,7 +3,7 @@
 The central tracker for Trail: milestones, requirements, priorities, dependencies, acceptance criteria, completed work and deferred items. **Changes need the owner's approval.**
 
 - **Sources:** the original brief ("Designers, you need a prototype playground"), especially its section 5 (Definition of Done), and the decisions in [docs/DECISIONS.md](docs/DECISIONS.md) (`D-` accepted, `C-` proposed, `P-` pending).
-- **Last updated:** 2026-12-21 (M2.3 production gate in review, on top of M2.2).
+- **Last updated:** 2026-12-21 (M2.3 production gate merged after two security reviews; scope decision D-18; platform research moved to `docs/future/`).
 
 ## Legend
 
@@ -81,8 +81,8 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 **Order (Owner, 2026-12-20)**
 1. M2.1: CI. Done.
 2. Access-control decisions (P-03). Done: D-16, D-17 ([report](docs/ACCESS_ARCHITECTURE.md)). Rate limiting waits for the host (P-02).
-3. M2.2: generated public routes and `prototype.tsx`. In review.
-4. M2.3: security implementation: the gate, authorisation checks, static files, thumbnails, rate limiting, localhost by default (C-15, C-16). In review, stacked on M2.2.
+3. M2.2: generated public routes and `prototype.tsx`. Done (PR #6).
+4. M2.3: security implementation: the gate, authorisation checks, static files, thumbnails, rate limiting, localhost by default (C-15, C-16). Done locally (PR #8); the hosting requirements in C-15 are still open.
 
 **Proposed next (2026-12-21, awaiting the owner's approval)**
 5. Product identity and gallery (P-01): choose the style tile, apply tokens, type and the gallery card, and regenerate every thumbnail. Before the next prototype, so it is designed once in the final style.
@@ -123,18 +123,18 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 
 | Item | Ref | Pri | Status |
 |---|---|---|---|
-| **Production gate, mandatory before any hosted release** | R17, D-06, D-16 | P0 | In review (M2.3, C-15) |
-| ↳ `proxy.ts` gate on every request, built files included, except `/p/*`, the sign-in page, the auth routes and the build-time allowlist | D-06, D-17 | P0 | In review (M2.3) |
-| ↳ Server-side authorisation in every protected page, `generateMetadata`, API route and data function as well (defence in depth), enforced by `check:access` | D-06 | P0 | In review (M2.3) |
-| ↳ Internal `/prototypes/*` stays gated even for public prototypes; only `/p/<slug>` is public | D-06 | P0 | In review (M2.3) |
+| **Production gate, mandatory before any hosted release** | R17, D-06, D-16 | P0 | Done locally (M2.3, PR #8, C-15); not yet on a host |
+| ↳ `proxy.ts` gate on every request, built files included, except `/p/*`, the sign-in page, the auth routes and the build-time allowlist | D-06, D-17 | P0 | Done (M2.3, PR #8) |
+| ↳ Server-side authorisation in every protected page, `generateMetadata`, API route and data function as well (defence in depth), enforced by `check:access` | D-06 | P0 | Done (M2.3, PR #8) |
+| ↳ Internal `/prototypes/*` stays gated even for public prototypes; only `/p/<slug>` is public | D-06 | P0 | Done (M2.3, PR #8) |
 | ↳ No temporary or local-only placeholder password | D-06 | P0 | Holding (nothing added; missing secrets close Trail) |
-| ↳ Rate limiting on sign-in | D-16 | P0 | In review (M2.3): generated-only password (~119 bits), a global throttle with no long lockout, and a per-client limit behind a trusted proxy (shared by everyone behind one address). **In memory, so not suitable for several instances**, and a sustained flood makes sign-in fail for everyone: edge rate limiting per address is required before any hosted release (P-02) |
+| ↳ Rate limiting on sign-in | D-16 | P0 | Done (M2.3, PR #8): generated-only password (~119 bits), a global throttle with no long lockout, and a per-client limit behind a trusted proxy (shared by everyone behind one address). **In memory, so not suitable for several instances**, and a sustained flood makes sign-in fail for everyone: edge rate limiting per address is required before any hosted release (P-02) |
 | ↳ Hosting requirements for the gate | C-15 | P0 | Listed in C-15: HTTPS and HSTS, `TRAIL_ORIGIN` (without it Trail refuses other addresses), one instance or a shared store, edge rate limiting and DDoS protection, a trusted client header only if overwritten, no shared cache for private responses, a body-size limit. To be checked on the host before any hosted release |
-| ↳ Gate hardening after the second review | C-15 | P0 | In review (M2.3): gate fixed at build time (a production build started with `NODE_ENV=development` served everything before), requests to other addresses refused without `TRAIL_ORIGIN`, `private, no-store` on signed-in and API responses, sessions bound to the password hash, access checker parses the code and covers layouts, metadata routes and server actions |
-| ↳ Leak tests in CI (`test:access`), shown to fail when the gate is broken | D-17 | P0 | In review (M2.3) |
-| Local development on this computer only; `start:lan` for phones (C-16) | Owner, 2026-12-21 | P1 | In review (M2.3) |
-| M2.2 Public route `/p/<slug>`: one generated route per `"public": true` prototype, same `prototype.tsx`, 404 otherwise (D-17, C-14) | R19 | P0 | In review |
-| Thumbnails gated like their prototype: moved out of `public/`, served by a route that checks the session or the public flag | D-06, C-05 | P0 | In review (M2.3) |
+| ↳ Gate hardening after the second review | C-15 | P0 | Done (M2.3, PR #8): gate fixed at build time (a production build started with `NODE_ENV=development` served everything before), requests to other addresses refused without `TRAIL_ORIGIN`, `private, no-store` on signed-in and API responses, sessions bound to the password hash, access checker parses the code and covers layouts, metadata routes and server actions |
+| ↳ Leak tests in CI (`test:access`), shown to fail when the gate is broken | D-17 | P0 | Done (M2.3, PR #8) |
+| Local development on this computer only; `start:lan` for phones (C-16) | Owner, 2026-12-21 | P1 | Done (M2.3, PR #8) |
+| M2.2 Public route `/p/<slug>`: one generated route per `"public": true` prototype, same `prototype.tsx`, 404 otherwise (D-17, C-14) | R19 | P0 | Done (PR #6) |
+| Thumbnails gated like their prototype: moved out of `public/`, served by a route that checks the session or the public flag | D-06, C-05 | P0 | Done (M2.3, PR #8) |
 | og:image for public prototypes | R21 | P1 | Not started |
 | **og:video for public prototypes: mandatory, deferred** | R22, D-07 | P2 | Deferred |
 | M2.1 CI: check:metadata against the base branch, lint, typecheck, build and `check:ui` on every PR (C-13) | R40, R41 | P0 | Done: merged in PR #3 (`fd9d611`). Passes on GitHub, and fails when `updatedAt` isn't bumped |
@@ -200,9 +200,9 @@ This covers everything the brief requires or suggests, plus our additions. Rules
 | R14 | Capture script: production build, headless browser, light and dark | E | M1 | Done* |
 | R15 | Capture modes: one, several, missing only | E | M1 | Done* |
 | R16 | Re-capture on visual change; review images before committing (process rule) | E | M1 | In CLAUDE.md* |
-| R17 | Password gate in production (proxy, login page, auth route) | E | M2 | In review (M2.3, C-15) |
-| R18 | Private by default; `"public": true` flag | E | M1/M2 | Enforced by the gate (M2.3, in review) |
-| R19 | `/p/<slug>` renders the same component; private or unknown slugs return 404 | E | M2 | In review (M2.2) |
+| R17 | Password gate in production (proxy, login page, auth route) | E | M2 | Done locally (M2.3, PR #8, C-15); not yet on a host |
+| R18 | Private by default; `"public": true` flag | E | M1/M2 | Enforced by the gate (M2.3, PR #8) |
+| R19 | `/p/<slug>` renders the same component; private or unknown slugs return 404 | E | M2 | Done (M2.2, PR #6) |
 | R20 | A prototype is made public only when the owner asks for that specific one | E | M1 | In CLAUDE.md* |
 | R21 | og:image for public prototypes | E | M2 | Not started |
 | R22 | **og:video for public prototypes** | E | M2/M3 | **Deferred, still mandatory** (D-07) |
@@ -328,6 +328,7 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 - Motion Tuner: spring controls.
 - Owner and status metadata, CONTRIBUTING, PR template, CODEOWNERS (company adoption; needs a decision, because D-08 currently limits metadata to the brief's fields).
 - Real sandboxing (iframes on a separate origin), if prototypes ever handle sensitive data.
+- **Outside the current assignment (D-18):** a runtime-managed platform where employees create prototypes inside Trail. Research only, in [docs/future/](docs/future/); see [docs/SCOPE.md](docs/SCOPE.md). Needs the owner's decision and the supervisor's approval.
 
 ---
 
@@ -357,3 +358,5 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 | 2026-12-20 | P-03 directions recorded (D-16); access experiments and report added; no implementation | Owner approved (PR #5) |
 | 2026-12-20 | Access architecture approved (D-17); M2.2 added and in review; M2 order extended with the hosted preview; P-05 is now API-backed | Owner decided; M2.2 pending owner review |
 | 2026-12-21 | M2.3 production gate added and in review (C-15, C-16); proposed order for the rest of M2 recorded as awaiting approval | Owner requested the security work and localhost default; order pending owner approval |
+| 2026-12-21 | Scope decision D-18 recorded; platform research added under `docs/future/` as outside the assignment; `docs/SCOPE.md` added; no requirement changed | Owner decided (D-18) |
+| 2026-12-21 | Status corrected after the merges: M2.2 (PR #6) and M2.3 (PR #8) marked done; the gate is local only until the C-15 hosting requirements are met | Owner approved (PR #7) |

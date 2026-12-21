@@ -135,7 +135,7 @@ Each entry covers: context, the decision, alternatives considered, reasoning, an
 - **Trade-offs:** Nothing stops a mistaken merge. Revisit when the hosting and account decision (P-02) is made, or when more people can merge.
 
 ### D-16: Access-control directions for v1
-- **Status:** Accepted as directions (Owner, 2026-12-20). Implemented in M2.3 (in review; C-15). Rate limiting keeps its counts in memory until the host is chosen (P-02).
+- **Status:** Accepted as directions (Owner, 2026-12-20). Implemented in M2.3 (merged in PR #8; C-15). Rate limiting keeps its counts in memory until the host is chosen (P-02).
 - **Context:** D-06 makes a production gate mandatory. P-03 asked how it should work.
 - **Decision:**
 
@@ -154,7 +154,7 @@ Each entry covers: context, the decision, alternatives considered, reasoning, an
 - **Trade-offs:** A shared password can't show who signed in or remove one person. Rate limiting needs shared state, so it depends on the host (P-02).
 
 ### D-17: One app with a strict gate, and one generated route per public prototype
-- **Status:** Accepted (Owner, 2026-12-20). Public routes and `prototype.tsx` are implemented (M2.2); the gate is implemented in M2.3 (in review; C-15).
+- **Status:** Accepted (Owner, 2026-12-20). Public routes and `prototype.tsx` are implemented (M2.2, merged in PR #6); the gate is implemented in M2.3 (merged in PR #8; C-15).
 - **Context:** The experiments in [ACCESS_ARCHITECTURE.md](ACCESS_ARCHITECTURE.md) showed that one shared dynamic route puts private code in the files public pages load.
 - **Decision:**
   - One app, with a deny-by-default gate that also covers static files. Built in the security stage.
@@ -163,6 +163,18 @@ Each entry covers: context, the decision, alternatives considered, reasoning, an
   - Prototypes are created by coding agents in the repository. There is no Add Prototype button. A guided way to prepare briefs for agents may come later.
 - **Alternatives:** Two builds, public-only and private (stronger, but two deployments); one dynamic route (leaks); a rewrite with a signed header.
 - **Trade-offs:** Adds a generation step and generated files, which D-09 avoided. The checks in C-14 keep them in step.
+
+### D-18: Trail follows the brief; the runtime platform is a future direction only
+- **Status:** Accepted (Owner, 2026-12-21).
+- **Context:** A review on 2026-12-21 (PR #7) designed a runtime-managed platform in which employees create prototypes inside Trail through an AI agent. That contradicts the brief, which rules out creating prototypes from inside the app.
+- **Decision:**
+  - Trail follows the supervisor's brief. Claude Code is the development agent, working in the repository. It is not a feature of Trail.
+  - No Add Prototype button, prototype-creation API, AI generation service or employee-facing coding agent.
+  - The platform research is kept in `docs/future/`, labelled as outside the assignment. It needs the owner's decision and the supervisor's approval before any of it becomes work.
+  - The aim is to do the brief exceptionally well: a distinctive product identity, meaningful and working prototypes, and high engineering quality.
+  - [SCOPE.md](SCOPE.md) separates current requirements, accepted decisions, proposed improvements and ideas outside the assignment.
+- **Alternatives:** Adopting the runtime platform now (needs approvals the assignment doesn't have, and a larger system than the time allows); deleting the research (loses work that may matter later).
+- **Trade-offs:** Non-technical colleagues can't create prototypes themselves. Each new prototype still needs a developer with a coding agent.
 
 ---
 
