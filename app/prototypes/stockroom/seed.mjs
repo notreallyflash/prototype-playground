@@ -92,6 +92,10 @@ export function generateSeed(today) {
 
   drafts.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.order - b.order));
   /** @type {Movement[]} */
-  const movements = drafts.map(({ order: _order, ...m }, i) => ({ id: `m_${pad(i + 1, 6)}`, ...m }));
+  const movements = drafts.map((draft, i) => {
+    const { order, ...m } = draft;
+    void order;
+    return { id: `m_${pad(i + 1, 6)}`, ...m };
+  });
   return { categories, products, movements };
 }
