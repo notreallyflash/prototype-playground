@@ -1,7 +1,8 @@
 {
-  "next": 2,
+  "next": 3,
   "entries": {
-    "motion-tuner": 1
+    "motion-tuner": 1,
+    "stockroom": 2
   },
   "retired": {}
 }
