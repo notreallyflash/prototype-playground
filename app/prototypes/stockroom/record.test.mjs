@@ -23,6 +23,9 @@ describe("record form", () => {
     assert.equal(previewOf(form("counted", "14"), 17), "Counted 14: −3 (stocktake)");
     assert.equal(previewOf(form("counted", "17"), 17), "Counted 17: matches (stocktake)");
     assert.equal(previewOf(form("counted", "0"), 17), "Counted 0: −17 (stocktake)");
+    assert.equal(previewOf(form("shipped", "17"), 17), "Level 17 → 0");
+    assert.equal(previewOf(form("shipped", "18"), 17), "Only 17 on hand");
+    assert.equal(previewOf(form("adjusted", "20", { reason: "lost" }), 17), "Only 17 on hand");
     for (const amount of ["", "0", "-3", "2.5", "1e3", "1234567", " "]) assert.equal(previewOf(form("received", amount), 17), null, amount);
   });
 

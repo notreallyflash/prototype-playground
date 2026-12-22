@@ -183,7 +183,7 @@ export function RecordForm({ product, onRecorded, onReview }: { product: Product
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="annotation text-muted-foreground" aria-live="polite">
-          {preview ?? " "}
+          {amountError ? " " : (preview ?? " ")}
         </p>
         <Button type="submit" className="h-11 min-w-28 rounded-xl" disabled={saving}>
           {saving ? "Saving…" : "Record"}

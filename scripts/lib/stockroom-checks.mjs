@@ -156,7 +156,7 @@ async function workflowChecks(browser, url, { check, withPage, reset }, label, v
     await page.getByRole("button", { name: "Clear filters" }).click();
     await page.getByRole("searchbox").fill("tape");
     await page.getByLabel("Sort by").selectOption("value");
-    await page.waitForTimeout(200);
+    await page.waitForURL((u) => u.searchParams.get("q") === "tape" && u.searchParams.get("sort") === "value", { timeout: 5000 }).catch(() => {});
     check(`stockroom ${label}: W5 search and sort are in the URL`, params(page).get("q") === "tape" && params(page).get("sort") === "value", page.url());
     check(`stockroom ${label}: W5 search narrows the list`, /^\d of 60 products$/.test(await countText(page)), await countText(page));
     await page.getByRole("searchbox").fill("");
@@ -180,12 +180,19 @@ async function workflowChecks(browser, url, { check, withPage, reset }, label, v
     // W2: receive
     const level = async () => Number((await sheet.locator(".text-4xl").innerText()).replace(/\D/g, ""));
     const before = await level();
+    const firstRow = await sheet.locator("[data-movement]").first().getAttribute("data-movement");
     await sheet.getByLabel("Quantity received").fill("24");
     check(`stockroom ${label}: W2 the preview shows the result`, (await sheet.locator("p[aria-live]").innerText()) === `Level ${before} → ${before + 24}`);
     await sheet.getByRole("button", { name: "Record" }).click();
     check(`stockroom ${label}: W2 a toast confirms`, await toast(page, `Received 24 × ${name}`));
-    await page.waitForTimeout(300);
-    check(`stockroom ${label}: W2 the level and history update`, (await level()) === before + 24 && /Received/.test(await sheet.locator("[data-movement]").first().innerText()));
+    const updated = await sheet
+      .locator(".text-4xl", { hasText: new RegExp(`^${before + 24}\\b`) })
+      .waitFor({ timeout: 5000 })
+      .then(() => true, () => false);
+    // The history reloads after the level: wait for a new first row.
+    const newRow = sheet.locator(`[data-movement]:first-child:not([data-movement="${firstRow}"])`);
+    const added = await newRow.waitFor({ timeout: 5000 }).then(async () => /Received/.test(await newRow.innerText()), () => false);
+    check(`stockroom ${label}: W2 the level and history update`, updated && added);
 
     // W4: ship more than is on hand
     await sheet.getByText("Shipped", { exact: true }).click();
@@ -270,8 +277,13 @@ async function stateChecks(browser, url, { check, withPage }) {
       await route.continue();
     });
     await page.goto(`${url}/prototypes/stockroom`);
-    await page.waitForTimeout(300);
-    check("stockroom state: loading shows a skeleton, marked busy", (await page.locator("main [aria-busy=true] .animate-pulse").filter({ visible: true }).count()) > 0);
+    const skeleton = await page
+      .locator("main [aria-busy=true] .animate-pulse")
+      .filter({ visible: true })
+      .first()
+      .waitFor({ timeout: 5000 })
+      .then(() => true, () => false);
+    check("stockroom state: loading shows a skeleton, marked busy", skeleton);
     release();
     await page.getByText("60 products", { exact: true }).waitFor();
     check("stockroom state: the skeleton gives way to the list", (await page.locator("main .animate-pulse").filter({ visible: true }).count()) === 0);

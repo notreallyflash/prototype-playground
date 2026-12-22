@@ -70,7 +70,8 @@ const signed = (n) => (n === 0 ? "±0" : `${n > 0 ? "+" : "−"}${formatNumber(M
 
 /**
  * The live line under the form: "Level 17 → 41", or for a count
- * "Counted 17: −3 (stocktake)". Null until a valid amount is typed.
+ * "Counted 17: −3 (stocktake)". A change that would take the level below
+ * zero says how much is on hand instead. Null until a valid amount is typed.
  * @param {RecordForm} form
  * @param {number} level
  */
@@ -78,6 +79,7 @@ export function previewOf(form, level) {
   const change = changeOf(form, level);
   if (change === null) return null;
   if (form.kind === "counted") return `Counted ${formatNumber(level + change)}: ${change === 0 ? "matches" : signed(change)} (stocktake)`;
+  if (level + change < 0) return `Only ${formatNumber(level)} on hand`;
   return `Level ${formatNumber(level)} → ${formatNumber(level + change)}`;
 }
 

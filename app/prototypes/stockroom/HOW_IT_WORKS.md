@@ -33,14 +33,15 @@ The data is a **shared demo**: one in-memory data set on the server, the same fo
                                                      products, categories, movements,
                                                      versions, remembered request ids
 
- Shared by both sides: stock.mjs (level = Σ movements; usage, days left, status,
- suggested reorder, 30-day series, overview), query.mjs, format.mjs, data.mjs;
- seed.mjs builds the deterministic demo data on the server.
+ Server only: stock.mjs (level = Σ movements; usage, days left, status, suggested
+ reorder, 30-day series, overview) and seed.mjs (the deterministic demo data).
+ Browser only: format.mjs (en-GB money and dates) and record.mjs (the record form).
+ Both: data.mjs (constants, limits, labels) and query.mjs (the list query).
 ```
 
 ## Frontend
 - **Data**: `useStock()` loads `GET /api/stockroom/products` (products with their derived figures, categories with counts, the overview) and reloads after every change. A product's sheet loads `GET /products/:id` (90 days of movements, newest first, and the 30-day series).
-- **Rules**: everything about stock lives in plain JavaScript modules with checked JSDoc (`stock.mjs`, `query.mjs`, `format.mjs`, `record.mjs`). The server and the browser share them, and they are unit-tested on Node 20.11.
+- **Rules**: everything about stock lives in plain JavaScript modules with checked JSDoc, unit-tested on Node 20.11. The server computes every figure (`stock.mjs`) and sends it with each product; the browser filters and sorts with `query.mjs`, formats with `format.mjs` and builds record requests with `record.mjs`.
   - The level is the sum of a product's movements; nobody types a level in. A stocktake records the difference between the count and the level.
   - Daily usage is the last 30 days of shipments (orders and internal use), divided by 30. Days left is the level divided by that.
   - **Low**: at or below the reorder point, or 7 days left or fewer (the lead time). **Out**: nothing on hand.

@@ -10,7 +10,7 @@ const eslintConfig = defineConfig([
   // (app/prototypes/stockroom/server/index.ts), so no client code can import it.
   {
     files: ["**/*.{ts,tsx,mjs,js}"],
-    ignores: ["app/prototypes/stockroom/server/**", "**/*.test.mjs"],
+    ignores: ["app/prototypes/stockroom/server/**"],
     rules: {
       "no-restricted-imports": [
         "error",
