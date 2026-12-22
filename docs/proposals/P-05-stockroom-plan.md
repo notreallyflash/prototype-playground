@@ -326,7 +326,7 @@ Then the full suite, CI on the head commit, screenshots at 375 and 1280 px in bo
 
 ## 12. Decisions (owner, 2026-12-22)
 
-1. **Same-site write protection: approved** (recorded as D-21). Exact-origin validation of every state-changing API request against `TRAIL_ORIGIN`; missing, malformed and mismatched origins refused, sibling subdomains included; no `Host` or forwarded headers as a substitute; tests for allowed, external, sibling-subdomain and missing origins; `GET`, `HEAD`, `OPTIONS` unaffected. Design in §5a, delivered first as PR A. **One point to confirm:** whether the sign-in and sign-out routes join the same rule now (the scope note in §5a).
+1. **Same-site write protection: approved** (recorded as D-21). Exact-origin validation of every state-changing API request against `TRAIL_ORIGIN`; missing, malformed and mismatched origins refused, sibling subdomains included; no `Host` or forwarded headers as a substitute; tests for allowed, external, sibling-subdomain and missing origins; `GET`, `HEAD`, `OPTIONS` unaffected. Design in §5a, delivered first as PR A. **Confirmed (owner, 2026-12-22):** the sign-in and sign-out routes follow the same rule (the scope note in §5a); see D-21.
 2. **Node 20.11 stays the minimum.** Pure business logic is written as JavaScript modules, like `lib/entry-numbers.mjs`, but typed with checked JSDoc instead of a separate `.d.mts` (§8 explains why), and tested on Node 20.11 in CI (§9). No change to `engines` or `tsconfig.json`.
 3. **Status colours follow D-19.** D-19 takes precedence over P-05: words and small shapes; Blaze is never a status colour; red only for "Out" (§7).
 4. **Currency: GBP**, consistently, with no multi-currency support: integer pence, `en-GB` formatting (§2, §7).

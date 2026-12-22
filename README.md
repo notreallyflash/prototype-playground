@@ -27,12 +27,13 @@ To run the production build as it will be hosted, with the sign-in gate on:
 
 ```
 npm run password                  # generates the shared password (shown once) and two lines
-                                  # put both lines in .env.local (never commit it)
+                                  # put both lines in .env.local (never commit it), with
+                                  # TRAIL_ORIGIN=http://localhost:3000
 npm run build
 npm start                         # http://localhost:3000, this computer only
 ```
 
-Without both values Trail refuses every request (503), by design. To try it on your phone, on a network you trust: add `TRAIL_ORIGIN=http://<your computer's LAN address>:3000` to `.env.local`, run `npm run start:lan` instead of `npm start`, and open that address. Without `TRAIL_ORIGIN`, Trail answers only on this computer. `npm run dev` is never reachable from other devices. The LAN mode is plain HTTP, so the password crosses your network unencrypted.
+Without both values Trail refuses every request (503), by design. Without `TRAIL_ORIGIN` nobody can sign in or change anything, even on this computer: every state-changing request must come from exactly that origin (D-21), so open the address it names (`localhost` and `127.0.0.1` are different origins). Stockroom's changes in `npm run dev` need it too. To try it on your phone, on a network you trust: set `TRAIL_ORIGIN=http://<your computer's LAN address>:3000` in `.env.local`, run `npm run start:lan` instead of `npm start`, and open that address. Without `TRAIL_ORIGIN`, Trail answers only on this computer. `npm run dev` is never reachable from other devices. The LAN mode is plain HTTP, so the password crosses your network unencrypted.
 
 **Not production-ready yet.** The gate has not been tested on a host. Before any hosted release, the hosting layer must provide what C-15 in `docs/DECISIONS.md` lists, including HTTPS and HSTS, `TRAIL_ORIGIN`, a single instance or a shared store for the sign-in limits (which are in memory), and rate limiting at the edge (without it, a flood of sign-in attempts makes sign-in fail for everyone).
 
