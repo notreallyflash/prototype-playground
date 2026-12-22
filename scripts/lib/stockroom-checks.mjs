@@ -127,6 +127,31 @@ const toast = (page, text) => page.locator("[data-toast]", { hasText: text }).wa
 const countText = (page) => page.locator("main p[aria-live]").first().innerText();
 const params = (page) => new URL(page.url()).searchParams;
 
+/**
+ * W6, adding a category: the toast follows the POST, but the Category filter
+ * changes only when the list is fetched again (onChanged → stock.reload →
+ * GET /products). Waits for that reload, the first GET after the POST, and
+ * then for the option it renders. Exported so the step can be run alone.
+ */
+export async function addCategoryChecks(page, label, check, name = "Garden") {
+  const sheet = page.getByRole("dialog");
+  const isList = (r, method) => r.request().method() === method && new URL(r.url()).pathname === `${API}/${method === "POST" ? "categories" : "products"}`;
+  let posted = false;
+  const created = page.waitForResponse((r) => isList(r, "POST") && (posted = true), { timeout: 10000 }).then(() => true, () => false);
+  const reloaded = page.waitForResponse((r) => posted && isList(r, "GET"), { timeout: 10000 }).then((r) => r.ok(), () => false);
+  await page.getByLabel("Category", { exact: true }).selectOption("__manage");
+  await sheet.getByLabel("New category").fill(name);
+  await sheet.getByRole("button", { name: "Add", exact: true }).click();
+  check(`stockroom ${label}: W6 add a category`, (await created) && (await toast(page, `Added ${name}`)));
+  const fetched = await reloaded;
+  await page.keyboard.press("Escape");
+  await sheet.waitFor({ state: "hidden" });
+  const option = page.getByLabel("Category", { exact: true }).locator("option", { hasText: name });
+  await option.first().waitFor({ state: "attached", timeout: 5000 }).catch(() => {});
+  const options = await option.count();
+  check(`stockroom ${label}: W6 the new category is in the filter`, fetched && options === 1, `list reloaded after the POST: ${fetched}; "${name}" options: ${options}`);
+}
+
 /** W1–W9 in one layout and theme. */
 async function workflowChecks(browser, url, { check, withPage, reset }, label, viewport, theme) {
   await reset();
@@ -247,13 +272,7 @@ async function workflowChecks(browser, url, { check, withPage, reset }, label, v
     await sheet.getByRole("button", { name: "Add product" }).click();
     check(`stockroom ${label}: W6 add product`, (await toast(page, "Added Check labels")) && (await page.getByText("61 products", { exact: true }).waitFor({ timeout: 5000 }).then(() => true, () => false)));
     await sheet.waitFor({ state: "hidden" });
-    await page.getByLabel("Category", { exact: true }).selectOption("__manage");
-    await sheet.getByLabel("New category").fill("Garden");
-    await sheet.getByRole("button", { name: "Add", exact: true }).click();
-    check(`stockroom ${label}: W6 add a category`, await toast(page, "Added Garden"));
-    await page.keyboard.press("Escape");
-    await sheet.waitFor({ state: "hidden" });
-    check(`stockroom ${label}: W6 the new category is in the filter`, (await page.getByLabel("Category", { exact: true }).locator("option", { hasText: "Garden" }).count()) === 1);
+    await addCategoryChecks(page, label, check);
 
     // W9: reset, behind a confirm
     await page.getByRole("button", { name: "Reset demo data" }).click();
