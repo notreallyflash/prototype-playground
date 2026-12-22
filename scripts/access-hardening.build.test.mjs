@@ -479,7 +479,14 @@ describe("access hardening", { concurrency: true }, () => {
   test("next.config.ts refuses experimental.allowDevelopmentBuild, which would build without the gate", async () => {
     const app = new Fixture(GROUP, "development-build");
     const config = path.join(app.dir, "next.config.ts");
-    fs.writeFileSync(config, fs.readFileSync(config, "utf8").replace("const nextConfig: NextConfig = {", "const nextConfig: NextConfig = {\n  experimental: { allowDevelopmentBuild: true },"));
+    // Plant the option inside next.config.ts's own `experimental` object if it has one: a second
+    // `experimental` key earlier in the object would be overridden by it, and the test would prove nothing.
+    const original = fs.readFileSync(config, "utf8");
+    const planted = original.includes("experimental: {")
+      ? original.replace("experimental: {", "experimental: { allowDevelopmentBuild: true,")
+      : original.replace("const nextConfig: NextConfig = {", "const nextConfig: NextConfig = {\n  experimental: { allowDevelopmentBuild: true },");
+    assert.notEqual(planted, original, "the test planted allowDevelopmentBuild in next.config.ts");
+    fs.writeFileSync(config, planted);
     const result = await app.nextBuild({ NODE_ENV: "development" });
     assert.notEqual(result.status, 0);
     assert.match(result.output, /allowDevelopmentBuild would build Trail without its access gate/);
