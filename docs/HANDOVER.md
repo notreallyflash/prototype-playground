@@ -17,7 +17,7 @@ Both are private. Nothing is public (`/p/…`) and nothing is hosted.
 
 ## 2. Completed
 
-Merged into `main`, each through a pull request with green CI and the owner's approval:
+Merged into `main` through pull requests, with the owner's approval. From PR #3 on, which added CI, each had green CI on its head; PRs #1 and #2 came before CI and were checked locally (see ROADMAP's Verification evidence):
 
 | PR | Merge | What |
 |---|---|---|
