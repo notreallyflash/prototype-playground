@@ -327,3 +327,4 @@ Add these only when a prototype needs them, installed at the repo root:
 - Playwright's `getByText("60 products")` matches any text containing it ("the original 60 products back"). Use `{ exact: true }` for counts and short labels.
 - A stretched link (`after:absolute after:inset-0`) makes the row clickable, but the 44px check measures the link's own box. Give the link itself `min-h-11`.
 - Base UI moves focus into a dialog a frame after it appears. Wait for `document.activeElement` to move (`waitForFunction`) before checking it.
+- The build tests copy the app without the real prototypes. A prototype's own API (`app/api/<slug>/`) imports from its folder, so the fixtures leave those out too (`scripts/lib/fixture.mjs`); otherwise every fixture build fails with "Module not found". Stockroom was the first prototype with an API.

@@ -209,7 +209,7 @@ Each entry covers: context, the decision, alternatives considered, reasoning, an
   - A stale product edit (409) offers Review, which takes the latest values for the fields the user didn't change and keeps the ones they did, so nobody's change is overwritten unseen. A stale stocktake keeps the number counted.
   - The toast is about 40 lines in the prototype, not a dependency.
   - `app/prototypes/stockroom/server/*.mjs` may only be imported through `server/index.ts` (`server-only`); an ESLint rule enforces it outside the server folder.
-  - Platform changes, small and generic: `npm run test:units` runs every prototype's `*.test.mjs` with `node --test`, and CI runs it on the current Node and on Node 20.11; `check:ui` runs `scripts/lib/stockroom-checks.mjs` when Stockroom exists, reusing the contrast helpers now exported from `identity-checks.mjs`; thumbnail capture also waits until nothing on the page is `aria-busy`.
+  - Platform changes, small and generic: `npm run test:units` runs every prototype's `*.test.mjs` with `node --test`, and CI runs it on the current Node and on Node 20.11; `check:ui` runs `scripts/lib/stockroom-checks.mjs` when Stockroom exists, reusing the contrast helpers now exported from `identity-checks.mjs`; thumbnail capture also waits until nothing on the page is `aria-busy`; the build-test fixtures leave out each real prototype's `app/api/<slug>/` along with its folder.
 
 ### D-21: State-changing requests must come from TRAIL_ORIGIN exactly
 - **Status:** Accepted (Owner, 2026-12-22); scope widened to sign-in and sign-out by the owner the same day. Implemented on `feat/api-write-origin`, before Stockroom (plan §5a).
