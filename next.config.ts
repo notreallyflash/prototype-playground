@@ -37,6 +37,11 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/thumbnails/[file]": ["./thumbnails/**"],
   },
+  // `next dev` would write an AGENTS.md with its own agent instructions,
+  // including following Next's upgrade reminders. CLAUDE.md is Trail's one
+  // rules file, and upgrades need the owner's approval, so both are off.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   turbopack: {
     rules: {
       "*.css": {
