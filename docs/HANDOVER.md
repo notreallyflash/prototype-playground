@@ -1,6 +1,6 @@
 # Trail handover
 
-The state of Trail on **22 December 2026**, at `main` = `277bbce` (PR #16 merged). This document is for whoever runs, demonstrates or continues Trail. It separates what is **done**, what is **limited**, and what is **future hosting work**. The full requirement register and its evidence are in [ROADMAP.md](../ROADMAP.md); the reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
+The state of Trail on **22 December 2026**, on `main` after PR #17. The code was last changed and verified at `277bbce` (section 2); later commits are documentation only. This document is for whoever runs, demonstrates or continues Trail. It separates what is **done**, what is **limited**, and what is **future hosting work**. The full requirement register and its evidence are in [ROADMAP.md](../ROADMAP.md); the reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 
 ![The gallery, dark, 1280px](handover/gallery-1280-dark.webp)
 
@@ -141,7 +141,7 @@ Other screens: [the list on a phone](handover/stockroom-list-375-light.webp), [t
 - **The address must match `TRAIL_ORIGIN` exactly** (section 3). The wrong address gives a plain JSON 403, not a friendly page.
 - **Not hosted, and the gate is local only.** The leak tests pass locally and in CI, not yet on a host.
 - **Sign-in rate limits are in memory.** One instance only; a sustained flood makes sign-in fail for everyone until edge rate limiting exists (C-15).
-- **Testing is automated and emulated.** `check:ui` runs in headless Chromium at 375 and 1280px. An emulated mobile QA (2026-12-22) added 320–412px with touch, an axe scan and a keyboard-only walkthrough. Its findings were fixed in PR #16, and the gallery card names were kept (C-17). There is **no physical-device check (Android or iOS Safari), no Safari/WebKit at all and no screen-reader pass yet**. Emulation is not equivalent to them.
+- **Testing is automated and emulated.** `check:ui` runs in headless Chromium at 375 and 1280px. An emulated mobile QA (2026-12-22) added 320–412px with touch, an axe scan and a keyboard-only walkthrough. Its findings were fixed in PR #16, and the gallery card names were kept (owner decision D-22). There is **no physical-device check (Android or iOS Safari), no Safari/WebKit at all and no screen-reader pass yet**. Emulation is not equivalent to them.
 - **Public sharing is incomplete.** og:image is not started; og:video is deferred (still mandatory, R22). Nothing is public yet.
 - **CI is not a required check on `main`** (the GitHub plan doesn't allow it). The rule is manual: merge only on green (D-15).
 

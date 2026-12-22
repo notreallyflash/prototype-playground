@@ -221,6 +221,20 @@ Each entry covers: context, the decision, alternatives considered, reasoning, an
 - **Alternatives:** relying on `SameSite=Lax` and a JSON content type (leaves sibling origins open); checking `Sec-Fetch-Site` alone (not sent by every client); deriving the origin from `Host` locally (rejected by the owner: a client controls it).
 - **Trade-offs:** a local production server needs `TRAIL_ORIGIN` (`http://localhost:3000` in `.env.local`) to sign in at all, and must be opened at exactly that address; `npm run dev` needs it for Stockroom's writes. The test servers set it to their own address.
 
+
+### D-22: Gallery cards are named by their title; the rest of the card is its description
+- **Status:** Accepted (Owner, 2026-12-22). Implemented (unchanged since PR #10); proposed as C-17 after the emulated mobile QA (finding F1, PR #16).
+- **Owner's decision:** the visible prototype title stays the card's accessible name; the other metadata and the description are exposed separately, as its accessible description.
+- **Context:** axe-core 4.14 reports `label-content-name-mismatch` (WCAG 2.5.3 Label in Name) on both gallery cards. The rule compares a link's accessible name with *all* the text inside it.
+- **Evidence:** Read from Chromium's accessibility tree on the `82afdc9` build. Each card is one link:
+  - **Name:** "Stockroom" (from `aria-labelledby`, the card's `<h2>`).
+  - **Description:** "Entry 2 #inventory #operations today Inventory for a small team: …".
+  - **Visible text:** "№ 002" (hidden from screen readers; its words are in the description), the tags, the date, the title and the description.
+  - The visible title, the card's label, is the whole accessible name, word for word. A speech-input user who says "click Stockroom" reaches it; `getByRole("link", { name: "Stockroom" })` matches exactly one link.
+- **Decision:** Keep the name as the title. 2.5.3 asks that the visible *label* be part of the name, and it is. The tags, date and description are supporting text rather than the label. Putting all of it in the name would make every card a long announcement that starts with tags (the reason for the current design, PR #10). The rule stays on in scans. Only this finding is accepted, and only while each card's name equals its visible title (the QA scan checks both).
+- **Alternatives:** Name the card by all its visible text (long, and it starts with "#inventory"). Or make only the title the link and keep the rest outside it (a smaller target, and a different card design).
+- **Trade-offs:** Automated scans keep reporting this finding, so each scan has to check that it is still only the accepted one.
+
 ---
 
 ## Proposed (made during implementation, awaiting owner review)
@@ -369,17 +383,8 @@ The theme decision was accepted with a System option; see D-13.
 - **Alternatives:** `localhost` (Node may bind only to ::1 on Windows, so 127.0.0.1 can fail); a LAN dev mode with `allowedDevOrigins` (exposes an ungated server).
 - **Trade-offs:** Phone testing needs a production build and the two secrets.
 
-### C-17: Gallery cards are named by their title; the rest of the card is its description
-- **Who:** Claude, 2026-12-22 (emulated mobile QA, finding F1).
-- **Context:** axe-core 4.14 reports `label-content-name-mismatch` (WCAG 2.5.3 Label in Name) on both gallery cards. The rule compares a link's accessible name with *all* the text inside it.
-- **Evidence:** Read from Chromium's accessibility tree on the `82afdc9` build. Each card is one link:
-  - **Name:** "Stockroom" (from `aria-labelledby`, the card's `<h2>`).
-  - **Description:** "Entry 2 #inventory #operations today Inventory for a small team: …".
-  - **Visible text:** "№ 002" (hidden from screen readers; its words are in the description), the tags, the date, the title and the description.
-  - The visible title, the card's label, is the whole accessible name, word for word. A speech-input user who says "click Stockroom" reaches it; `getByRole("link", { name: "Stockroom" })` matches exactly one link.
-- **Decision:** Keep the name as the title. 2.5.3 asks that the visible *label* be part of the name, and it is. The tags, date and description are supporting text rather than the label. Putting all of it in the name would make every card a long announcement that starts with tags (the reason for the current design, PR #10). The rule stays on in scans. Only this finding is accepted, and only while each card's name equals its visible title (the QA scan checks both).
-- **Alternatives:** Name the card by all its visible text (long, and it starts with "#inventory"). Or make only the title the link and keep the rest outside it (a smaller target, and a different card design).
-- **Trade-offs:** Automated scans keep reporting this finding, so each scan has to check that it is still only the accepted one.
+### C-17: accepted as D-22
+The gallery card naming was accepted by the owner; see D-22.
 
 ---
 
