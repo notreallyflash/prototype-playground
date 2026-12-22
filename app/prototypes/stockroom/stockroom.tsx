@@ -74,7 +74,7 @@ function StockroomList() {
 
   const canAdd = !!stock.data && stock.data.categories.length > 0;
   const addButton = (
-    <Button variant="outline" className="h-11 shrink-0 rounded-xl px-3 sm:px-4" onClick={() => setAdding(true)} disabled={!canAdd}>
+    <Button variant="outline" className="h-11 min-w-11 shrink-0 rounded-xl px-3 sm:px-4" onClick={() => setAdding(true)} disabled={!canAdd}>
       <PlusIcon aria-hidden />
       <span className="sr-only sm:not-sr-only">Add product</span>
     </Button>

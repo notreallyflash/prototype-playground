@@ -85,13 +85,14 @@ export function ProductTable({ products, categories, query, onSort, onOpen }: Li
           <tr
             key={p.id}
             style={{ viewTransitionName: `stock-row-${p.id}` }}
-            className="relative transition-colors duration-200 ease-out-quart hover:bg-muted/55 active:bg-muted/55 [&>td]:border-b [&>td]:px-2 [&>td]:py-2.5"
+            className="relative transition-colors duration-200 ease-out-quart hover:bg-muted/55 active:bg-muted/55 [&>td]:border-b [&>td]:px-2 [&>td]:py-1.5"
           >
             <td className="max-w-0 w-full">
-              <ProductLink product={p} onOpen={onOpen} className="block truncate font-medium after:absolute after:inset-0 after:content-['']">
-                {p.name}
+              {/* The whole row opens the product; the link itself is a 44px target too. */}
+              <ProductLink product={p} onOpen={onOpen} className="flex min-h-11 flex-col justify-center after:absolute after:inset-0 after:content-['']">
+                <span className="truncate font-medium">{p.name}</span>
+                <span className="annotation truncate text-muted-foreground">{p.sku}</span>
               </ProductLink>
-              <span className="annotation block truncate text-muted-foreground">{p.sku}</span>
             </td>
             <td className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">{categoryName.get(p.categoryId) ?? "–"}</td>
             <td>
