@@ -30,7 +30,13 @@ function withViewTransition(update: () => void) {
     update();
     return;
   }
-  document.startViewTransition(() => flushSync(update));
+  // A newer transition (the next keystroke) or a hidden tab skips this one,
+  // which rejects `ready`. The update itself still runs; other errors surface.
+  document
+    .startViewTransition(() => flushSync(update))
+    .ready.catch((error: unknown) => {
+      if (!(error instanceof DOMException && (error.name === "AbortError" || error.name === "InvalidStateError"))) throw error;
+    });
 }
 
 export function Stockroom() {

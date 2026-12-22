@@ -6,6 +6,7 @@
 // They share the server with the other checks, so they start and end by
 // resetting the demo data.
 import { installHelpers, TOKENS } from "./identity-checks.mjs";
+import { typeThroughTransitions } from "./view-transition-checks.mjs";
 
 const API = "/api/stockroom";
 const LAYOUTS = [
@@ -335,6 +336,20 @@ async function stateChecks(browser, url, { check, withPage }) {
   });
 }
 
+/** F3: the list filters inside view transitions; fast typing interrupts them. */
+async function transitionChecks(browser, url, { check, withPage }) {
+  await withPage(browser, { viewport: { width: 1280, height: 800 } }, async (page, errors) => {
+    await page.goto(`${url}/prototypes/stockroom`);
+    await page.getByText("60 products", { exact: true }).waitFor();
+    await page.waitForTimeout(400);
+    const search = page.getByRole("searchbox");
+    const superseded = await typeThroughTransitions(page, search, "roll");
+    check("stockroom: keystrokes interrupt running view transitions (the case under test)", superseded > 0, String(superseded));
+    check("stockroom: an interrupted view transition throws no error", errors.length === 0, errors.join(" | "));
+    check("stockroom: the interrupted search keeps every character and filters", (await search.inputValue()) === "roll" && /^\d+ of 60 products$/.test(await countText(page)), await countText(page));
+  });
+}
+
 export async function stockroomChecks(browser, url, { check, withPage, session }) {
   const call = client(url, session);
   const reset = async () => {
@@ -345,5 +360,6 @@ export async function stockroomChecks(browser, url, { check, withPage, session }
     for (const theme of THEMES) await workflowChecks(browser, url, { check, withPage, reset }, `${size} ${theme}`, viewport, theme);
   }
   await stateChecks(browser, url, { check, withPage });
+  await transitionChecks(browser, url, { check, withPage });
   await reset();
 }

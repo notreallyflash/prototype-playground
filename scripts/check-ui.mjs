@@ -20,6 +20,7 @@ import { ROOT, discover, failOnDiscoveryErrors, parseArgs } from "./lib/prototyp
 import { identityChecks } from "./lib/identity-checks.mjs";
 import { startGatedServer } from "./lib/server.mjs";
 import { stockroomChecks } from "./lib/stockroom-checks.mjs";
+import { typeThroughTransitions } from "./lib/view-transition-checks.mjs";
 
 const MOBILE = { width: 375, height: 740 };
 const DESKTOP = { width: 1280, height: 800 };
@@ -44,7 +45,8 @@ function smallTargets(page) {
         const name = (el.getAttribute("aria-label") || el.textContent || el.tagName).trim();
         return { name: name.slice(0, 24), w: Math.round(r.width), h: Math.round(r.height) };
       })
-      // Slider thumbs are tiny by design; their row is ≥44px tall (SliderControl).
+      // Slider thumbs are tiny by design; the slider's control fills its 44px
+      // row, which motionTunerChecks proves by pressing off the track.
       .filter((t) => t.w > 0 && (t.w < 44 || t.h < 44) && t.name !== "INPUT"),
   );
 }
@@ -159,7 +161,10 @@ async function signInChecks(browser, url) {
 async function platformChecks(browser, url, prototypes) {
   // Public prototypes are checked at both addresses.
   const pages = prototypes.flatMap(({ slug, metadata }) =>
-    metadata.public ? [`/prototypes/${slug}`, `/p/${slug}`] : [`/prototypes/${slug}`],
+    (metadata.public ? [`/prototypes/${slug}`, `/p/${slug}`] : [`/prototypes/${slug}`]).map((path) => ({
+      path,
+      title: metadata.title,
+    })),
   );
   for (const [label, viewport] of [["mobile", MOBILE], ["desktop", DESKTOP]]) {
     await withPage(browser, { viewport, hasTouch: label === "mobile" }, async (page, errors) => {
@@ -169,12 +174,16 @@ async function platformChecks(browser, url, prototypes) {
       const small = await smallTargets(page);
       check(`${label}: gallery tap targets ≥ 44px`, small.length === 0, JSON.stringify(small));
 
-      for (const path of pages) {
+      for (const { path, title } of pages) {
         const res = await page.goto(`${url}${path}`, { waitUntil: "networkidle" });
         check(`${label}: ${path} loads`, res?.ok(), String(res?.status()));
         check(`${label}: ${path} has no horizontal overflow`, await noOverflow(page));
         const smallP = await smallTargets(page);
         check(`${label}: ${path} tap targets ≥ 44px`, smallP.length === 0, JSON.stringify(smallP));
+        // The page's one h1 is in the prototype itself, so the public page
+        // (which has no header) has it too. getByRole skips aria-hidden.
+        const h1 = await page.getByRole("heading", { level: 1 }).allInnerTexts();
+        check(`${label}: ${path} has one h1, "${title}", for screen readers`, h1.length === 1 && h1[0] === title, JSON.stringify(h1));
       }
       check(`${label}: no console errors`, errors.length === 0, errors.join(" | "));
     });
@@ -224,13 +233,20 @@ async function platformChecks(browser, url, prototypes) {
   });
 
   // Gallery filtering
-  await withPage(browser, { viewport: DESKTOP }, async (page) => {
+  await withPage(browser, { viewport: DESKTOP }, async (page, errors) => {
     await page.goto(url, { waitUntil: "networkidle" });
     const search = page.getByRole("searchbox", { name: "Search prototypes" });
     await search.pressSequentially("zzzq", { delay: 10 });
     check("gallery: fast typing keeps every character", (await search.inputValue()) === "zzzq");
     await page.waitForTimeout(400);
     check("gallery: no-match message", await page.getByText("No matches.").isVisible());
+    await search.fill("");
+    await page.waitForTimeout(400);
+    errors.length = 0;
+    const superseded = await typeThroughTransitions(page, search, "tune");
+    check("gallery: keystrokes interrupt running view transitions (the case under test)", superseded > 0, String(superseded));
+    check("gallery: an interrupted view transition throws no error", errors.length === 0, errors.join(" | "));
+    check("gallery: the interrupted filter still keeps every character and filters", (await search.inputValue()) === "tune" && (await page.locator("main a[href^='/prototypes/']").count()) === 1);
     await search.fill("");
     const result = await clickTagAndWatchTransition(page);
     check("gallery: filtering animates (view transition)", result === "animated", result);
@@ -297,6 +313,27 @@ async function motionTunerChecks(browser, url) {
       check(`motion-tuner ${label}: settings persist across reload`, (await stored(page)) === randomized);
       await page.getByRole("button", { name: "Reset" }).click();
       check(`motion-tuner ${label}: Reset clears saved settings`, (await stored(page)) === null);
+
+      // The reload above closes the mobile drawer.
+      if (label === "mobile" && (await page.getByRole("button", { name: "Controls" }).getAttribute("aria-expanded")) !== "true") {
+        await page.getByRole("button", { name: "Controls" }).click();
+        await page.waitForTimeout(400);
+      }
+      const duration = page.getByRole("slider", { name: "Duration" });
+      await duration.scrollIntoViewIfNeeded();
+      const before = await duration.inputValue();
+      const box = await duration.evaluate((el) => {
+        const r = el.closest("[data-slot=slider]").getBoundingClientRect();
+        return { x: r.x + r.width * 0.75, y: r.y + r.height / 2 - 12, height: r.height };
+      });
+      if (label === "mobile") await page.touchscreen.tap(box.x, box.y);
+      else await page.mouse.click(box.x, box.y);
+      await page.waitForTimeout(100);
+      check(
+        `motion-tuner ${label}: a ${label === "mobile" ? "tap" : "click"} 12px off the slider's track, inside its 44px row, moves it`,
+        box.height >= 44 && (await duration.inputValue()) !== before,
+        `height ${box.height}, ${before} → ${await duration.inputValue()}`,
+      );
     });
   }
 

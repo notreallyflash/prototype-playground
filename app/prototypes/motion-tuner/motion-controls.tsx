@@ -20,7 +20,7 @@ export function MotionControls({ settings, onChange }: MotionControlsProps) {
   return (
     <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-2">
-        <h3 className="text-sm text-muted-foreground">Easing</h3>
+        <h2 className="text-sm text-muted-foreground">Easing</h2>
         <PresetPicker
           activeId={preset?.id}
           onPick={(p) => onChange({ ...settings, curve: p.curve })}
@@ -38,7 +38,7 @@ export function MotionControls({ settings, onChange }: MotionControlsProps) {
       />
 
       <section className="flex flex-col gap-2">
-        <h3 className="text-sm text-muted-foreground">Curve</h3>
+        <h2 className="text-sm text-muted-foreground">Curve</h2>
         {CURVE_LABELS.map((label, i) => (
           <SliderControl
             key={label}
