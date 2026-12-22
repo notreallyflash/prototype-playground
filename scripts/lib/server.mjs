@@ -12,6 +12,8 @@ const nextBin = createRequire(import.meta.url).resolve("next/dist/bin/next");
 export const LOCAL_HOST = "127.0.0.1";
 
 /**
+ * TRAIL_ORIGIN is the server's own address, so the browser can sign in and
+ * make changes (D-21); pass `TRAIL_ORIGIN: ""` to test without it.
  * `env` can override anything, the secrets included. The session cookie is
  * signed with the secret and hash the server really gets; `password` only
  * matches when the hash isn't overridden.
@@ -22,9 +24,11 @@ export const LOCAL_HOST = "127.0.0.1";
  */
 export async function startGatedServer({ root, port, env = {} }) {
   const password = newSecret();
+  const url = `http://${LOCAL_HOST}:${port}`;
   const effective = {
     TRAIL_PASSWORD_HASH: await hashPassword(password),
     TRAIL_SESSION_SECRET: newSecret(),
+    TRAIL_ORIGIN: url,
     ...env,
   };
   const server = spawn(process.execPath, [nextBin, "start", "-H", LOCAL_HOST, "-p", String(port)], {
@@ -33,7 +37,6 @@ export async function startGatedServer({ root, port, env = {} }) {
     env: { ...process.env, ...effective },
   });
   const session = signSession(effective.TRAIL_SESSION_SECRET ?? "", effective.TRAIL_PASSWORD_HASH ?? "");
-  const url = `http://${LOCAL_HOST}:${port}`;
   for (const deadline = Date.now() + 60_000; Date.now() < deadline; ) {
     if (server.exitCode !== null) throw new Error("next start exited early");
     try {

@@ -88,7 +88,10 @@ describe("access gate", { concurrency: true }, () => {
         for (const [url, headers, options] of requests) {
           const response = await get(url, headers, options);
           assert.deepEqual(leaks(response), [], `${options.method ?? "GET"} ${url} ${JSON.stringify(headers)}`);
-          assert.ok([307, 308, 401, 404].includes(response.status), `${url}: ${response.status}`);
+          // Writes without Trail's Origin are refused (403) before the session
+          // is checked (D-21); Next's trailing-slash redirect (308) comes first.
+          const allowed = ["POST", "PUT"].includes(options.method) ? [308, 403] : [307, 308, 401, 404];
+          assert.ok(allowed.includes(response.status), `${options.method ?? "GET"} ${url}: ${response.status}`);
         }
         const page = await get("/prototypes/priv-one");
         assert.equal(page.status, 307);
@@ -196,6 +199,11 @@ describe("access gate", { concurrency: true }, () => {
         assert.equal((await post(server.password, { origin: "https://evil.example" })).status, 403);
         const fetchSite = await get("/api/auth/login", { "content-type": "application/x-www-form-urlencoded", origin: server.url, "sec-fetch-site": "cross-site" }, { method: "POST", body: new URLSearchParams({ password: server.password }) });
         assert.equal(fetchSite.status, 403, "Sec-Fetch-Site: cross-site is refused even with a matching Origin");
+        // D-21: no Origin, or the null origin, is never trusted, even locally.
+        const noOrigin = await get("/api/auth/login", { "content-type": "application/x-www-form-urlencoded" }, { method: "POST", body: new URLSearchParams({ password: server.password }) });
+        assert.equal(noOrigin.status, 403, "a sign-in without Origin");
+        assert.equal(noOrigin.headers.get("set-cookie"), null);
+        assert.equal((await post(server.password, { origin: "null" })).status, 403, "the null origin");
         for (const next of ["//evil.example", "/\\evil.example", "https://evil.example", "/login"]) {
           assert.equal((await post(server.password, { next, ip: "10.0.0.2" })).headers.get("location"), "/", next);
         }
@@ -216,7 +224,12 @@ describe("access gate", { concurrency: true }, () => {
         assert.match((await post(server.password)).headers.get("location"), /^\/prototypes/, "seconds later, sign-in works");
       });
 
-      await t.test("sign-out clears the cookie", async () => {
+      await t.test("sign-out clears the cookie, only from Trail's own origin", async () => {
+        for (const headers of [{}, { origin: "null" }, { origin: "https://evil.example" }]) {
+          const refused = await get("/api/auth/logout", headers, { method: "POST", signedIn: true });
+          assert.equal(refused.status, 403, JSON.stringify(headers));
+          assert.equal(refused.headers.get("set-cookie"), null);
+        }
         const out = await get("/api/auth/logout", { origin: server.url }, { method: "POST", signedIn: true });
         assert.equal(out.headers.get("location"), "/login");
         assert.match(out.headers.get("set-cookie"), /trail_session=;.*Max-Age=0/);
@@ -274,6 +287,10 @@ describe("access gate", { concurrency: true }, () => {
             { ...evil, origin: "https://evil.example.test" },
             { origin: server.url },
             { host: "trail.example.test", origin: "https://trail.example.test.evil.test" },
+            { host: "trail.example.test", origin: "https://app.example.test" },
+            { host: "trail.example.test", origin: "https://example.test" },
+            { host: "trail.example.test", origin: "null" },
+            { host: "trail.example.test", referer: `${ORIGIN}/login` },
             {},
             { origin: ORIGIN, "sec-fetch-site": "cross-site" },
             { origin: ORIGIN, "sec-fetch-site": "same-site" },

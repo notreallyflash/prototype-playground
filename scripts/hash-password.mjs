@@ -47,6 +47,8 @@ if (process.argv[1]?.endsWith("hash-password.mjs")) {
     [
       "",
       "Keep these out of Git.",
+      "Also set TRAIL_ORIGIN to the address Trail is opened at, such as TRAIL_ORIGIN=http://localhost:3000:",
+      "without it nobody can sign in or change anything, even on this computer (D-21).",
       "To change the password or sign everyone out (for example after a leak): run this again,",
       "replace BOTH lines where Trail reads them, and restart Trail. Every existing session ends:",
       "sessions are bound to the password hash and the secret, so replacing either one ends them.",

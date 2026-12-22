@@ -6,6 +6,8 @@
 //      security decision uses Host or X-Forwarded-* headers;
 //   3. private responses can't be kept by shared caches; public files can;
 //   4. a new password hash ends every earlier session;
+//   5. every state-changing request must come from TRAIL_ORIGIN exactly
+//      (D-21), checked by the proxy and again by the handlers;
 // and `next dev` answers only requests addressed to this computer.
 //
 //   npm run test:access
@@ -35,6 +37,9 @@ function setup(name) {
   app.prototype("priv-one", false);
   app.prototype("priv-two", false);
   app.api("priv-one");
+  app.writeApi("writes");
+  // No handler check: only the proxy stands in front of it.
+  app.write("app/api/unguarded/route.ts", `export async function POST() { return Response.json({ changed: true }); }`);
   for (const slug of ["pub-one", "priv-one"]) app.thumbnails(slug);
   return app;
 }
@@ -55,6 +60,24 @@ function raw(base, url, headers = {}, { method = "GET", body } = {}) {
 
 const form = (password, next = "/") => new URLSearchParams({ password, next }).toString();
 const FORM = { "content-type": "application/x-www-form-urlencoded" };
+const WRITES = ["POST", "PUT", "PATCH", "DELETE"];
+const READS = ["GET", "HEAD", "OPTIONS"];
+const cookieOf = (server) => `${server.cookie.name}=${server.cookie.value}`;
+
+/** A write to the fixture's API, with any headers; `origin: undefined` sends none. */
+function write(server, method, headers, { signedIn = true, path: url = "/api/writes" } = {}) {
+  const all = { "content-type": "application/json", ...(signedIn ? { cookie: cookieOf(server) } : {}), ...headers };
+  for (const [name, value] of Object.entries(all)) if (value === undefined) delete all[name];
+  return raw(server.url, url, all, { method, body: method === "DELETE" ? undefined : "{}" });
+}
+
+/** A refused write: 403 with the code, never stored, and nothing changed. */
+function assertRefused(res, code, label) {
+  assert.equal(res.status, 403, label);
+  assert.match(res.headers["cache-control"] ?? "", /no-store/, label);
+  assert.equal(JSON.parse(res.text).error.code, code, label);
+  assert.doesNotMatch(res.text, /changed/, label);
+}
 
 /** A built file only signed-in visitors may load. */
 function privateChunk(app) {
@@ -150,14 +173,20 @@ describe("access hardening", { concurrency: true }, () => {
           assert.ok(["127.0.0.1", "localhost"].includes(target.hostname), `${JSON.stringify(headers)} -> ${page.headers.location}`);
           assert.equal(target.pathname + target.search, "/login?next=%2Fprototypes%2Fpriv-one");
         }
-        const ok = await raw(server.url, "/api/auth/login", { ...local, ...FORM, origin: `http://127.0.0.1:${port}`, "x-forwarded-proto": "https" }, { method: "POST", body: form(server.password) });
-        assert.equal(ok.status, 303);
-        assert.equal(ok.headers.location, "/");
-        assert.doesNotMatch(ok.headers["set-cookie"].join(";"), /Secure/i, "plain http locally, whatever X-Forwarded-Proto claims");
-        for (const host of [`localhost:${port}`, `[::1]:${port}`]) {
-          assert.equal((await raw(server.url, "/login", { host })).status, 200, host);
+        // Signing in changes state, so even this computer needs TRAIL_ORIGIN
+        // (D-21): the loopback Host and a matching Origin are not enough.
+        for (const route of ["/api/auth/login", "/api/auth/logout"]) {
+          const res = await raw(server.url, route, { host: `127.0.0.1:${port}`, ...FORM, origin: `http://127.0.0.1:${port}`, "sec-fetch-site": "same-origin" }, { method: "POST", body: form(server.password) });
+          assertRefused(res, "origin_not_configured", route);
+          assert.equal(res.headers["set-cookie"], undefined);
         }
-      });
+        for (const host of [`localhost:${port}`, `[::1]:${port}`]) {
+          const login = await raw(server.url, "/login", { host });
+          assert.equal(login.status, 200, host);
+          assert.doesNotMatch(login.text, /action="\/api\/auth\/login"/, "no sign-in form without TRAIL_ORIGIN");
+          assert.match(login.text, /Sign-in isn(&#x27;|')t configured/);
+        }
+      }, { env: { TRAIL_ORIGIN: "" } });
     });
 
     await t.test("2. an invalid TRAIL_ORIGIN closes Trail; a LAN origin works over http without Secure", async () => {
@@ -181,6 +210,96 @@ describe("access hardening", { concurrency: true }, () => {
           assert.equal(page.headers.location, `${LAN}/login?next=%2Fprototypes%2Fpriv-one`);
         },
         { env: { TRAIL_ORIGIN: LAN } },
+      );
+    });
+
+    await t.test("5. state-changing requests must come from TRAIL_ORIGIN exactly (D-21)", async () => {
+      // TRAIL_ORIGIN is this server's loopback address (startGatedServer's default).
+      await app.serve(async (get, server) => {
+        const port = Number(new URL(server.url).port);
+        for (const method of WRITES) {
+          const ok = await write(server, method, { origin: server.url, "sec-fetch-site": "same-origin" });
+          assert.equal(ok.status, 200, `${method} from TRAIL_ORIGIN, signed in`);
+          assert.deepEqual(JSON.parse(ok.text), { method, changed: true });
+          assert.equal((await write(server, method, { origin: server.url }, { signedIn: false })).status, 401, `${method} signed out`);
+          const refused = {
+            missing: undefined,
+            null: "null",
+            external: "https://evil.example",
+            "another loopback name": `http://localhost:${port}`,
+            "another port": `http://127.0.0.1:${port + 1}`,
+            "https instead of http": `https://127.0.0.1:${port}`,
+            "a trailing slash": `${server.url}/`,
+          };
+          for (const signedIn of [true, false]) {
+            for (const [label, origin] of Object.entries(refused)) {
+              assertRefused(await write(server, method, { origin }, { signedIn }), "cross_origin", `${method} ${label}, signed in: ${signedIn}`);
+            }
+          }
+          assertRefused(await write(server, method, { origin: server.url, "sec-fetch-site": "cross-site" }), "cross_origin", `${method} cross-site fetch`);
+        }
+        for (const method of READS) {
+          const res = await raw(server.url, "/api/writes", { cookie: cookieOf(server) }, { method });
+          assert.equal(res.status, 200, `${method} without an Origin`);
+          assert.equal((await raw(server.url, "/api/writes", { origin: "https://evil.example" }, { method })).status, 401, `${method} signed out`);
+        }
+        // The proxy alone refuses a write whose handler forgot its check.
+        assertRefused(await write(server, "POST", { origin: "https://evil.example" }, { path: "/api/unguarded" }), "cross_origin", "unguarded route");
+        // Sign-in and sign-out follow the same rule: no Origin, no change.
+        for (const route of ["/api/auth/login", "/api/auth/logout"]) {
+          for (const origin of [undefined, "null", "https://evil.example", `http://localhost:${port}`]) {
+            const headers = { ...FORM, cookie: cookieOf(server), ...(origin === undefined ? {} : { origin }) };
+            const res = await raw(server.url, route, headers, { method: "POST", body: form(server.password) });
+            assertRefused(res, "cross_origin", `${route} ${origin}`);
+            assert.equal(res.headers["set-cookie"], undefined, `${route} ${origin}`);
+          }
+        }
+        // Locally, X-Forwarded-Proto doesn't make the cookie Secure.
+        const ok = await raw(server.url, "/api/auth/login", { ...FORM, origin: server.url, "x-forwarded-proto": "https" }, { method: "POST", body: form(server.password) });
+        assert.equal(ok.status, 303);
+        assert.equal(ok.headers.location, "/");
+        assert.doesNotMatch(ok.headers["set-cookie"].join(";"), /Secure/i, "plain http locally, whatever X-Forwarded-Proto claims");
+      });
+
+      // Hosted: sibling subdomains and look-alikes are other origins, and no
+      // forged Host or X-Forwarded-* header makes them Trail's.
+      const ORIGIN = "https://trail.example.test";
+      await app.serve(
+        async (get, server) => {
+          for (const method of WRITES) {
+            assert.equal((await write(server, method, { origin: ORIGIN })).status, 200, `${method} from TRAIL_ORIGIN`);
+            for (const origin of [
+              "https://app.example.test",
+              "https://x.trail.example.test",
+              "https://example.test",
+              "https://trail.example.test.evil.test",
+              "https://eviltrail.example.test",
+              "http://trail.example.test",
+              "https://trail.example.test:8443",
+            ]) {
+              assertRefused(await write(server, method, { origin }), "cross_origin", `${method} ${origin}`);
+              const forged = { origin, host: new URL(origin).host, "x-forwarded-host": new URL(origin).host, "x-forwarded-proto": new URL(origin).protocol.slice(0, -1), referer: `${ORIGIN}/` };
+              assertRefused(await write(server, method, forged), "cross_origin", `${method} ${origin} with forged headers`);
+            }
+            assertRefused(await write(server, method, { origin: undefined, host: "trail.example.test", referer: `${ORIGIN}/` }), "cross_origin", `${method}: Host and Referer don't stand in`);
+          }
+        },
+        { env: { TRAIL_ORIGIN: ORIGIN } },
+      );
+
+      // Without TRAIL_ORIGIN, writes are refused even from this computer; reads work.
+      await app.serve(
+        async (get, server) => {
+          const port = new URL(server.url).port;
+          for (const method of WRITES) {
+            for (const host of [`127.0.0.1:${port}`, `localhost:${port}`]) {
+              assertRefused(await write(server, method, { host, origin: `http://${host}`, "sec-fetch-site": "same-origin" }), "origin_not_configured", `${method} ${host}`);
+            }
+          }
+          const read = await raw(server.url, "/api/writes", { cookie: cookieOf(server) });
+          assert.equal(read.status, 200);
+        },
+        { env: { TRAIL_ORIGIN: "" } },
       );
     });
 
@@ -277,6 +396,33 @@ describe("access hardening", { concurrency: true }, () => {
     const app = setup("no-proxy");
     fs.rmSync(path.join(app.dir, "proxy.ts"));
     await app.build();
+    // The handlers check writes themselves (D-21), sign-in included.
+    await app.serve(async (get, server) => {
+      for (const method of WRITES) {
+        assert.equal((await write(server, method, { origin: server.url })).status, 200, `${method} from TRAIL_ORIGIN`);
+        assert.equal((await write(server, method, { origin: server.url }, { signedIn: false })).status, 401, `${method} signed out`);
+        for (const origin of [undefined, "null", "https://evil.example", `${server.url}/`]) {
+          assertRefused(await write(server, method, { origin }), "cross_origin", `${method} ${origin}, handler only`);
+        }
+      }
+      for (const route of ["/api/auth/login", "/api/auth/logout"]) {
+        for (const origin of [undefined, "https://evil.example"]) {
+          const res = await raw(server.url, route, { ...FORM, ...(origin === undefined ? {} : { origin }) }, { method: "POST", body: form(server.password) });
+          assertRefused(res, "cross_origin", `${route} ${origin}, handler only`);
+        }
+      }
+      // Control: with no proxy and no handler check, nothing stops a write.
+      // This is what the proxy test above shows it refuses.
+      assert.equal((await write(server, "POST", { origin: "https://evil.example" }, { path: "/api/unguarded" })).status, 200);
+    });
+    await app.serve(
+      async (get, server) => {
+        for (const method of WRITES) {
+          assertRefused(await write(server, method, { origin: server.url }), "origin_not_configured", `${method}, handler only`);
+        }
+      },
+      { env: { TRAIL_ORIGIN: "" } },
+    );
     await app.serve(
       async (get) => {
         for (const url of ["/", "/prototypes/priv-one"]) {
@@ -299,7 +445,7 @@ describe("access hardening", { concurrency: true }, () => {
         assert.notEqual(res.status, 200, `signed in, other address: ${url}`);
         assert.deepEqual(leaked(res.text), [], url);
       }
-    });
+    }, { env: { TRAIL_ORIGIN: "" } });
     const secret = newSecret();
     let cookie;
     await app.serve(async (get, server) => (cookie = `${server.cookie.name}=${server.cookie.value}`), {

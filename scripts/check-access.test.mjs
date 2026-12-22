@@ -37,6 +37,25 @@ export async function GET() {
   return Response.json({ ok: true });
 }`;
 
+const AUTH_MODULE = `import { NextRequest } from "next/server";
+async function authWriteDenied(request: NextRequest) { return null; }
+export async function signIn(request: NextRequest) {
+  const denied = await authWriteDenied(request);
+  if (denied) return denied;
+  return new Response();
+}
+export async function signOut(request: NextRequest) {
+  const denied = await authWriteDenied(request);
+  if (denied) return denied;
+  return new Response();
+}`;
+const AUTH_FILES = {
+  "app/api/auth/login/route.ts": `// Open by design.\nexport { signIn as POST } from "@/lib/access/auth-routes";`,
+  "app/api/auth/logout/route.ts": `export { signOut as POST } from "@/lib/access/auth-routes";`,
+  "lib/access/auth-routes.ts": AUTH_MODULE,
+};
+const writeRoute = (method, body) => ({ "app/api/x/route.ts": `export async function ${method}(request: Request) {\n${body}\n  return Response.json({ changed: true });\n}` });
+
 describe("access checker", () => {
   test("correctly guarded entry points of every kind pass", () => {
     assert.deepEqual(
@@ -48,7 +67,9 @@ describe("access checker", () => {
         "app/prototypes/x/layout.tsx": `import { requireAccess } from "@/lib/access/server";\nexport default async function L({ children }) { await requireAccess(); return children; }`,
         "app/prototypes/x/template.tsx": `export default async function T({ children }) { await requireAccess(); return children; }`,
         "app/api/x/route.ts": GUARDED_ROUTE,
-        "app/api/y/route.ts": `export const dynamic = "force-dynamic";\nexport const POST = async () => { const denied = await apiAccessDenied(); if (denied) { return denied; } return new Response(); };`,
+        "app/api/y/route.ts": `export const dynamic = "force-dynamic";\nexport const POST = async (req) => { const denied = await apiWriteDenied(req); if (denied) { return denied; } return new Response(); };`,
+        "app/api/z/route.ts": ["PUT", "PATCH", "DELETE"].map((m) => `export async function ${m}(request: Request) { const denied = await apiWriteDenied(request); if (denied) return denied; return new Response(); }`).join("\n"),
+        ...AUTH_FILES,
         "app/prototypes/x/opengraph-image.tsx": `import { notFound } from "next/navigation";\nexport default async function Image() { if (!(await hasAccess())) notFound(); return null; }`,
         "app/prototypes/x/icon.tsx": `export default async function Icon() { await requireAccess(); return null; }`,
         "app/sitemap.ts": `export default async function sitemap() { if (!(await hasAccess())) return []; return []; }`,
@@ -56,7 +77,6 @@ describe("access checker", () => {
         "components/form.tsx": `export function Form() { async function act() { "use server"; await requireAccess(); } return act; }`,
         "app/p/pub/page.tsx": `export function generateMetadata() { const { title } = requirePublicPrototype("pub"); return { title }; }\nexport default function P() { requirePublicPrototype("pub"); return null; }`,
         "app/login/page.tsx": `export const metadata = { title: "Sign in" };\nexport default function Login() { return null; }`,
-        "app/api/auth/login/route.ts": `export { signIn as POST } from "@/lib/access/auth-routes";`,
         "app/thumbnails/[file]/route.ts": `export async function GET() { const signedIn = await hasAccess(); return new Response(String(signedIn)); }`,
         "app/not-found.tsx": `import { hasAccess } from "@/lib/access/server";\nexport const metadata = { title: "Not found" };\nexport default async function NotFound() { return String(await hasAccess()); }`,
       }),
@@ -151,6 +171,46 @@ describe("access checker", () => {
     },
     "a hand-written file in app/p": { "app/p/x/route.ts": GUARDED_ROUTE },
     "a public page without requirePublicPrototype": { "app/p/x/page.tsx": `export default function P() { return null; }` },
+    // Writes (D-21): the origin is checked first, with the handler's own request.
+    "a POST that checks only the session": writeRoute("POST", "  const denied = await apiAccessDenied();\n  if (denied) return denied;"),
+    "a PUT that checks only the session": writeRoute("PUT", "  const denied = await apiAccessDenied();\n  if (denied) return denied;"),
+    "a PATCH that checks only the session": writeRoute("PATCH", "  const denied = await apiAccessDenied();\n  if (denied) return denied;"),
+    "a DELETE that checks only the session": writeRoute("DELETE", "  const denied = await apiAccessDenied();\n  if (denied) return denied;"),
+    "a write without any check": writeRoute("POST", ""),
+    "a write guard called without the request": writeRoute("POST", "  const denied = await apiWriteDenied();\n  if (denied) return denied;"),
+    "a write guard given another request": {
+      "app/api/x/route.ts": `const other = new Request("https://trail.example.test", { method: "POST" });\nexport async function POST(request: Request) { const denied = await apiWriteDenied(other); if (denied) return denied; return new Response(); }`,
+    },
+    "a write guard with an extra argument": writeRoute("PATCH", "  const denied = await apiWriteDenied(request, true);\n  if (denied) return denied;"),
+    "a write guard without await": writeRoute("POST", "  const denied = apiWriteDenied(request);\n  if (denied) return denied;"),
+    "a write that reads the body before checking": writeRoute("POST", "  const body = await request.json();\n  const denied = await apiWriteDenied(request);\n  if (denied) return denied;"),
+    "a write that ignores the guard's result": writeRoute("DELETE", "  const denied = await apiWriteDenied(request);"),
+    "a write handler with no request parameter": {
+      "app/api/x/route.ts": `export async function POST() { const denied = await apiWriteDenied(request); if (denied) return denied; return new Response(); }`,
+    },
+    "a write handler defined as a value": { "app/api/x/route.ts": `const handler = makeHandler();\nexport const POST = handler;` },
+    "an open route that accepts a write": {
+      "app/thumbnails/[file]/route.ts": `export async function GET() { return new Response(String(await hasAccess())); }\nexport async function POST(request: Request) { return new Response(); }`,
+    },
+    "a sign-in route that re-exports another handler": { ...AUTH_FILES, "app/api/auth/login/route.ts": `export { signOut as POST } from "@/lib/access/auth-routes";` },
+    "a sign-in route from another module": { ...AUTH_FILES, "app/api/auth/login/route.ts": `export { signIn as POST } from "./elsewhere";` },
+    "a sign-in route with its own handler": {
+      ...AUTH_FILES,
+      "app/api/auth/login/route.ts": `export async function POST(request: Request) { return new Response(); }`,
+    },
+    "a sign-in route with a second export": {
+      ...AUTH_FILES,
+      "app/api/auth/logout/route.ts": `export { signOut as POST } from "@/lib/access/auth-routes";\nexport { signOut as DELETE } from "@/lib/access/auth-routes";`,
+    },
+    "sign-in that doesn't check the origin first": {
+      ...AUTH_FILES,
+      "lib/access/auth-routes.ts": AUTH_MODULE.replace("export async function signIn(request: NextRequest) {\n", "export async function signIn(request: NextRequest) {\n  await request.formData();\n"),
+    },
+    "sign-out without the origin check": {
+      ...AUTH_FILES,
+      "lib/access/auth-routes.ts": AUTH_MODULE.replace(/(signOut\(request: NextRequest\) \{\n)  const denied = await authWriteDenied\(request\);\n  if \(denied\) return denied;\n/, "$1"),
+    },
+    "sign-in routes without their handler module": { "app/api/auth/login/route.ts": AUTH_FILES["app/api/auth/login/route.ts"] },
   };
   for (const [name, files] of Object.entries(cases)) {
     test(`catches ${name}`, () => {

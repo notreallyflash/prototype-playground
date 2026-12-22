@@ -5,7 +5,7 @@
 //
 // This is the first layer. Pages, API routes and data functions check access
 // again themselves (lib/access/server.ts), so a mistake here doesn't open
-// anything on its own.
+// anything on its own. Writes must also come from TRAIL_ORIGIN (D-21).
 import path from "node:path";
 import { NextResponse, type NextRequest } from "next/server";
 import {
@@ -15,6 +15,8 @@ import {
   SESSION_COOKIE,
   trustedOrigin,
   verifySession,
+  writeOriginProblem,
+  writeRefusal,
 } from "@/lib/access/core.mjs";
 // Only small modules without discovery: the proxy bundle stays minimal.
 import { readPublicFiles } from "@/lib/access/allowlist.mjs";
@@ -63,6 +65,11 @@ export default function proxy(request: NextRequest) {
     }
     return refuse(503, "Trail is not configured for this address, so it is closed.");
   }
+  // Every state-changing request, signed in or not and sign-in included,
+  // must come from TRAIL_ORIGIN exactly (D-21). API handlers check again
+  // (apiWriteDenied), as the sign-in routes do.
+  const writeProblem = writeOriginProblem(config, request.method, request.headers);
+  if (writeProblem) return writeRefusal(writeProblem);
 
   const { pathname } = request.nextUrl;
   if (pathname.startsWith("/_next/image")) return refuse(404, "Not found");

@@ -103,6 +103,26 @@ export async function GET() {
   return Response.json({ note: "${mark}_API" });
 }`);
   }
+  /**
+   * An API route with every method: reads check the session, writes the
+   * origin and then the session (D-21). Each answers with its method.
+   */
+  writeApi(slug) {
+    const read = (m) => `export async function ${m}() {
+  const denied = await apiAccessDenied();
+  if (denied) return denied;
+  return Response.json({ method: "${m}" });
+}`;
+    const write = (m) => `export async function ${m}(request: Request) {
+  const denied = await apiWriteDenied(request);
+  if (denied) return denied;
+  return Response.json({ method: "${m}", changed: true });
+}`;
+    this.write(
+      `app/api/${slug}/route.ts`,
+      [`import { apiAccessDenied, apiWriteDenied } from "@/lib/access/server";`, ...["GET", "HEAD", "OPTIONS"].map(read), ...["POST", "PUT", "PATCH", "DELETE"].map(write)].join("\n"),
+    );
+  }
   /** Thumbnails with a marker inside, so a served one can be recognised. */
   thumbnails(slug) {
     for (const theme of ["light", "dark"]) this.write(`thumbnails/${slug}-${theme}.webp`, `RIFF MARK_${tagOf(slug)}_THUMB`);
