@@ -1,14 +1,20 @@
 "use client";
 
+import { PlusIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { Button } from "@/components/ui/button";
+import { CategoriesSheet } from "./categories-sheet";
+import { DataNotice } from "./data-notice";
 import { formatNumber } from "./format.mjs";
 import { Overview } from "./overview";
+import { Panel } from "./panel";
+import { ProductForm } from "./product-form";
 import { ProductSheet } from "./product-sheet";
 import { ProductCards, ProductTable } from "./product-table";
 import { applyQuery, DEFAULT_DIR, DEFAULT_QUERY, isFiltered } from "./query.mjs";
 import { EmptyState, ListSkeleton, LoadError, SignedOut } from "./states";
-import { ToastProvider } from "./toast";
+import { ToastProvider, useToast } from "./toast";
 import { Toolbar } from "./toolbar";
 import type { Query, SortKey } from "./types.mjs";
 import { useListQuery, useOpenProduct } from "./use-list-query";
@@ -28,7 +34,18 @@ function withViewTransition(update: () => void) {
 }
 
 export function Stockroom() {
+  return (
+    <ToastProvider>
+      <StockroomList />
+    </ToastProvider>
+  );
+}
+
+function StockroomList() {
   const stock = useStock();
+  const toast = useToast();
+  const [adding, setAdding] = useState(false);
+  const [managing, setManaging] = useState(false);
   const [query, setQuery] = useListQuery();
   // The search box updates at once; the list follows inside the transition.
   const [search, setSearch] = useState(query.q);
@@ -47,78 +64,125 @@ export function Stockroom() {
     setSearch("");
     change({ ...DEFAULT_QUERY, sort: query.sort, dir: query.dir });
   };
-  const sortBy = (sort: SortKey) => change({ ...query, sort, dir: query.sort === sort ? (query.dir === "asc" ? "desc" : "asc") : DEFAULT_DIR[sort] });
+  const sortBy = (sort: SortKey) =>
+    change({
+      ...query,
+      sort,
+      dir: query.sort === sort ? (query.dir === "asc" ? "desc" : "asc") : DEFAULT_DIR[sort],
+    });
   const signedOut = stock.error?.status === 401;
 
-  return (
-    <ToastProvider>
-      <div className="flex flex-col gap-6">
-        <p className="annotation text-muted-foreground">Demo data, shared by everyone signed in. Resets when the server restarts.</p>
+  const canAdd = !!stock.data && stock.data.categories.length > 0;
+  const addButton = (
+    <Button variant="outline" className="h-11 shrink-0 rounded-xl px-3 sm:px-4" onClick={() => setAdding(true)} disabled={!canAdd}>
+      <PlusIcon aria-hidden />
+      <span className="sr-only sm:not-sr-only">Add product</span>
+    </Button>
+  );
 
-        <Overview
-          overview={stock.data?.overview ?? null}
-          onAttention={() => change({ ...query, status: ["low", "out"] })}
-          onValue={() => change({ ...query, sort: "value", dir: "desc" })}
-          onRecent={() => change({ ...query, sort: "recent", dir: "desc" })}
+  return (
+    <div className="flex flex-col gap-6">
+      <DataNotice
+        onReset={() => {
+          closeProduct();
+          void stock.reload();
+        }}
+      />
+
+      <Overview
+        overview={stock.data?.overview ?? null}
+        onAttention={() => change({ ...query, status: ["low", "out"] })}
+        onValue={() => change({ ...query, sort: "value", dir: "desc" })}
+        onRecent={() => change({ ...query, sort: "recent", dir: "desc" })}
+      />
+
+      <section aria-labelledby="products-heading" className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 id="products-heading" className="font-display text-2xl leading-none font-[650]">
+            Products
+          </h2>
+          {stock.data && (
+            <p className="annotation text-muted-foreground" aria-live="polite">
+              {products.length === total ? `${formatNumber(total)} products` : `${formatNumber(products.length)} of ${formatNumber(total)} products`}
+            </p>
+          )}
+        </div>
+
+        <Toolbar
+          query={query}
+          search={search}
+          categories={stock.data?.categories ?? []}
+          onSearch={(value) => {
+            setSearch(value);
+            change({ ...query, q: value });
+          }}
+          onChange={change}
+          actions={addButton}
+          onManageCategories={stock.data ? () => setManaging(true) : undefined}
         />
 
-        <section aria-labelledby="products-heading" className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <h2 id="products-heading" className="font-display text-2xl leading-none font-[650]">
-              Products
-            </h2>
-            {stock.data && (
-              <p className="annotation text-muted-foreground" aria-live="polite">
-                {products.length === total ? `${formatNumber(total)} products` : `${formatNumber(products.length)} of ${formatNumber(total)} products`}
-              </p>
-            )}
-          </div>
+        {signedOut ? <SignedOut /> : stock.error && <LoadError message={stock.error.message} onRetry={() => void stock.reload()} retrying={stock.loading} />}
 
-          <Toolbar
-            query={query}
-            search={search}
-            categories={stock.data?.categories ?? []}
-            onSearch={(value) => {
-              setSearch(value);
-              change({ ...query, q: value });
-            }}
-            onChange={change}
-          />
-
-          {signedOut ? (
-            <SignedOut />
+        <div aria-busy={stock.loading && !stock.data}>
+          {!stock.data ? (
+            stock.loading ? (
+              <ListSkeleton />
+            ) : null
+          ) : total === 0 ? (
+            <EmptyState message="No products yet.">
+              <Button variant="outline" className="h-11 rounded-xl" onClick={() => setAdding(true)} disabled={!canAdd}>
+                Add product
+              </Button>
+            </EmptyState>
+          ) : products.length === 0 ? (
+            <EmptyState message="No matches.">
+              {isFiltered(query) && (
+                <button
+                  type="button"
+                  onClick={clear}
+                  className="min-h-11 rounded-lg px-3 text-sm font-medium text-foreground underline-offset-4 hover:underline active:underline"
+                >
+                  Clear filters
+                </button>
+              )}
+            </EmptyState>
           ) : (
-            stock.error && <LoadError message={stock.error.message} onRetry={() => void stock.reload()} retrying={stock.loading} />
+            <>
+              <div className="hidden md:block">
+                <ProductTable products={products} categories={stock.data.categories} query={query} onSort={sortBy} onOpen={openFrom} />
+              </div>
+              <div className="md:hidden">
+                <ProductCards products={products} onOpen={openFrom} />
+              </div>
+            </>
           )}
+        </div>
+      </section>
 
-          <div aria-busy={stock.loading && !stock.data}>
-            {!stock.data ? (
-              stock.loading ? <ListSkeleton /> : null
-            ) : total === 0 ? (
-              <EmptyState message="No products yet." />
-            ) : products.length === 0 ? (
-              <EmptyState message="No matches.">
-                {isFiltered(query) && (
-                  <button type="button" onClick={clear} className="min-h-11 rounded-lg px-3 text-sm font-medium text-foreground underline-offset-4 hover:underline active:underline">
-                    Clear filters
-                  </button>
-                )}
-              </EmptyState>
-            ) : (
-              <>
-                <div className="hidden md:block">
-                  <ProductTable products={products} categories={stock.data.categories} query={query} onSort={sortBy} onOpen={openFrom} />
-                </div>
-                <div className="md:hidden">
-                  <ProductCards products={products} onOpen={openFrom} />
-                </div>
-              </>
-            )}
-          </div>
-        </section>
+      <ProductSheet
+        productId={open}
+        categories={stock.data?.categories ?? []}
+        returnFocus={opener}
+        onClose={closeProduct}
+        onChanged={() => void stock.reload()}
+      />
 
-        <ProductSheet productId={open} categories={stock.data?.categories ?? []} returnFocus={opener} onClose={closeProduct} onChanged={() => void stock.reload()} />
-      </div>
-    </ToastProvider>
+      <Panel open={adding} onClose={() => setAdding(false)} title="Add product">
+        {stock.data && (
+          <ProductForm
+            product={null}
+            categories={stock.data.categories}
+            onCancel={() => setAdding(false)}
+            onSaved={(product) => {
+              setAdding(false);
+              toast(`Added ${product.name}.`);
+              void stock.reload();
+            }}
+          />
+        )}
+      </Panel>
+
+      <CategoriesSheet open={managing} categories={stock.data?.categories ?? []} onClose={() => setManaging(false)} onChanged={() => void stock.reload()} />
+    </div>
   );
 }

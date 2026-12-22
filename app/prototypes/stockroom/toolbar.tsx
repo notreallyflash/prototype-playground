@@ -16,7 +16,8 @@ type ToolbarProps = {
   onChange: (query: Query) => void;
   /** Shown after the selects: Add product and Manage categories (stage 6). */
   actions?: ReactNode;
-  categoryExtra?: ReactNode;
+  /** Opens the categories sheet, from the foot of the category select (plan §7). */
+  onManageCategories?: () => void;
 };
 
 const selectClass =
@@ -40,7 +41,7 @@ const CHIPS: { label: string; status: StatusFilter[] }[] = [
   { label: "Out", status: ["out"] },
 ];
 
-export function Toolbar({ query, search, categories, onSearch, onChange, actions, categoryExtra }: ToolbarProps) {
+export function Toolbar({ query, search, categories, onSearch, onChange, actions, onManageCategories }: ToolbarProps) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex gap-2">
@@ -63,7 +64,10 @@ export function Toolbar({ query, search, categories, onSearch, onChange, actions
           className="w-[calc(50%-0.25rem)] sm:w-48"
           value={query.category ?? ""}
           onChange={(e) => {
-            if (e.target.value === "__manage") return;
+            if (e.target.value === "__manage") {
+              onManageCategories?.();
+              return;
+            }
             onChange({ ...query, category: e.target.value || null });
           }}
         >
@@ -73,7 +77,12 @@ export function Toolbar({ query, search, categories, onSearch, onChange, actions
               {c.name}
             </option>
           ))}
-          {categoryExtra}
+          {onManageCategories && (
+            <>
+              <hr />
+              <option value="__manage">Manage categories…</option>
+            </>
+          )}
         </NativeSelect>
         <NativeSelect
           label="Sort by"
