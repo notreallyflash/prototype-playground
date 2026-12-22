@@ -3,7 +3,7 @@
 The central tracker for Trail: milestones, requirements, priorities, dependencies, acceptance criteria, completed work and deferred items. **Changes need the owner's approval.**
 
 - **Sources:** the original brief ("Designers, you need a prototype playground"), especially its section 5 (Definition of Done), and the decisions in [docs/DECISIONS.md](docs/DECISIONS.md) (`D-` accepted, `C-` proposed, `P-` pending).
-- **Last updated:** 2026-12-21 (M2.3 production gate merged after two security reviews; scope decision D-18; platform research moved to `docs/future/`).
+- **Last updated:** 2026-12-22 (Field Notes, write protection D-21 and Stockroom merged; `main` = `88f53f2`; handover document added). Current state in one place: [docs/HANDOVER.md](docs/HANDOVER.md).
 
 ## Legend
 
@@ -29,7 +29,7 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 
 **Must work**
 - The app runs locally and builds for production.
-- The visual identity and shared tokens are in place: Field Notes (D-19) implemented on `feat/field-notes`, awaiting the owner's review.
+- The visual identity and shared tokens are in place: Field Notes (D-19), merged in PR #10.
 - A gallery with metadata, search and tags.
 - One polished, independently reachable prototype with controls: Motion Tuner (D-01).
 - Light and dark themes, plus mobile testing.
@@ -48,8 +48,7 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 - Every P0 item is Done and has been reviewed by the owner, and the owner has signed off the demo.
 
 **Dependencies and risks**
-- Until the Field Notes PR (D-19) is merged, main runs on placeholder tokens.
-- With only one prototype, the gallery looks thin in the demo.
+- Resolved: Field Notes (D-19) is on `main` (PR #10), and Stockroom is the second gallery entry (PR #13).
 
 **Can be deferred without hurting the core**
 - Spring controls for Motion Tuner.
@@ -73,7 +72,7 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 | Mobile pass at 375px: tap targets ≥ 44px, no horizontal overflow | R33 | P0 | Done | `check:ui` at 375px and 1280px; real-device check still open (M3) |
 | Root `CLAUDE.md` with brief sections 2 and 3, adapted to the project's git workflow | R24, R45, D-04 | P0 | Done* | Reviewed against the brief on 2026-12-17; no automated check possible |
 | Repo hygiene: default favicon and boilerplate removed, `.gitattributes` (LF), `.env.example` allowed, unused `tw-animate-css` removed | C-11 | P1 | Done | `npm run verify`; `git ls-files --eol` |
-| Visual identity approved and applied (type, accent, ratio) | D-19 | P0 | Implemented; awaiting review | Field Notes on `feat/field-notes` (D-19): check:ui identity checks in both themes at 375 and 1280 px, number leak test in test:routes; not merged |
+| Visual identity approved and applied (type, accent, ratio) | D-19 | P0 | Done | Merged in PR #10 (`b5bb34d`): `check:ui` identity checks (tokens, no flash, typefaces, contrast, focus outlines, entry numbers) in both themes at 375 and 1280px; number leak test in `test:routes` |
 | Owner review of the foundation | — | P0 | Not started | — |
 
 ### M2: access, sharing, CI (Mon 21 – Tue 22 Dec 2026)
@@ -84,11 +83,12 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 3. M2.2: generated public routes and `prototype.tsx`. Done (PR #6).
 4. M2.3: security implementation: the gate, authorisation checks, static files, thumbnails, rate limiting, localhost by default (C-15, C-16). Done locally (PR #8); the hosting requirements in C-15 are still open.
 
-**Proposed next (2026-12-21, awaiting the owner's approval)**
-5. Product identity and gallery (D-19, approved 2026-12-21; plan in `docs/design/FIELD_NOTES_PLAN.md`): apply tokens, type and the gallery card, and regenerate every thumbnail. Before the next prototype, so it is designed once in the final style.
-6. The next, structurally different, API-backed prototype: Stockroom (D-20, approved 2026-12-21), after 5.
-7. og:image for public prototypes, then og:video (P-04).
-8. Hosted preview (P-02): CDN and cache behaviour, a shared rate-limit store, and the leak tests repeated on the host.
+**Next (approved 2026-12-21)**
+5. Product identity and gallery (D-19). Done (PR #10).
+6. Write protection: every state-changing request must come from `TRAIL_ORIGIN` exactly (D-21), before the first API that changes data. Done (PR #12).
+7. The next, structurally different, API-backed prototype: Stockroom (D-20). Done (plan PR #11, implementation PR #13).
+8. og:image for public prototypes, then og:video (P-04). Not started.
+9. Hosted preview (P-02): CDN and cache behaviour, a shared rate-limit store, and the leak tests repeated on the host. Not started; waits for P-02.
 
 **Must work**
 - The production gate and the public/private routes (D-06).
@@ -107,7 +107,7 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
   - private thumbnails can't be fetched when signed out
   - OG routes serve public prototypes only
 - CI runs green on an owner-opened PR, and a PR that changes a prototype without bumping `updatedAt` fails.
-- The second prototype was built from CLAUDE.md alone, without changing shared code; any shared change it needed is recorded as a finding.
+- The second prototype was built from CLAUDE.md alone, without changing shared code; any shared change it needed is recorded as a finding. Stockroom's findings are in D-20's implementation notes: `test:units` for pure logic, its checks in `check:ui`, thumbnail capture waiting for `aria-busy`, and build-test fixtures leaving out a prototype's own API.
 
 **Done when**
 - The security tests pass in CI and decisions P-02 to P-05 are resolved or recorded.
@@ -133,13 +133,14 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 | ↳ Gate hardening after the second review | C-15 | P0 | Done (M2.3, PR #8): gate fixed at build time (a production build started with `NODE_ENV=development` served everything before), requests to other addresses refused without `TRAIL_ORIGIN`, `private, no-store` on signed-in and API responses, sessions bound to the password hash, access checker parses the code and covers layouts, metadata routes and server actions |
 | ↳ Leak tests in CI (`test:access`), shown to fail when the gate is broken | D-17 | P0 | Done (M2.3, PR #8) |
 | Local development on this computer only; `start:lan` for phones (C-16) | Owner, 2026-12-21 | P1 | Done (M2.3, PR #8) |
+| Exact-origin check for every `POST`, `PUT`, `PATCH` and `DELETE`, sign-in included, in `proxy.ts` and in every handler; enforced by `check:access` | D-21 | P0 | Done (PR #12, `c0dead4`): unit, checker and production-build tests, each layer shown to fail when removed |
 | M2.2 Public route `/p/<slug>`: one generated route per `"public": true` prototype, same `prototype.tsx`, 404 otherwise (D-17, C-14) | R19 | P0 | Done (PR #6) |
 | Thumbnails gated like their prototype: moved out of `public/`, served by a route that checks the session or the public flag | D-06, C-05 | P0 | Done (M2.3, PR #8) |
 | og:image for public prototypes | R21 | P1 | Not started |
 | **og:video for public prototypes: mandatory, deferred** | R22, D-07 | P2 | Deferred |
 | M2.1 CI: check:metadata against the base branch, lint, typecheck, build and `check:ui` on every PR (C-13) | R40, R41 | P0 | Done: merged in PR #3 (`fd9d611`). Passes on GitHub, and fails when `updatedAt` isn't bumped |
 | ↳ Make the "Checks" job required on `main` | R41, D-15 | P2 | Deferred: not available for a private repo on the current GitHub plan. Manual rule until then: merge only on green CI. Revisit with P-02 |
-| Second prototype: Stockroom (D-20) | A1 | P0 | Not started (after D-19) |
+| Second prototype: Stockroom (D-20) | A1 | P0 | Done (PR #13, `88f53f2`): W1–W9, API behind the gate, 164 checks in `check:ui`, 42 unit tests (also on Node 20.11). Shared in-memory demo data: see the limitations in [docs/HANDOVER.md](docs/HANDOVER.md#5-known-limitations) |
 
 ### M3: testing and handover (Wed 23 Dec 2026; Thu 24 Dec is a buffer only)
 
@@ -169,11 +170,12 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 
 | Item | Ref | Pri | Status |
 |---|---|---|---|
-| Unit tests for pure logic (`easing.ts`, `components/gallery/filter.ts`, `lib/metadata.mjs`) | A5 | P1 | Not started |
+| Unit tests for pure logic (`easing.ts`, `components/gallery/filter.ts`, `lib/metadata.mjs`) | A5 | P1 | Partial: `npm run test:units` exists and covers Stockroom's logic (42 tests, CI on Node 22 and 20.11); the files listed here have none yet |
 | Real-device phone check (both themes) | R33 | P0 | Not started |
 | Security review against D-06 | D-06 | P0 | Not started |
-| Accessibility check (axe, keyboard, screen reader) | A | P1 | Not started |
-| `docs/TESTING.md`, `docs/HANDOVER.md`, contribution guidance | A | P0 / P2 | Not started |
+| Accessibility check (axe, keyboard, screen reader) | A | P1 | Partial: `check:ui` checks keyboard focus outlines, text contrast, accessible names, 44px targets and status contrast; no axe scan or screen-reader pass yet |
+| `docs/HANDOVER.md` | A | P0 | Drafted (2026-12-22), awaiting the owner's sign-off; it includes the verification of `main` and a demonstration walkthrough |
+| `docs/TESTING.md`, contribution guidance | A | P1 / P2 | Not started; verification is recorded below and in the handover |
 | End-to-end workflow demo (prompt → prototype → checks → owner commit) | R24 | P0 | Not started |
 
 ---
@@ -229,9 +231,9 @@ This covers everything the brief requires or suggests, plus our additions. Rules
 | R43 | Add suggested libraries only when a prototype needs one | S | ongoing | Holding |
 | R44 | One example prototype that follows every rule | E | M1 | Done* (Motion Tuner) |
 | R45 | Rules file contains brief sections 2 and 3, written as instructions | E | M1 | Done*, adapted (D-04) |
-| A1 | Second prototype to test independence | A | M2 | Not started (Stockroom, D-20, after D-19) |
-| A2 | Server-side authorisation beyond `proxy.ts` | A | M2 | Not started (D-06) |
-| A5 | Unit tests for pure logic; Playwright security tests | A | M2/M3 | Not started |
+| A1 | Second prototype to test independence | A | M2 | Done (Stockroom, D-20, PR #13) |
+| A2 | Server-side authorisation beyond `proxy.ts` | A | M2 | Done (M2.3, PR #8; write checks D-21, PR #12; enforced by `check:access`) |
+| A5 | Unit tests for pure logic; Playwright security tests | A | M2/M3 | Security tests done (`test:access`, `test:routes`); unit tests partial (Stockroom only) |
 
 `*` means built but not covered by a re-runnable check. See "Verification evidence" below for what is.
 
@@ -253,11 +255,16 @@ npm run check:ui -- --no-build  # browser checks against that build (drop --no-b
 - no console errors; 404 for unknown prototypes;
 - gallery search (fast typing keeps every character), tag filter, the no-match message, and view-transition filtering (instant with reduced motion);
 - Motion Tuner: icon-only Replay and Controls on mobile and a labelled Replay on desktop, checked by rendering (see below), each with its accessible name; the animation really runs (computed transform changes); the in-flow drawer keeps the object visible; presets, the CSS readout, persistence across reload, Reset; 60 random curves with y in 0–1; manual y range −0.5 to 1.5; reduced motion.
+- Field Notes identity (`scripts/lib/identity-checks.mjs`, since PR #10): tokens and no theme flash, the three typefaces, text contrast, a visible 2px focus outline on every Tab stop, entry numbers, the 404 and the sign-in page, in both themes at both sizes.
+- Stockroom (`scripts/lib/stockroom-checks.mjs`, since PR #13): its API behind the gate (401, 403 for writes from other origins, 415, 413, 400, 404, the full flow, no-store), workflows W1–W9 in both themes at both sizes, the status display and its contrast, and the loading, error, empty, signed-out and saving states.
 
 Recorded runs (Node 22.23.5, Windows 11). Runs up to 2026-12-19 20:13 UTC used the uncommitted working tree; later runs say what they ran on. `check:ui -- --no-build` ran against the build from the `verify` run just before it, while a plain `check:ui` builds first:
 
 | Date | Command | Result |
 |---|---|---|
+| 2026-12-22 | Fresh checkout of `main` at `88f53f2` (PR #13 merged), after `npm ci` (Windows, Node 22.24.0): `verify`, `check:ui` (full build), `test:units`, `test:access`, `test:routes`, `test:metadata`, `check:metadata --base c0dead4` | All pass: `check:ui` 297/297 (164 of them Stockroom's); `test:units` 42/42; `test:access` 120/120; `test:routes` 25/25; `test:metadata` 29/29. GitHub Actions on the merged head `42f5a86` ([run](https://github.com/notreallyflash/prototype-playground/actions/runs/51029964325)): the same, plus `test:units` 42/42 on Node 20.11.0 |
+| 2026-12-22 | Local production demo on `88f53f2` with a fresh `.env.local` (`TRAIL_ORIGIN=http://localhost:3000`) | At `localhost`: sign-in, a delivery and a reset work. At `127.0.0.1`: sign-in refused (403). A write with a valid session from `127.0.0.1` or with no `Origin`: 403; from `localhost`: 200. `npm run dev`: writes work from `localhost` with `TRAIL_ORIGIN` set and are refused without it |
+| 2026-12-22 | Fresh checkout of `main` at `c0dead4` (PR #12 merged), after `npm ci` | All pass: `check:ui` 122/122; `test:access` 120/120; `test:routes` 25/25; `test:metadata` 29/29 |
 | 2026-12-21 | M2.3 gate after the final security review and hardening, local (Windows, Node 22): `verify`, `check:ui` (full build), `test:access`, `test:routes`, `test:metadata` | All pass: `check:ui` 64/64; `test:access` 84/84 (units, the access checker, the gate and hardening builds); `test:routes` 24/24; `test:metadata` 13/13. Each hardening fix was shown to be caught when the old behaviour was put back, including the exact old `NODE_ENV` check |
 | 2026-12-17 | `npm run verify` | Passed: metadata OK (1 prototype), lint clean, types OK, production build OK |
 | 2026-12-17 (before 11:40 UTC) | `npm run check:ui` | Historical: passed 44/44, before the six checks below were added. Superseded by the 50/50 runs |
@@ -321,7 +328,8 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 - **P-02:** hosting provider and account, personal or company; preview deploys per PR.
 - **P-03:** decided (D-16, D-17), except rate limiting, which depends on P-02.
 - **P-04:** how og:video is produced and where it's stored.
-- **P-05:** decided (D-20, Stockroom), built after D-19.
+- **P-05:** decided (D-20, Stockroom); built and merged (PR #13).
+- **`AGENTS.md`:** `next dev` (Next 16) writes an untracked `AGENTS.md`. Commit it or add it to `.gitignore`.
 
 ## Later / ideas
 
@@ -340,6 +348,10 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 | 2026-12-17 | Audit fixes: shared discovery (C-09), CLI argument errors, repo hygiene (C-11), icon-only mobile buttons (D-14), gallery transitions (C-10), non-overshooting Randomize (D-12), theme selector with System (D-13), sheet default and drawer exception (D-11), `check:ui` | Claude-assisted, uncommitted | `verify` passed; `check:ui` 50/50 (latest run 2026-12-19; see Verification evidence) |
 | 2026-12-19 | M1 foundation merged into `main`: PR #1, merge commit `d9310d2` (commits `a8ccf69` foundation, `eae20a1` README fresh-machine setup and CLAUDE.md lesson) | Committed by the owner (`a8ccf69`); `eae20a1` and the merge by Claude with the owner's explicit authorisation | `verify` passed; `check:ui` 50/50 at 20:32 UTC; clean clone passed; `main` tree identical to the reviewed PR head |
 | 2026-12-20 | M2.1 CI merged into `main`: PR #3, squash commit `fd9d611` | Claude, with the owner's approval to merge | "Checks" green on the PR head `ba174d7`, whose files are identical to `main` after the merge; negative test failed as intended |
+| 2026-12-21 | M2.2 public routes (PR #6, `159cde9`), M2.3 production gate (PR #8, `4e7b18b`), scope D-18 (PR #7, `82bc6d2`), identity and Stockroom decisions (PR #9, `77774ca`) | Claude, with the owner's approval to merge | CI green on each PR head |
+| 2026-12-22 | Field Notes identity (PR #10, `b5bb34d`) and the Stockroom plan (PR #11, `af43a87`) | Claude, with the owner's approval to merge | CI green on each PR head |
+| 2026-12-22 | Write protection D-21 (PR #12, `c0dead4`) | Claude, with the owner's approval to merge | CI green on `b146a10`; fresh checkout of `main` passed (see Verification evidence) |
+| 2026-12-22 | Stockroom (PR #13, `88f53f2`) | Claude, with the owner's approval to merge | CI green on `42f5a86`; fresh checkout of `main` passed (see Verification evidence) |
 
 ## Change log
 
@@ -362,3 +374,4 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 | 2026-12-21 | Status corrected after the merges: M2.2 (PR #6) and M2.3 (PR #8) marked done; the gate is local only until the C-15 hosting requirements are met | Owner approved (PR #7) |
 | 2026-12-21 | Field Notes identity accepted (D-19, resolves P-01) with its implementation plan; Stockroom accepted as the next prototype (D-20, resolves P-05), after the identity | Owner decided (PR #9) |
 | 2026-12-21 | Field Notes (D-19) implemented on `feat/field-notes`; status only, nothing marked done until the owner reviews and merges it | Awaiting owner review |
+| 2026-12-22 | Status brought up to date after PRs #10–#13: Field Notes, D-21 and Stockroom marked done; M3 items marked partial where checks exist; verification of `main` recorded; `docs/HANDOVER.md` added | Proposed in the handover PR; awaiting owner approval |
