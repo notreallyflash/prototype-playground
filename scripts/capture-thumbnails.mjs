@@ -14,6 +14,8 @@
 // the access gate on and a throwaway session.
 // Elements marked `data-thumbnail-hide` (the site header, mobile control
 // bars) are hidden. Reduced motion is emulated so animated prototypes settle.
+// A prototype that loads its data marks the loading part aria-busy="true";
+// the capture waits for that to clear.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -95,6 +97,12 @@ async function capture(browser, baseUrl, slug, cookie) {
     if (!res || !res.ok()) throw new Error(`${slug}: HTTP ${res?.status()}`);
     await page.addStyleTag({ content: "[data-thumbnail-hide]{display:none!important}" });
     await page.waitForTimeout(SETTLE_MS);
+    await page
+      // Anywhere, hidden too: streamed content waits in a hidden div outside <main> before it is moved in.
+      .waitForFunction(() => !document.querySelector('[aria-busy="true"]'), null, { timeout: 10_000 })
+      .catch(() => {
+        throw new Error(`${slug} (${theme}): still loading (aria-busy) after 10 s`);
+      });
     const file = thumbnailPaths(slug)[theme];
     await page.screenshot({ path: file, type: "webp", quality: 80 });
     await context.close();

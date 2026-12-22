@@ -28,7 +28,7 @@ export function DataNotice({ onReset }: { onReset: () => void }) {
   }
 
   return (
-    <div className="flex flex-col">
+    <div className="flex flex-col" data-thumbnail-hide>
       <div className="flex flex-wrap items-center justify-between gap-x-4">
         <p className="annotation text-muted-foreground">Demo data, shared by everyone signed in. Resets when the server restarts.</p>
         <button
