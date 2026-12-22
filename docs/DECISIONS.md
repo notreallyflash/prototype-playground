@@ -199,6 +199,19 @@ Each entry covers: context, the decision, alternatives considered, reasoning, an
 - **Decision:** as in [proposals/P-05-stockroom.md](proposals/P-05-stockroom.md): the name Stockroom; shared in-memory demo data for signed-in users, clearly documented and labelled as temporary and reset on restart; about `max-w-5xl` where needed, with tables on desktop and cards on phones; every stock change is a movement with a reason; every API route checks access; the prototype stays self-contained.
 - **Alternatives:** per-browser data in `localStorage` (leaves the API with nothing real to protect); a prototype that extends Motion Tuner (doesn't test independence).
 - **Trade-offs:** Everyone signed in shares one data set, and it resets when the server restarts.
+- **Amended (Owner, 2026-12-22), for the implementation plan [proposals/P-05-stockroom-plan.md](proposals/P-05-stockroom-plan.md):**
+  - Status colours follow D-19, which takes precedence over P-05: status words and small shapes; the signal colour (Blaze) is never a status colour; red (the `destructive` token) only for "Out".
+  - Prices in GBP only (integer pence, `en-GB` formatting); no multi-currency support.
+  - Node 20.11 stays the minimum. Pure business logic is written as JavaScript modules (checked JSDoc) so its unit tests run on Node 20.11; the runtime requirement is not raised for TypeScript tests.
+  - Not started: waits for the owner's go-ahead on the revised plan.
+
+### D-21: State-changing API requests must come from TRAIL_ORIGIN exactly
+- **Status:** Accepted (Owner, 2026-12-22). Not implemented: delivered as its own PR before Stockroom (plan §5a).
+- **Decision:** every `POST`, `PUT`, `PATCH` and `DELETE` API request must carry an `Origin` header exactly equal to the configured `TRAIL_ORIGIN`. Missing, `null`, malformed and mismatched origins are refused (403), sibling subdomains included, and so is a cross-site `Sec-Fetch-Site`. `Host` and forwarded headers are never a substitute: with `TRAIL_ORIGIN` unset, every write is refused. `GET`, `HEAD` and `OPTIONS` are unaffected. A new guard, `apiWriteDenied(request)`, checks the origin and then the session, and `check:access` requires it as the first statement of every write handler. Tests cover allowed, external, sibling-subdomain and missing origins.
+- **Why:** the session cookie is `SameSite=Lax`, which stops cross-site writes but not writes from another origin on the same site (a sibling subdomain, once hosted). Stockroom adds the first API that changes data.
+- **Open point:** whether the sign-in and sign-out routes, which already check `Origin` more loosely when `TRAIL_ORIGIN` is unset, move to the same rule now (plan §5a, scope note).
+- **Alternatives:** relying on `SameSite=Lax` and a JSON content type (leaves sibling origins open); checking `Sec-Fetch-Site` alone (not sent by every client); deriving the origin from `Host` locally (rejected by the owner: a client controls it).
+- **Trade-offs:** a local production server needs `TRAIL_ORIGIN` set to accept writes, and `npm run dev` does too for Stockroom's writes.
 
 ---
 
