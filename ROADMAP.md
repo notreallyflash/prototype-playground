@@ -29,7 +29,7 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 
 **Must work**
 - The app runs locally and builds for production.
-- The visual identity and shared tokens are in place: currently placeholders; Field Notes accepted (D-19), not yet applied.
+- The visual identity and shared tokens are in place: Field Notes (D-19) implemented on `feat/field-notes`, awaiting the owner's review.
 - A gallery with metadata, search and tags.
 - One polished, independently reachable prototype with controls: Motion Tuner (D-01).
 - Light and dark themes, plus mobile testing.
@@ -48,7 +48,7 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 - Every P0 item is Done and has been reviewed by the owner, and the owner has signed off the demo.
 
 **Dependencies and risks**
-- Until Field Notes (D-19) is implemented, the demo runs on placeholder tokens.
+- Until the Field Notes PR (D-19) is merged, main runs on placeholder tokens.
 - With only one prototype, the gallery looks thin in the demo.
 
 **Can be deferred without hurting the core**
@@ -73,7 +73,7 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 | Mobile pass at 375px: tap targets ≥ 44px, no horizontal overflow | R33 | P0 | Done | `check:ui` at 375px and 1280px; real-device check still open (M3) |
 | Root `CLAUDE.md` with brief sections 2 and 3, adapted to the project's git workflow | R24, R45, D-04 | P0 | Done* | Reviewed against the brief on 2026-12-17; no automated check possible |
 | Repo hygiene: default favicon and boilerplate removed, `.gitattributes` (LF), `.env.example` allowed, unused `tw-animate-css` removed | C-11 | P1 | Done | `npm run verify`; `git ls-files --eol` |
-| Visual identity approved and applied (type, accent, ratio) | D-19 | P0 | Approved; implementation planned | Field Notes accepted (D-19); plan in `docs/design/FIELD_NOTES_PLAN.md`; placeholder tokens still in use |
+| Visual identity approved and applied (type, accent, ratio) | D-19 | P0 | Implemented; awaiting review | Field Notes on `feat/field-notes` (D-19): check:ui identity checks in both themes at 375 and 1280 px, number leak test in test:routes; not merged |
 | Owner review of the foundation | — | P0 | Not started | — |
 
 ### M2: access, sharing, CI (Mon 21 – Tue 22 Dec 2026)
@@ -361,3 +361,4 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 | 2026-12-21 | Scope decision D-18 recorded; platform research added under `docs/future/` as outside the assignment; `docs/SCOPE.md` added; no requirement changed | Owner decided (D-18) |
 | 2026-12-21 | Status corrected after the merges: M2.2 (PR #6) and M2.3 (PR #8) marked done; the gate is local only until the C-15 hosting requirements are met | Owner approved (PR #7) |
 | 2026-12-21 | Field Notes identity accepted (D-19, resolves P-01) with its implementation plan; Stockroom accepted as the next prototype (D-20, resolves P-05), after the identity | Owner decided (PR #9) |
+| 2026-12-21 | Field Notes (D-19) implemented on `feat/field-notes`; status only, nothing marked done until the owner reviews and merges it | Awaiting owner review |

@@ -27,6 +27,9 @@ describe("production builds", { concurrency: true }, () => {
     app.prototype("pub-two", true);
     app.prototype("priv-one", false);
     app.prototype("priv-two", false);
+    // Unusual numbers, so a leak can't be a coincidence.
+    const NUMBERS = { "pub-one": 7301, "pub-two": 7302, "priv-one": 7303, "priv-two": 7304 };
+    app.entryNumbers(NUMBERS);
     await app.build();
     const entry = (slug) => path.join(app.dist, "server", "app", "p", slug, "page.js");
 
@@ -66,11 +69,34 @@ describe("production builds", { concurrency: true }, () => {
       await t.test("public pages work without Trail's header; the gallery lists everything", async () => {
         const page = await get("/p/pub-one");
         assert.equal(page.status, 200);
-        assert.doesNotMatch(page.text, /internal/);
+        assert.doesNotMatch(page.text, /Experiments/);
         const gallery = await get("/", {}, { signedIn: true });
         for (const slug of ["pub-one", "pub-two", "priv-one", "priv-two"]) {
           assert.match(gallery.text, new RegExp(`/prototypes/${slug}`));
         }
+      });
+
+      await t.test("entry numbers: shown signed in, never in a public page, its router data or its title (D-19)", async () => {
+        const leak = /730[1-4]|№|data-entry-number|Entry \d/;
+        for (const slug of ["pub-one", "pub-two"]) {
+          for (const headers of [{}, { RSC: "1" }, { RSC: "1", "Next-Router-Prefetch": "1" }]) {
+            // Next 16 sends RSC requests without its _rsc cache-busting
+            // parameter to the URL with it; follow that once, like the router.
+            let res = await get(`/p/${slug}`, headers);
+            if (res.status === 307) res = await get(res.headers.get("location"), headers);
+            assert.equal(res.status, 200, `${slug} ${JSON.stringify(headers)}`);
+            assert.doesNotMatch(res.text, leak, `${slug} ${JSON.stringify(headers)}`);
+          }
+          const title = /<title>([^<]*)<\/title>/.exec((await get(`/p/${slug}`)).text)?.[1] ?? "";
+          assert.doesNotMatch(title, /\d{3}|№/);
+        }
+        for (const url of ["/p/priv-one", "/p/no-such-one"]) assert.doesNotMatch((await get(url)).text, leak, url);
+        // Control: the same numbers are there for signed-in visitors.
+        const gallery = await get("/", {}, { signedIn: true });
+        for (const n of Object.values(NUMBERS)) assert.match(gallery.text, new RegExp(String(n)));
+        const internal = await get("/prototypes/pub-one", {}, { signedIn: true });
+        assert.match(internal.text, /data-entry-number/);
+        assert.match(internal.text, /7301/);
       });
 
       await t.test("private and unknown slugs give the same 404", async () => {

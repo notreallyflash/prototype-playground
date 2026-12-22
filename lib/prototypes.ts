@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { notFound } from "next/navigation";
 import { requireAccess } from "@/lib/access/server";
+import { readRegister } from "@/lib/entry-numbers.mjs";
 import type { PrototypeMetadata } from "@/lib/metadata.mjs";
 import {
   discoverPrototypes,
@@ -18,6 +19,13 @@ export type Prototype = PrototypeMetadata & {
   slug: string;
   thumbnails: { light: string; dark: string } | null;
 };
+
+/**
+ * A prototype as the signed-in gallery sees it: with its permanent entry
+ * number (D-19), or null if it has none yet (`check:metadata` fails then).
+ * Public code paths use Prototype, which has no number.
+ */
+export type GalleryPrototype = Prototype & { entry: number | null };
 
 const ROOT = process.cwd();
 
@@ -61,14 +69,22 @@ function readPrototypes(): Prototype[] {
     .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
 }
 
-/** Every prototype, for signed-in visitors only (private data). */
-export async function getPrototypes(): Promise<Prototype[]> {
+/**
+ * Every prototype, for signed-in visitors only (private data). The only
+ * reader of the entry-number register: the public functions below never
+ * read it, so nothing public can carry a number.
+ */
+export async function getPrototypes(): Promise<GalleryPrototype[]> {
   await requireAccess();
-  return readPrototypes();
+  const { entries } = readRegister(ROOT);
+  return readPrototypes().map((p) => ({
+    ...p,
+    entry: Object.hasOwn(entries, p.slug) ? entries[p.slug] : null,
+  }));
 }
 
 /** Single lookup by slug, for signed-in visitors only. */
-export async function getPrototype(slug: string): Promise<Prototype | undefined> {
+export async function getPrototype(slug: string): Promise<GalleryPrototype | undefined> {
   return (await getPrototypes()).find((p) => p.slug === slug);
 }
 

@@ -24,6 +24,7 @@ npm run check:access             fail if a page or API route lacks its own acces
 npm run test:access              gate tests: units, plus leak tests on real fixture builds (about a minute)
 npm run check:ui                 browser checks on a production build (add -- --no-build to reuse the last build)
 npm run touch -- <slug>          bump updatedAt for a prototype
+npm run number -- <slug>         give a new prototype its permanent entry number (also --retire <slug>, --rename <old> <new>)
 npm run routes                   write app/p from metadata.json (dev and build run it too)
 npm run check:routes             fail if app/p is out of date
 npm run test:routes              public route tests, with real builds of fixtures (about 30 s)
@@ -74,10 +75,10 @@ idea (owner) → agent creates app/prototypes/<slug>/ → Trail discovers metada
             → gallery card + /prototypes/<slug> → checks → PR → owner reviews and merges
 ```
 
-There is nothing to register: the folder is the prototype, and deleting the folder removes it.
+The folder is the prototype. The one thing to register is its permanent entry number (D-19), which `check:metadata` requires: `npm run number -- <slug>` when it is added, `npm run number -- --retire <slug>` when its folder is deleted, `--rename <old> <new>` when its slug changes. Never edit `lib/entry-numbers.json` by hand: numbers are never changed or reused. A renamed prototype's old slug can't be numbered again in the same PR.
 
 1. Pick a kebab-case slug and create `app/prototypes/<slug>/`. Every folder there must be a valid prototype: a non-kebab name, a missing `metadata.json` or invalid metadata fails the build. Next's reserved folders (`_private`, `(group)`, `[dynamic]`) are skipped.
-2. Add `metadata.json` (exact shape below), `prototype.tsx`, `page.tsx` (see "Entry point") and `HOW_IT_WORKS.md`, plus any assets the prototype imports.
+2. Add `metadata.json` (exact shape below), `prototype.tsx`, `page.tsx` (see "Entry point") and `HOW_IT_WORKS.md`, plus any assets the prototype imports. Then run `npm run number -- <slug>`.
 3. Split the code as described under "Self-contained and decomposed".
 4. If it has tunable parameters, use `ControlPanelLayout` + `SliderControl` + `usePersistentState`.
 5. Check it at 375px and at desktop width, in light and dark.
@@ -125,8 +126,8 @@ export default function MyPrototype({ header }: PrototypeProps) {
 }
 ```
 
-- `page.tsx` is the internal page at `/prototypes/<slug>`. Both its `generateMetadata` and the page call `await requireAccess()` first, then set the title and description from `metadata.json` and render `<Prototype header={<SiteHeader title={meta.title} />} />`. Copy Motion Tuner's. Never use a `metadata` export there: titles are private too. `npm run check:access` enforces this.
-- The public page at `/p/<slug>` renders `<Prototype />` with no header, because the header links to the private gallery. The prototype must look right without it.
+- `page.tsx` is the internal page at `/prototypes/<slug>`. Both its `generateMetadata` and the page call `await requireAccess()` first, then set the title and description from `metadata.json` and render `<Prototype header={<PrototypeHeader slug="<slug>" />} />`, which shows the back link, the entry number and the title. Copy Motion Tuner's. Never use a `metadata` export there: titles are private too. `npm run check:access` enforces this.
+- The public page at `/p/<slug>` renders `<Prototype />` with no header, because the header links to the private gallery and shows the private entry number. The prototype must look right without it. Nothing public may read `lib/entry-numbers.json`; `test:routes` checks that no number reaches a public page.
 - Put nothing the prototype needs in `page.tsx`: the public page never loads it.
 
 ### Documentation
@@ -152,6 +153,12 @@ Every prototype has a `HOW_IT_WORKS.md`, kept current with every change. It cont
 - Always use the shared components and design tokens: `bg-background`, `text-foreground`, `bg-card`, `bg-muted`, `text-muted-foreground`, `bg-primary`, `border-border`, `stroke-primary`, and so on.
 - Never hardcode colours: no `bg-black`, hex values or inline colour styles.
 - Install shadcn components only when a prototype needs one: `npx shadcn@latest add <name>`. Remove any you stop using.
+- Trail's identity is Field Notes (D-19, `docs/design/IDENTITY.md`): warm ink and paper, one signal colour (Blaze), three typefaces.
+  - **Signal** (`bg-signal`, `text-signal`, `border-signal`, Button `variant="signal"`) marks selection, focus, the entry marker and "new" only, at most one signal action per screen (e.g. Randomize). Never decoration, never status.
+  - **Type:** `font-display` (Bricolage Grotesque) for headings and titles, the default sans (Instrument Sans) for text and controls, the `annotation` utility (JetBrains Mono, small, tabular) for numbers, dates, values and tags.
+  - **Focus:** one style everywhere, the global 2px signal outline on `:focus-visible`. Don't add `focus-visible:ring-*` or `outline-none`; use `outline-hidden` only where something else shows focus.
+  - **States:** hover always has an `active:` twin; selected uses the double signal border (as the tag chips); disabled uses `bg-muted text-muted-foreground`, never opacity alone.
+  - A prototype's stage may have its own look through its own scoped tokens (Purple Piano keeps its purple); Trail's chrome around it (header, control panel) stays Field Notes.
 - **Check the actual component source in `components/ui/` before assuming a prop exists.** These are Base UI components, not Radix:
   - Use the `render` prop, not `asChild`.
   - `Slider` takes and returns arrays. Pass `value={[n]}`; a bare number renders two thumbs.
@@ -301,4 +308,13 @@ Add these only when a prototype needs them, installed at the repo root:
 - Next.js keeps any `X-Forwarded-For`, `X-Forwarded-Host` and `X-Forwarded-Proto` a client sends (it only fills in a missing `X-Forwarded-For`). On a server without a proxy, a rate limit keyed on the forwarded address lets anyone lock out anyone. Use a configured trusted header, and a configured origin (`TRAIL_ORIGIN`) for anything security-related.
 - A background `( … ) &` inside a backgrounded Bash call is killed when the outer shell exits. Run a mutation test in the foreground, with a `trap` that restores the files.
 - `next start` keeps any `NODE_ENV` it is given (it only warns), so a check of `NODE_ENV` at runtime is not a build check: a production build started with `NODE_ENV=development` served everything. Next replaces `process.env.NODE_ENV` in compiled code (even `process.env["NODE_" + "ENV"]`), but not through an alias such as `env.NODE_ENV`. When writing a negative test for this, put back the exact old code: a near copy may be compiled away and prove nothing.
+- A focus outline on a visually hidden element is never seen. Base UI's `Slider` focuses a clipped `<input>`, so the outline goes on the thumb with `has-[:focus-visible]:`. Check focus by what is visible, not by the focused element's styles.
+- `transition-colors` fades `outline-color` too, from the element's text colour. Wait for `getAnimations()` to finish before measuring a focus outline, or a selected (inverted) button reads 1:1.
+- "№" (U+2116) is not in JetBrains Mono's latin subset; it fell back to another font with no error. Load the cyrillic subset too, and check `document.fonts` covers a glyph you rely on.
+- Contrast read while a theme transition runs is wrong. Measure with `reducedMotion: "reduce"` and after the theme settles, from computed colours composited over what's behind (`scripts/lib/identity-checks.mjs`).
+- Tailwind only sees whole class names in source. `border-[${tint}]` generates nothing; write each class out literally.
+- `Date.now()` in a server component fails lint as impure. Read it in a small named helper (`requestTime()` in `app/page.tsx`).
+- With the gate on, a file route such as `app/icon.svg` answers 401 to a signed-out visitor, so the sign-in page has no favicon. The favicon is a data URL in the root layout's metadata, which needs no gate change.
+- A 404 that reads the session becomes dynamic, and Next puts random IDs in each response, so private and unknown addresses no longer give byte-identical pages. Keep `app/not-found.tsx` static.
+- Next 16 answers an RSC request without its `_rsc` cache-busting parameter with a 307 to the URL with it. A test that fetches RSC data must follow it, or it checks an empty body.
 - Next rewrites a redirect's `Location`: same-origin becomes relative, and a loopback one becomes `localhost` when `X-Forwarded-Proto` disagrees. Test where a redirect leads (its host stays on this computer or `TRAIL_ORIGIN`), not its exact text.

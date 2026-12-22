@@ -18,6 +18,7 @@
     "test:access": "node --test scripts/access.test.mjs scripts/check-access.test.mjs scripts/access-gate.build.test.mjs scripts/access-hardening.build.test.mjs",
     "password": "node scripts/hash-password.mjs",
     "touch": "node scripts/touch-prototype.mjs",
+    "number": "node scripts/number-prototype.mjs",
     "thumbnails": "node scripts/capture-thumbnails.mjs",
     "verify": "npm run check:metadata && npm run check:routes && npm run check:access && npm run lint && npm run typecheck && npm run build",
     "check:ui": "node scripts/check-ui.mjs"

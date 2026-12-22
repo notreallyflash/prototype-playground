@@ -78,13 +78,20 @@ export function Client() {
     put("prototype.tsx", `import type { PrototypeProps } from "@/lib/prototype-props";
 import { Client } from "./client";
 export default function Prototype({ header }: PrototypeProps) { return <>{header}<main><p>${mark}_SERVER</p><Client /></main></>; }`);
-    // Like a real page: both check access themselves (lib/access/server.ts).
+    // Like a real page: both check access themselves (lib/access/server.ts),
+    // and the private header reads the title and entry number itself.
     put("page.tsx", `import type { Metadata } from "next";
+import { PrototypeHeader } from "@/components/prototype-header";
 import { requireAccess } from "@/lib/access/server";
 import meta from "./metadata.json";
 import Prototype from "./prototype";
 export async function generateMetadata(): Promise<Metadata> { await requireAccess(); return { title: meta.title }; }
-export default async function Page() { await requireAccess(); return <Prototype header="internal" />; }`);
+export default async function Page() { await requireAccess(); return <Prototype header={<PrototypeHeader slug="${slug}" />} />; }`);
+  }
+  /** The entry-number register, with the given numbers (D-19). */
+  entryNumbers(entries) {
+    const next = Math.max(0, ...Object.values(entries)) + 1;
+    this.write("lib/entry-numbers.json", JSON.stringify({ next, entries, retired: {} }, null, 2));
   }
   /** A prototype's own protected API route, returning its data marker. */
   api(slug) {

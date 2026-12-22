@@ -177,7 +177,7 @@ Each entry covers: context, the decision, alternatives considered, reasoning, an
 - **Trade-offs:** Non-technical colleagues can't create prototypes themselves. Each new prototype still needs a developer with a coding agent.
 
 ### D-19: Trail's identity is Field Notes
-- **Status:** Accepted (Owner, 2026-12-21). Resolves P-01. Not implemented yet; the plan is [design/FIELD_NOTES_PLAN.md](design/FIELD_NOTES_PLAN.md).
+- **Status:** Accepted (Owner, 2026-12-21). Resolves P-01. Implemented on `feat/field-notes` (2026-12-21), awaiting the owner's review; the plan is [design/FIELD_NOTES_PLAN.md](design/FIELD_NOTES_PLAN.md).
 - **Decision:**
   - The Field Notes direction in [design/IDENTITY.md](design/IDENTITY.md): Trail as a field notebook, distinctive and consistent on every screen, stepping back when a prototype is open.
   - Blaze is the signal colour (Moss is not used): `oklch(0.76 0.155 55)` on ink, `oklch(0.52 0.15 42)` on paper. It marks selection, focus, the entry marker and "new" only.
@@ -186,6 +186,13 @@ Each entry covers: context, the decision, alternatives considered, reasoning, an
   - Permanent entry numbers in the private gallery, from a committed register (`lib/entry-numbers.json`): assigned once, never changed or reused, checked against the base branch. Never shown on public pages, so the size of the private collection doesn't leak.
 - **Alternatives:** Moss as the signal (reads as "success", which Stockroom needs); Geist for body text (one family fewer, but keeps the default look); numbers computed from `createdAt` (not stable).
 - **Trade-offs:** Three font families instead of two. A register file to maintain, with a script and a check so nobody edits it by hand.
+- **Implementation notes** (where the build differs from the plan):
+  - The favicon is a data URL in the root layout's metadata, not `app/icon.svg`: with the gate on, a file route answers 401 signed out, and changing the gate's allowlist is a security decision.
+  - JetBrains Mono loads its cyrillic subset as well as latin, because "№" is only there (about 10 KB more).
+  - The 404 (`app/not-found.tsx`) is static and the same for everyone: it doesn't read the session, so private and unknown addresses stay byte-identical. Its link goes to the root, not to "Experiments". `check:access` treats not-found pages as open and forbids private imports there.
+  - On phones the prototype header shows the back arrow and the title, not the entry number, so the title fits; the number shows from `sm:` up and on every gallery card.
+  - Motion Tuner's preset buttons dropped their own 50% signal ring (2.2–2.95:1, hidden in forced colours) for the shared outline, and slider thumbs now show it too. Its page uses `PrototypeHeader`. Both are prototype-folder changes, so its `updatedAt` was bumped; at rest it looks the same, so its thumbnails stand.
+  - `check:metadata` holds a slug to its number: a slug in the base and the branch keeps its number, and a retired entry stays retired under its slug. So a renamed prototype's old slug can't be numbered again in the same PR.
 
 ### D-20: Stockroom is the next major prototype
 - **Status:** Accepted (Owner, 2026-12-21). Resolves P-05. Not started: built after D-19 is implemented and validated.

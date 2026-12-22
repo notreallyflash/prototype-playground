@@ -27,7 +27,7 @@ export function ThemeSelector() {
     <div
       role="group"
       aria-label="Theme"
-      className="flex items-center rounded-lg border p-0.5"
+      className="flex items-center rounded-xl border p-0.5"
     >
       {OPTIONS.map(({ value, label, Icon }) => {
         const selected = current === value;
@@ -40,10 +40,10 @@ export function ThemeSelector() {
             title={label}
             onClick={() => setTheme(value)}
             className={cn(
-              "flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+              "flex size-11 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-200 ease-out-quart",
               selected
                 ? "bg-muted text-foreground"
-                : "hover:text-foreground active:bg-muted",
+                : "hover:bg-muted/60 hover:text-foreground active:bg-muted/60 active:text-foreground",
             )}
           >
             <Icon className="size-4" />
