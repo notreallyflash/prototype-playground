@@ -1,6 +1,6 @@
 # Trail handover
 
-The state of Trail on **22 December 2026**, at `main` = `88f53f2` (PR #13 merged). This document is for whoever runs, demonstrates or continues Trail. It separates what is **done**, what is **limited**, and what is **future hosting work**. The full requirement register and its evidence are in [ROADMAP.md](../ROADMAP.md); the reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
+The state of Trail on **22 December 2026**, at `main` = `277bbce` (PR #16 merged). This document is for whoever runs, demonstrates or continues Trail. It separates what is **done**, what is **limited**, and what is **future hosting work**. The full requirement register and its evidence are in [ROADMAP.md](../ROADMAP.md); the reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 
 ![The gallery, dark, 1280px](handover/gallery-1280-dark.webp)
 
@@ -35,20 +35,20 @@ Merged into `main` through pull requests, with the owner's approval. From PR #3 
 
 In terms of the brief: the gallery, thumbnail workflow, metadata rules, CLAUDE.md, the example prototype, themes, mobile rules, the production gate, public routes and CI are **done**. A second, independent prototype (Stockroom) is **done**. The exceptions are listed in sections 5 and 6.
 
-### Verification of `main` (`88f53f2`)
+### Verification of `main` (`277bbce`)
 
 On a fresh checkout of `main`, after `npm ci` (Windows 11, Node 22.24.0, Chromium 160):
 
 | Command | Result |
 |---|---|
 | `npm run verify` (metadata, routes, access check, lint, typecheck, build) | passed |
-| `npm run check:ui` | 297/297 |
+| `npm run check:ui` | 309/309 |
 | `npm run test:units` | 42/42 |
 | `npm run test:access` | 120/120 |
 | `npm run test:routes` | 25/25 |
 | `npm run test:metadata` | 29/29 |
 
-GitHub Actions on the merged head [`42f5a86`](https://github.com/notreallyflash/prototype-playground/actions/runs/51029964325) passed the same suite on Ubuntu, plus the unit tests on **Node 20.11.0** (42/42), the minimum version.
+GitHub Actions passed the same suite on Ubuntu for PR #16's head `7bf5df5` ([run](https://github.com/notreallyflash/prototype-playground/actions/runs/51150960764)), whose tree `main` has unchanged, plus the unit tests on **Node 20.11.0** (42/42), the minimum version.
 
 ## 3. Running it locally
 
@@ -141,10 +141,9 @@ Other screens: [the list on a phone](handover/stockroom-list-375-light.webp), [t
 - **The address must match `TRAIL_ORIGIN` exactly** (section 3). The wrong address gives a plain JSON 403, not a friendly page.
 - **Not hosted, and the gate is local only.** The leak tests pass locally and in CI, not yet on a host.
 - **Sign-in rate limits are in memory.** One instance only; a sustained flood makes sign-in fail for everyone until edge rate limiting exists (C-15).
-- **Testing is automated and emulated.** It runs in headless Chromium at 375 and 1280px. There is no real-device check, no Safari/WebKit, no axe scan and no screen-reader pass yet. `check:ui` does cover keyboard focus, contrast, tap targets, overflow and accessible names.
+- **Testing is automated and emulated.** `check:ui` runs in headless Chromium at 375 and 1280px. An emulated mobile QA (2026-12-22) added 320–412px with touch, an axe scan and a keyboard-only walkthrough. Its findings were fixed in PR #16, and the gallery card names were kept (C-17). There is **no physical-device check (Android or iOS Safari), no Safari/WebKit at all and no screen-reader pass yet**. Emulation is not equivalent to them.
 - **Public sharing is incomplete.** og:image is not started; og:video is deferred (still mandatory, R22). Nothing is public yet.
 - **CI is not a required check on `main`** (the GitHub plan doesn't allow it). The rule is manual: merge only on green (D-15).
-- **`npm run dev` writes an untracked `AGENTS.md`** (Next 16 behaviour). It isn't part of the project; decide whether to commit it or ignore it.
 
 ## 6. Future hosting work
 
@@ -164,6 +163,5 @@ None of this is started. Hosting waits for the owner's decision on a provider an
 | Review and approve this handover and the ROADMAP update | Owner | This pull request |
 | Sign off the M1 foundation (ROADMAP) | Owner | Not yet recorded |
 | Real-device check, both themes, on a phone (R33) | Owner, with Claude | `npm run start:lan` on a trusted network |
-| Accessibility pass: axe scan and a screen-reader spot check | Claude, on request | Keyboard focus and contrast are already checked |
-| `AGENTS.md` from `next dev`: commit or ignore | Owner | Section 5 |
+| Screen-reader spot check (TalkBack, VoiceOver) | Owner, with Claude | The axe scan and keyboard walkthrough are done (emulated, PR #16) |
 | Hosting (P-02) and og:video production (P-04) | Owner | Section 6 |

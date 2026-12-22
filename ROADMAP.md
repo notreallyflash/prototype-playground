@@ -3,7 +3,7 @@
 The central tracker for Trail: milestones, requirements, priorities, dependencies, acceptance criteria, completed work and deferred items. **Changes need the owner's approval.**
 
 - **Sources:** the original brief ("Designers, you need a prototype playground"), especially its section 5 (Definition of Done), and the decisions in [docs/DECISIONS.md](docs/DECISIONS.md) (`D-` accepted, `C-` proposed, `P-` pending).
-- **Last updated:** 2026-12-22 (Field Notes, write protection D-21 and Stockroom merged; `main` = `88f53f2`; handover document added). Current state in one place: [docs/HANDOVER.md](docs/HANDOVER.md).
+- **Last updated:** 2026-12-22 (Field Notes, write protection D-21 and Stockroom merged; handover document added; emulated mobile QA done and its corrections merged in PR #16; `main` = `277bbce`). Current state in one place: [docs/HANDOVER.md](docs/HANDOVER.md).
 
 ## Legend
 
@@ -171,9 +171,9 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 | Item | Ref | Pri | Status |
 |---|---|---|---|
 | Unit tests for pure logic (`easing.ts`, `components/gallery/filter.ts`, `lib/metadata.mjs`) | A5 | P1 | Partial: `npm run test:units` exists and covers Stockroom's logic (42 tests, CI on Node 22 and 20.11); the files listed here have none yet |
-| Real-device phone check (both themes) | R33 | P0 | Not started |
+| Real-device phone check (both themes) | R33 | P0 | Not started on a physical phone (Android or iOS Safari). Emulated mobile QA on 2026-12-22, in Chromium with touch at 320, 360, 375 and 412px plus 1280px, light and dark: 532/532 after PR #16. It covered an axe-core scan (0 violations; the gallery-card finding is accepted as C-17), a keyboard-only walkthrough, touch workflows, reduced motion and console errors. Emulation is not equivalent; WebKit was not tested |
 | Security review against D-06 | D-06 | P0 | Not started |
-| Accessibility check (axe, keyboard, screen reader) | A | P1 | Partial: `check:ui` checks keyboard focus outlines, text contrast, accessible names, 44px targets and status contrast; no axe scan or screen-reader pass yet |
+| Accessibility check (axe, keyboard, screen reader) | A | P1 | Partial: axe scan and keyboard-only walkthrough done (emulated, 2026-12-22). Their findings were fixed in PR #16: a Motion Tuner `<h1>`, interrupted view transitions, and the slider's hit area. Gallery card names were kept and recorded as C-17. `check:ui` checks one `<h1>` per prototype page, focus outlines, contrast, accessible names and 44px targets. **No screen-reader pass yet** (TalkBack, VoiceOver) |
 | `docs/HANDOVER.md` | A | P0 | Drafted (2026-12-22), awaiting the owner's sign-off; it includes the verification of `main` and a demonstration walkthrough |
 | `docs/TESTING.md`, contribution guidance | A | P1 / P2 | Not started; verification is recorded below and in the handover |
 | End-to-end workflow demo (prompt → prototype → checks → owner commit) | R24 | P0 | Not started |
@@ -218,7 +218,7 @@ This covers everything the brief requires or suggests, plus our additions. Rules
 | R30 | Clean and minimal by default | E | M1 | Done* |
 | R31 | Control panel with Randomize and Reset; side panel on desktop, bottom sheet on mobile | E | M1 | Done: the sheet is the shared default; Motion Tuner uses an in-flow drawer as a recorded exception (D-11) |
 | R32 | Schema-driven control library | S | — | Not doing for now (D-02) |
-| R33 | Mobile first: 375px, 44px targets, icon-only buttons below `sm:`, no hover-only interactions, wrapping code, modal prev/next | E | M1/M3 | Done for 375px, targets and icon-only (`check:ui`, D-14); real device in M3 |
+| R33 | Mobile first: 375px, 44px targets, icon-only buttons below `sm:`, no hover-only interactions, wrapping code, modal prev/next | E | M1/M3 | Done for 375px, targets and icon-only (`check:ui`, D-14); emulated at 320–412px with touch (2026-12-22); physical device in M3, not yet performed |
 | R34 | `useTheme` only when behaviour must change by theme | E | M1 | In CLAUDE.md* |
 | R35 | Motion: height animations, decelerating curves, reduced motion, check animations actually run | E | M1 | Done (`check:ui`: drawer, gallery view transitions, reduced motion; C-10) |
 | R36 | AI-backed prototypes: server-side calls, defensive JSON parsing, try/catch with status codes | E | — | In CLAUDE.md*; untested (no AI prototype yet) |
@@ -279,6 +279,9 @@ Recorded runs (Node 22.23.5, Windows 11). Runs up to 2026-12-19 20:13 UTC used t
 | 2026-12-20 (10:01 UTC) | GitHub Actions on PR #3, `fa7bdfc` ([run](https://github.com/notreallyflash/prototype-playground/actions/runs/50610579923)), Ubuntu 24.04 | Passed, every step: 13/13 metadata tests, verify OK, 50/50 `check:ui` |
 | 2026-12-20 (10:02 UTC) | Negative test on GitHub, `bea704b` ([run](https://github.com/notreallyflash/prototype-playground/actions/runs/50610819487)): a temporary Motion Tuner edit without a new `updatedAt` | Failed as intended, at "Metadata, compared with the base branch", naming `motion-tuner` |
 | 2026-12-20 (10:04 UTC) | Edit reverted, `8689aea` ([run](https://github.com/notreallyflash/prototype-playground/actions/runs/50610896253)) | Passed, every step; files identical to `fa7bdfc` |
+| 2026-12-22 | Emulated mobile QA of `82afdc9` (scratch Playwright script, not in the repo): Chromium device emulation with touch at 320/360/375/412px and 1280px, both themes, plus axe-core 4.14.1 (already installed, via eslint-plugin-jsx-a11y) | 528 checks. Four findings (F1–F4); the remaining failures were errors in the script, each investigated |
+| 2026-12-22 | PR #16 (`7bf5df5`, merged as `277bbce`): F2–F4 fixed, F1 recorded as C-17, `check:ui` checks for each, and the W6 test race fixed | Each new check was shown to fail on the old code. W6 alone 40/40, then `check:ui` five consecutive runs at 309/309. CI green on `7bf5df5`. Emulated QA on the branch: 532/532 |
+| 2026-12-22 | Fresh clone of `main` at `277bbce`: `npm ci`, `check:metadata --base 82afdc9`, `verify`, `check:ui`, `test:units`, `test:access`, `test:routes`, `test:metadata` | All pass: 526 packages, 0 vulnerabilities; `check:ui` 309/309; 42/42, 120/120, 25/25, 29/29. Working tree clean afterwards, no `AGENTS.md` |
 
 **The six checks added since the earlier 44/44 run** (same date; superseded by the 50/50 run at 11:54 UTC):
 - **Theme selector (+3):**
