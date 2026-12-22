@@ -24,6 +24,11 @@ const OPEN = {
 };
 
 const HTTP_METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]);
+/** Handlers that change state: they must check the origin first (D-21). */
+const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+/** The sign-in routes: each re-exports one handler, which starts with authWriteDenied. */
+const AUTH_ROUTES = { "app/api/auth/login/route.ts": "signIn", "app/api/auth/logout/route.ts": "signOut" };
+const AUTH_MODULE = "lib/access/auth-routes.ts";
 const CODE = /\.(tsx?|jsx?|mjs)$/;
 /** Next's metadata routes, written as code: served as their own URLs. */
 const METADATA_ROUTES = new Set(["opengraph-image", "twitter-image", "icon", "apple-icon", "sitemap", "robots", "manifest"]);
@@ -140,16 +145,42 @@ function isHasAccessGuard(statement) {
 }
 
 /** `const denied = await apiAccessDenied(); if (denied) return denied;` */
-function startsWithApiGuard(fn) {
+/**
+ * `const denied = await <guard>(<arg>); if (denied) return denied;` as the
+ * first two statements. With `withRequest`, the guard's only argument must
+ * be the function's own first parameter (the request).
+ */
+function startsWithGuard(fn, guard, withRequest = false) {
   const [first, second] = statementsOf(fn);
   if (!first || !second || !ts.isVariableStatement(first)) return false;
   const [d] = first.declarationList.declarations;
-  if (!d || !ts.isIdentifier(d.name) || !ts.isAwaitExpression(unwrap(d.initializer)) || callName(d.initializer) !== "apiAccessDenied") return false;
+  if (!d || !ts.isIdentifier(d.name) || !ts.isAwaitExpression(unwrap(d.initializer)) || callName(d.initializer) !== guard) return false;
+  const call = unwrap(unwrap(d.initializer).expression);
+  if (withRequest) {
+    const param = fn.parameters?.[0]?.name;
+    const [arg, ...rest] = call.arguments;
+    if (!param || !ts.isIdentifier(param) || !arg || rest.length > 0 || !ts.isIdentifier(unwrap(arg)) || unwrap(arg).text !== param.text) return false;
+  }
   const name = d.name.text;
   const test = unwrap(second.expression);
   if (!ts.isIfStatement(second) || !ts.isIdentifier(test) || test.text !== name) return false;
   const leaves = ts.isBlock(second.thenStatement) ? [...second.thenStatement.statements] : [second.thenStatement];
   return leaves.some((s) => ts.isReturnStatement(s) && s.expression !== undefined && ts.isIdentifier(unwrap(s.expression)) && unwrap(s.expression).text === name);
+}
+
+const startsWithApiGuard = (fn) => startsWithGuard(fn, "apiAccessDenied");
+const startsWithWriteGuard = (fn) => startsWithGuard(fn, "apiWriteDenied", true);
+
+/** An auth route file: nothing but `export { <handler> as POST } from "@/lib/access/auth-routes";`. */
+function isAuthReExport(sf, handler) {
+  if (sf.statements.length !== 1) return false;
+  const [statement] = sf.statements;
+  if (!ts.isExportDeclaration(statement) || statement.isTypeOnly || !statement.moduleSpecifier) return false;
+  if (!ts.isStringLiteral(statement.moduleSpecifier) || statement.moduleSpecifier.text !== "@/lib/access/auth-routes") return false;
+  const clause = statement.exportClause;
+  if (!clause || !ts.isNamedExports(clause) || clause.elements.length !== 1) return false;
+  const [element] = clause.elements;
+  return element.name.text === "POST" && element.propertyName?.text === handler;
 }
 
 const startsWith = (fn, ...guards) => {
@@ -268,6 +299,15 @@ export function checkAccess(root = ROOT) {
     }
 
     if (OPEN[file]) {
+      if (AUTH_ROUTES[file]) {
+        if (!isAuthReExport(sf, AUTH_ROUTES[file])) {
+          problems.push(`${file}: must contain only \`export { ${AUTH_ROUTES[file]} as POST } from "@/lib/access/auth-routes";\``);
+        }
+        continue;
+      }
+      for (const name of [...exports.functions.keys(), ...exports.values]) {
+        if (WRITE_METHODS.has(name)) problems.push(`${file}: an open file must not accept ${name}; changes need a session and Trail's own origin`);
+      }
       if (file === "app/thumbnails/[file]/route.ts") {
         const get = exports.functions.get("GET");
         if (!get || !calls(get, "hasAccess")) problems.push(`${file}: GET must call hasAccess()`);
@@ -285,7 +325,11 @@ export function checkAccess(root = ROOT) {
 
     if (isRoute) {
       for (const [name, fn] of exports.functions) {
-        if (HTTP_METHODS.has(name) && !startsWithApiGuard(fn)) {
+        if (WRITE_METHODS.has(name)) {
+          if (!startsWithWriteGuard(fn)) {
+            problems.push(`${file}: ${name} changes state, so it must start with \`const denied = await apiWriteDenied(request); if (denied) return denied;\` (request: its first parameter; D-21)`);
+          }
+        } else if (HTTP_METHODS.has(name) && !startsWithApiGuard(fn)) {
           problems.push(`${file}: ${name} must start with \`const denied = await apiAccessDenied(); if (denied) return denied;\``);
         }
       }
@@ -304,6 +348,23 @@ export function checkAccess(root = ROOT) {
       for (const [name, fn] of exports.functions) {
         if (!startsWith(fn, isRequireAccess, isHasAccessGuard)) {
           problems.push(`${file}: ${name === "default" ? "the default export" : name} must start with \`await requireAccess();\` or \`if (!(await hasAccess())) notFound();\``);
+        }
+      }
+    }
+  }
+
+  // The sign-in routes' handlers check the origin before anything else (D-21).
+  if (Object.keys(AUTH_ROUTES).some((file) => fs.existsSync(path.join(root, file)))) {
+    checked++;
+    if (!fs.existsSync(path.join(root, AUTH_MODULE))) {
+      problems.push(`${AUTH_MODULE}: missing, but the sign-in routes re-export from it`);
+    } else {
+      const sf = parse(root, AUTH_MODULE);
+      const { functions } = exportsOf(sf);
+      for (const handler of Object.values(AUTH_ROUTES)) {
+        const fn = functions.get(handler);
+        if (!fn || !startsWithGuard(fn, "authWriteDenied", true)) {
+          problems.push(`${AUTH_MODULE}: ${handler} must start with \`const denied = await authWriteDenied(request); if (denied) return denied;\` (D-21)`);
         }
       }
     }

@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
+  configuredOrigin,
   gateEnabled,
   hashPassword,
   isLoopbackHost,
@@ -17,6 +18,8 @@ import {
   trustedOrigin,
   verifyPassword,
   verifySession,
+  writeOriginProblem,
+  writeRefusal,
 } from "../lib/access/core.mjs";
 import { clientKey, SignInLimiter } from "../lib/access/rate-limit.mjs";
 
@@ -95,6 +98,102 @@ describe("the gate and the trusted origin", () => {
     assert.equal(trustedOrigin(local, new Headers()), null);
     const hosted = { origin: "https://trail.example.test" };
     assert.equal(trustedOrigin(hosted, new Headers({ host: "evil.test" })), "https://trail.example.test");
+  });
+});
+
+describe("state-changing requests need TRAIL_ORIGIN exactly (D-21)", () => {
+  const ORIGIN = "https://trail.example.test";
+  const hosted = { origin: ORIGIN };
+  const WRITES = ["POST", "PUT", "PATCH", "DELETE"];
+  /** A plain header map, so values reach the rule exactly as written (fetch's Headers would trim them). */
+  const raw = (values) => ({ get: (name) => values[name] ?? null });
+
+  test("the configured origin may write, with or without a same-origin Sec-Fetch-Site", () => {
+    for (const method of WRITES) {
+      assert.equal(writeOriginProblem(hosted, method, raw({ origin: ORIGIN })), null, method);
+      assert.equal(writeOriginProblem(hosted, method, raw({ origin: ORIGIN, "sec-fetch-site": "same-origin" })), null, method);
+    }
+  });
+
+  test("missing, null, malformed and mismatched origins are refused for every write method", () => {
+    const refused = {
+      missing: undefined,
+      "the null origin": "null",
+      "an empty value": "",
+      "an external site": "https://evil.example",
+      "a sibling subdomain": "https://app.example.test",
+      "a child subdomain": "https://x.trail.example.test",
+      "the parent domain": "https://example.test",
+      "a look-alike suffix": "https://trail.example.test.evil.test",
+      "a look-alike prefix": "https://eviltrail.example.test",
+      "another scheme": "http://trail.example.test",
+      "another port": "https://trail.example.test:8443",
+      "the default port written out": "https://trail.example.test:443",
+      "a trailing slash": "https://trail.example.test/",
+      "a path": "https://trail.example.test/login",
+      "leading whitespace": " https://trail.example.test",
+      "trailing whitespace": "https://trail.example.test ",
+      "upper case": "https://TRAIL.example.test",
+      "user info": "https://user@trail.example.test",
+      "two origins": "https://trail.example.test, https://evil.example",
+      "no scheme": "trail.example.test",
+    };
+    for (const method of WRITES) {
+      for (const [label, origin] of Object.entries(refused)) {
+        assert.equal(writeOriginProblem(hosted, method, raw(origin === undefined ? {} : { origin })), "cross_origin", `${method}: ${label}`);
+      }
+    }
+  });
+
+  test("a cross-site or same-site Sec-Fetch-Site is refused even with the right Origin", () => {
+    for (const site of ["cross-site", "same-site", "none", ""]) {
+      assert.equal(writeOriginProblem(hosted, "POST", raw({ origin: ORIGIN, "sec-fetch-site": site })), "cross_origin", site);
+    }
+  });
+
+  test("Host, X-Forwarded-* and Referer never stand in for the Origin", () => {
+    const forged = { host: "trail.example.test", "x-forwarded-host": "trail.example.test", "x-forwarded-proto": "https", referer: `${ORIGIN}/` };
+    assert.equal(writeOriginProblem(hosted, "POST", raw(forged)), "cross_origin");
+    const evil = { host: "evil.example", "x-forwarded-host": "evil.example", origin: "https://evil.example" };
+    assert.equal(writeOriginProblem(hosted, "POST", raw(evil)), "cross_origin");
+  });
+
+  test("without TRAIL_ORIGIN every write is refused, even from this computer", () => {
+    const local = { origin: null };
+    for (const method of WRITES) {
+      for (const headers of [{}, { host: "127.0.0.1:3000", origin: "http://127.0.0.1:3000" }, { host: "localhost:3000", origin: "http://localhost:3000", "sec-fetch-site": "same-origin" }]) {
+        assert.equal(writeOriginProblem(local, method, raw(headers)), "origin_not_configured", `${method} ${JSON.stringify(headers)}`);
+      }
+    }
+  });
+
+  test("GET, HEAD and OPTIONS are never refused; any other method is a write", () => {
+    for (const config of [hosted, { origin: null }]) {
+      for (const method of ["GET", "HEAD", "OPTIONS"]) {
+        assert.equal(writeOriginProblem(config, method, raw({ origin: "https://evil.example", "sec-fetch-site": "cross-site" })), null, method);
+      }
+    }
+    for (const method of ["PROPFIND", "get", "post"]) assert.equal(writeOriginProblem(hosted, method, raw({})), "cross_origin", method);
+  });
+
+  test("the configured origin is TRAIL_ORIGIN as validated: a trailing slash dropped, or null when unset or invalid", () => {
+    assert.equal(configuredOrigin({ TRAIL_ORIGIN: "https://trail.example.test/" }), ORIGIN);
+    assert.equal(configuredOrigin({ TRAIL_ORIGIN: "http://localhost:3000" }), "http://localhost:3000");
+    for (const value of [undefined, "", "   ", "http://trail.example.test", "https://trail.example.test/path", "trail.example.test", "HTTPS://Trail.Example.Test"]) {
+      assert.equal(configuredOrigin({ TRAIL_ORIGIN: value }), null, String(value));
+    }
+  });
+
+  test("a refusal is a 403 with a code and a message, never stored, and names no header value", async () => {
+    for (const code of ["cross_origin", "origin_not_configured"]) {
+      const response = writeRefusal(code);
+      assert.equal(response.status, 403);
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      const body = await response.json();
+      assert.equal(body.error.code, code);
+      assert.equal(typeof body.error.message, "string");
+    }
+    assert.match((await writeRefusal("origin_not_configured").json()).error.message, /TRAIL_ORIGIN/);
   });
 });
 

@@ -2,7 +2,16 @@ import "server-only";
 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { gateEnabled, readAccessConfig, SESSION_COOKIE, trustedOrigin, verifySession } from "./core.mjs";
+import {
+  configuredOrigin,
+  gateEnabled,
+  readAccessConfig,
+  SESSION_COOKIE,
+  trustedOrigin,
+  verifySession,
+  writeOriginProblem,
+  writeRefusal,
+} from "./core.mjs";
 
 /**
  * The second layer of the gate (the first is proxy.ts). Every private page,
@@ -27,11 +36,12 @@ export async function hasAccess(): Promise<boolean> {
 
 /**
  * Can the sign-in form be used for this request? False when the secrets are
- * missing or invalid, or TRAIL_ORIGIN is needed and not set.
+ * missing or invalid, or TRAIL_ORIGIN is not set: signing in changes state,
+ * so it needs TRAIL_ORIGIN even on this computer (D-21).
  */
 export async function signInAvailable(): Promise<boolean> {
   const config = readAccessConfig();
-  return config.ok && trustedOrigin(config, await headers()) !== null;
+  return config.ok && config.origin !== null && trustedOrigin(config, await headers()) !== null;
 }
 
 /** For pages and `generateMetadata`: signed out goes to the sign-in page. */
@@ -49,4 +59,20 @@ export async function requireAccess(): Promise<void> {
 export async function apiAccessDenied(): Promise<Response | null> {
   if (await hasAccess()) return null;
   return Response.json({ error: "Sign in to Trail first." }, { status: 401, headers: { "cache-control": "no-store" } });
+}
+
+/**
+ * For API handlers that change state (POST, PUT, PATCH, DELETE): first the
+ * origin (D-21), then the session. Returns a 403 when the request's Origin
+ * isn't exactly TRAIL_ORIGIN (or TRAIL_ORIGIN isn't set), a 401 when signed
+ * out, or null when the change is allowed. Applies in `next dev` too.
+ *
+ *     export async function POST(request: Request) {
+ *       const denied = await apiWriteDenied(request);
+ *       if (denied) return denied;
+ */
+export async function apiWriteDenied(request: Request): Promise<Response | null> {
+  const problem = writeOriginProblem({ origin: configuredOrigin() }, request.method, request.headers);
+  if (problem) return writeRefusal(problem);
+  return apiAccessDenied();
 }

@@ -11,6 +11,8 @@ import {
   signSession,
   trustedOrigin,
   verifyPassword,
+  writeOriginProblem,
+  writeRefusal,
 } from "./core.mjs";
 
 // One limiter per server process. See rate-limit.mjs for hosts with several.
@@ -21,32 +23,36 @@ const limiter = new SignInLimiter();
 const back = (_request: NextRequest, to: string) =>
   new NextResponse(null, { status: 303, headers: { location: to, "cache-control": "no-store" } });
 
-/**
- * Cross-site form posts are refused. Browsers send Origin on every POST, and
- * Sec-Fetch-Site on most. Origin must equal the trusted origin exactly:
- * TRAIL_ORIGIN, or locally the loopback address the request was sent to.
- * X-Forwarded-* headers are never consulted. Only a local request may omit
- * Origin: it can't come from a browser form on another site.
- */
-function crossSite(request: NextRequest, trusted: string, configured: boolean) {
-  const fetchSite = request.headers.get("sec-fetch-site");
-  if (fetchSite !== null && fetchSite !== "same-origin") return true;
-  const origin = request.headers.get("origin");
-  if (origin === null) return configured;
-  return origin !== trusted;
-}
-
 function closed() {
   return new Response("Trail is not configured, so it is closed.", { status: 503, headers: { "cache-control": "no-store" } });
 }
 
-export async function signIn(request: NextRequest) {
+/**
+ * Everything that stops a sign-in or sign-out before it starts. Both change
+ * state, so they follow the rule for every write (D-21): the Origin must be
+ * exactly TRAIL_ORIGIN, never a missing one, and never one inferred from
+ * Host, X-Forwarded-* or Referer. Without TRAIL_ORIGIN nobody can sign in.
+ * `npm run check:access` requires this as the first statement of both.
+ */
+async function authWriteDenied(request: NextRequest): Promise<Response | null> {
   if (!gateEnabled()) return back(request, "/");
   const config = readAccessConfig();
-  if (!config.ok) return closed();
-  const origin = trustedOrigin(config, request.headers);
-  if (origin === null) return closed();
-  if (crossSite(request, origin, config.origin !== null)) return new Response("Forbidden", { status: 403 });
+  if (!config.ok || trustedOrigin(config, request.headers) === null) return closed();
+  const problem = writeOriginProblem(config, request.method, request.headers);
+  return problem ? writeRefusal(problem) : null;
+}
+
+/** The configuration, once authWriteDenied has passed. */
+function passedConfig() {
+  const config = readAccessConfig();
+  if (!config.ok || config.origin === null) throw new Error("authWriteDenied must run first");
+  return { ...config, origin: config.origin };
+}
+
+export async function signIn(request: NextRequest) {
+  const denied = await authWriteDenied(request);
+  if (denied) return denied;
+  const config = passedConfig();
 
   const form = await request.formData().catch(() => null);
   const next = safeNextPath(form?.get("next"));
@@ -70,8 +76,8 @@ export async function signIn(request: NextRequest) {
   const response = back(request, next);
   response.cookies.set(SESSION_COOKIE, signSession(config.secret, config.passwordHash), {
     httpOnly: true,
-    // From the trusted origin, never from X-Forwarded-Proto.
-    secure: origin.startsWith("https:"),
+    // From TRAIL_ORIGIN, never from X-Forwarded-Proto.
+    secure: config.origin.startsWith("https:"),
     sameSite: "lax",
     path: "/",
     maxAge: SESSION_MAX_AGE_SECONDS,
@@ -80,12 +86,8 @@ export async function signIn(request: NextRequest) {
 }
 
 export async function signOut(request: NextRequest) {
-  if (!gateEnabled()) return back(request, "/");
-  const config = readAccessConfig();
-  if (!config.ok) return closed();
-  const origin = trustedOrigin(config, request.headers);
-  if (origin === null) return closed();
-  if (crossSite(request, origin, config.origin !== null)) return new Response("Forbidden", { status: 403 });
+  const denied = await authWriteDenied(request);
+  if (denied) return denied;
   const response = back(request, "/login");
   response.cookies.set(SESSION_COOKIE, "", { httpOnly: true, sameSite: "lax", path: "/", maxAge: 0 });
   return response;
