@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { Wordmark } from "@/components/brand/mark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,9 +25,9 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
 
   return (
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-8 px-6 py-16">
-      <div className="flex flex-col gap-2">
-        <p className="text-sm font-medium tracking-tight text-muted-foreground">Trail</p>
-        <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
+      <div className="flex flex-col gap-6">
+        <Wordmark />
+        <h1 className="font-display text-3xl leading-none font-[650]">Sign in</h1>
       </div>
       {configured ? (
         <form method="post" action="/api/auth/login" className="flex flex-col gap-4">
@@ -42,7 +43,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
               autoFocus
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? "login-error" : undefined}
-              className="h-11"
+              className="h-11 rounded-xl"
             />
             {error && (
               <p id="login-error" role="alert" className="text-sm text-destructive">
@@ -50,12 +51,12 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
               </p>
             )}
           </div>
-          <Button type="submit" className="h-11">
+          <Button type="submit" className="h-11 rounded-xl">
             Sign in
           </Button>
         </form>
       ) : (
-        <p role="alert" className="text-sm text-muted-foreground">
+        <p role="alert" className="annotation text-muted-foreground">
           Sign-in isn&apos;t configured on this server, so Trail is closed.
         </p>
       )}

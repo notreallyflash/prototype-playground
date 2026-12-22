@@ -5,8 +5,9 @@
 //   npm run check:ui -- --no-build   reuse the existing .next build
 //   npm run check:ui -- --port 3110
 //
-// Platform checks run for every prototype; Motion Tuner checks run when it
-// exists. Prints one PASS/FAIL line per check and exits 1 on any failure.
+// Platform checks run for every prototype; Field Notes identity checks
+// (scripts/lib/identity-checks.mjs) run on the shared pages; Motion Tuner
+// checks run when it exists. Prints one PASS/FAIL line per check and exits 1 on any failure.
 // Record the summary line in ROADMAP.md when it is used as evidence.
 //
 // The server runs with the access gate on, as in production, with throwaway
@@ -15,6 +16,7 @@ import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { chromium } from "playwright";
 import { ROOT, discover, failOnDiscoveryErrors, parseArgs } from "./lib/prototypes.mjs";
+import { identityChecks } from "./lib/identity-checks.mjs";
 import { startGatedServer } from "./lib/server.mjs";
 
 const MOBILE = { width: 375, height: 740 };
@@ -349,6 +351,7 @@ async function main() {
   try {
     await platformChecks(browser, url, prototypes);
     await signInChecks(browser, url);
+    await identityChecks(browser, url, { check, withPage, slugs });
     if (slugs.includes("motion-tuner")) await motionTunerChecks(browser, url);
   } finally {
     await browser.close();

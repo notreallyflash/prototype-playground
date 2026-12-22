@@ -29,8 +29,13 @@ const CODE = /\.(tsx?|jsx?|mjs)$/;
 const METADATA_ROUTES = new Set(["opengraph-image", "twitter-image", "icon", "apple-icon", "sitemap", "robots", "manifest"]);
 /** The same, as static files (icon.png, opengraph-image.jpg, robots.txt …). */
 const STATIC_METADATA = /^(favicon|icon\d*|apple-icon\d*|opengraph-image\d*|twitter-image\d*|robots|sitemap|manifest)(\.alt)?\.(ico|png|jpe?g|gif|svg|webp|txt|xml|json|webmanifest)$/;
-/** Modules that read private prototype data. The root layout must not use them. */
-const PRIVATE_MODULES = [/^@\/lib\/prototypes$/, /^@\/app\/prototypes\//, /^\.\/prototypes\//];
+/** Modules that read private prototype data. Open files (the root layout, not-found pages) must not use them. */
+const PRIVATE_MODULES = [
+  /(^@|\.)\/lib\/prototypes$/,
+  /(^|\/)lib\/entry-numbers(\.d)?(\.mjs|\.json|\.mts)?$/,
+  /^@\/app\/prototypes\//,
+  /^\.\/prototypes\//,
+];
 
 function walk(dir, root) {
   if (!fs.existsSync(dir)) return [];
@@ -221,6 +226,19 @@ export function checkAccess(root = ROOT) {
       if (STATIC_METADATA.test(base) && dir !== "app") {
         problems.push(`${file}: a static metadata file below app/ can't check access; generate it from code that checks, or keep it generic at the root`);
       }
+      continue;
+    }
+    // A not-found page answers unknown and private addresses alike, signed in
+    // or not, so it is open: it must not read private data.
+    if (stem === "not-found" || stem === "global-not-found") {
+      checked++;
+      const sf = parse(root, file);
+      for (const statement of sf.statements) {
+        if (ts.isImportDeclaration(statement) && PRIVATE_MODULES.some((re) => re.test(statement.moduleSpecifier.text))) {
+          problems.push(`${file}:${lineOf(sf, statement)}: a not-found page is open, so it must not import private data (${statement.moduleSpecifier.text})`);
+        }
+      }
+      if (exportsOf(sf).functions.has("generateMetadata")) problems.push(`${file}: a not-found page is open; keep its metadata static and generic`);
       continue;
     }
     const isPage = stem === "page";

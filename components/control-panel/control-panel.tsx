@@ -59,11 +59,11 @@ export function ControlPanelLayout({
       >
         <div className="flex-1 overflow-y-auto p-4">{controls}</div>
         <div className="grid grid-cols-2 gap-2 border-t p-4">
-          <Button variant="outline" className="h-11" onClick={onReset}>
+          <Button className="h-11" onClick={onReset}>
             <RotateCcwIcon />
             Reset
           </Button>
-          <Button variant="secondary" className="h-11" onClick={onRandomize}>
+          <Button variant="signal" className="h-11" onClick={onRandomize}>
             <ShuffleIcon />
             Randomize
           </Button>
@@ -93,7 +93,7 @@ type MobileProps = Pick<
 >;
 
 const triggerClass =
-  "flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2.5 text-sm font-medium focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:bg-muted sm:justify-start";
+  "flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2.5 text-sm font-medium transition-colors hover:bg-muted active:bg-muted sm:justify-start";
 
 /** Icon-only below `sm:`, labelled from `sm:` up; always has an accessible name. */
 function ControlsLabel() {
@@ -165,12 +165,12 @@ function MobileSheet({ controls, onReset, onRandomize }: MobileProps) {
               </SheetHeader>
               <div className="overflow-y-auto px-4">{controls}</div>
               <div className="grid grid-cols-2 gap-2 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-                <Button variant="outline" className="h-11" onClick={onReset}>
+                <Button className="h-11" onClick={onReset}>
                   <RotateCcwIcon />
                   Reset
                 </Button>
                 <Button
-                  variant="secondary"
+                  variant="signal"
                   className="h-11"
                   onClick={onRandomize}
                 >

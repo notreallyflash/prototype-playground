@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { SiteHeader } from "@/components/site-header";
+import { PrototypeHeader } from "@/components/prototype-header";
 import { requireAccess } from "@/lib/access/server";
 import meta from "./metadata.json";
 import Prototype from "./prototype";
@@ -12,5 +12,5 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function MotionTunerPage() {
   await requireAccess();
-  return <Prototype header={<SiteHeader title={meta.title} />} />;
+  return <Prototype header={<PrototypeHeader slug="motion-tuner" />} />;
 }
