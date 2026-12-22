@@ -32,7 +32,17 @@ export class Fixture {
   constructor(group, name) {
     this.dir = path.join(FIXTURES, group, name);
     this.dist = path.join(this.dir, ".next");
-    const skip = [path.join(ROOT, "app", "prototypes"), path.join(ROOT, "app", "p")];
+    // The real prototypes are left out, and so is each one's own API
+    // (app/api/<slug>/), which imports from its folder.
+    const realSlugs = fs
+      .readdirSync(path.join(ROOT, "app", "prototypes"), { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => d.name);
+    const skip = [
+      path.join(ROOT, "app", "prototypes"),
+      path.join(ROOT, "app", "p"),
+      ...realSlugs.map((slug) => path.join(ROOT, "app", "api", slug)),
+    ];
     for (const entry of ["app", "components", "lib", "scripts", "package.json", "tsconfig.json", "next.config.ts", "proxy.ts"]) {
       fs.cpSync(path.join(ROOT, entry), path.join(this.dir, entry), {
         recursive: true,

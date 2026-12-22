@@ -195,7 +195,7 @@ Each entry covers: context, the decision, alternatives considered, reasoning, an
   - `check:metadata` holds a slug to its number: a slug in the base and the branch keeps its number, and a retired entry stays retired under its slug. So a renamed prototype's old slug can't be numbered again in the same PR.
 
 ### D-20: Stockroom is the next major prototype
-- **Status:** Accepted (Owner, 2026-12-21). Resolves P-05. Not started: built after D-19 is implemented and validated.
+- **Status:** Accepted (Owner, 2026-12-21). Resolves P-05. Implemented on `feat/stockroom` (2026-12-22), awaiting the owner's review.
 - **Decision:** as in [proposals/P-05-stockroom.md](proposals/P-05-stockroom.md): the name Stockroom; shared in-memory demo data for signed-in users, clearly documented and labelled as temporary and reset on restart; about `max-w-5xl` where needed, with tables on desktop and cards on phones; every stock change is a movement with a reason; every API route checks access; the prototype stays self-contained.
 - **Alternatives:** per-browser data in `localStorage` (leaves the API with nothing real to protect); a prototype that extends Motion Tuner (doesn't test independence).
 - **Trade-offs:** Everyone signed in shares one data set, and it resets when the server restarts.
@@ -203,7 +203,13 @@ Each entry covers: context, the decision, alternatives considered, reasoning, an
   - Status colours follow D-19, which takes precedence over P-05: status words and small shapes; the signal colour (Blaze) is never a status colour; red (the `destructive` token) only for "Out".
   - Prices in GBP only (integer pence, `en-GB` formatting); no multi-currency support.
   - Node 20.11 stays the minimum. Pure business logic is written as JavaScript modules (checked JSDoc) so its unit tests run on Node 20.11; the runtime requirement is not raised for TypeScript tests.
-  - Not started: waits for the owner's go-ahead on the revised plan.
+  - The owner approved the revised plan on 2026-12-22.
+- **Implementation notes (2026-12-22, `feat/stockroom`):** built as planned (W1–W9, the seven stages). Decided during implementation:
+  - Each Stockroom sheet (product, Add product, categories) is a `Panel`: a side panel from `lg:`, a bottom sheet below, like the control panel. The product sheet's URL is `?product=<id>`; opening it pushes a history entry, so Back closes it.
+  - A stale product edit (409) offers Review, which takes the latest values for the fields the user didn't change and keeps the ones they did, so nobody's change is overwritten unseen. A stale stocktake keeps the number counted.
+  - The toast is about 40 lines in the prototype, not a dependency.
+  - `app/prototypes/stockroom/server/*.mjs` may only be imported through `server/index.ts` (`server-only`); an ESLint rule enforces it outside the server folder.
+  - Platform changes, small and generic: `npm run test:units` runs every prototype's `*.test.mjs` with `node --test`, and CI runs it on the current Node and on Node 20.11; `check:ui` runs `scripts/lib/stockroom-checks.mjs` when Stockroom exists, reusing the contrast helpers now exported from `identity-checks.mjs`; thumbnail capture also waits until nothing on the page is `aria-busy`; the build-test fixtures leave out each real prototype's `app/api/<slug>/` along with its folder.
 
 ### D-21: State-changing requests must come from TRAIL_ORIGIN exactly
 - **Status:** Accepted (Owner, 2026-12-22); scope widened to sign-in and sign-out by the owner the same day. Implemented on `feat/api-write-origin`, before Stockroom (plan §5a).

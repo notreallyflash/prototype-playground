@@ -33,6 +33,9 @@ jobs:
 
       - run: npm ci
 
+      - name: Prototype unit tests
+        run: npm run test:units
+
       - name: Metadata check tests
         run: npm run test:metadata
 
@@ -53,3 +56,12 @@ jobs:
 
       - name: Browser checks
         run: npm run check:ui -- --no-build
+
+      # Node 20.11 is the minimum (engines). The prototypes' pure logic runs
+      # in plain Node, so its tests run on that version too, not just 22.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 20.11.0
+
+      - name: Prototype unit tests on Node 20.11
+        run: node --version && npm run test:units

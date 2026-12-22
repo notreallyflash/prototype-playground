@@ -1,0 +1,70 @@
+"use client";
+
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { api } from "./api-client";
+import { useToast } from "./toast";
+
+/**
+ * What the data is, and Reset demo data (W9) with an inline confirm that
+ * opens its height, so nothing jumps.
+ */
+export function DataNotice({ onReset }: { onReset: () => void }) {
+  const [confirming, setConfirming] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
+
+  async function reset() {
+    setResetting(true);
+    setError(null);
+    const result = await api.reset();
+    setResetting(false);
+    if (result.ok) {
+      setConfirming(false);
+      toast("Demo data reset.");
+      onReset();
+    } else setError(result.error.status === 401 ? "You've been signed out. Sign in again to reset." : result.error.message);
+  }
+
+  return (
+    <div className="flex flex-col" data-thumbnail-hide>
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
+        <p className="annotation text-muted-foreground">Demo data, shared by everyone signed in. Resets when the server restarts.</p>
+        <button
+          type="button"
+          aria-expanded={confirming}
+          aria-controls="stockroom-reset"
+          onClick={() => setConfirming((c) => !c)}
+          className="annotation -mx-2 min-h-11 rounded-lg px-2 text-foreground underline-offset-4 hover:underline active:underline"
+        >
+          Reset demo data
+        </button>
+      </div>
+      <div
+        id="stockroom-reset"
+        inert={!confirming}
+        className={`grid transition-[grid-template-rows] duration-300 ease-out-quart motion-reduce:transition-none ${confirming ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
+      >
+        <div className="overflow-hidden">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3">
+            <p className="text-sm">Reset all changes? Everyone signed in gets the original 60 products back.</p>
+            <div className="flex gap-2">
+              <Button variant="ghost" className="h-11 rounded-xl" onClick={() => setConfirming(false)}>
+                Cancel
+              </Button>
+              <Button className="h-11 rounded-xl" onClick={() => void reset()} disabled={resetting}>
+                {resetting ? "Resetting…" : "Reset"}
+              </Button>
+            </div>
+            {error && (
+              <p role="alert" className="w-full text-sm text-destructive">
+                {error}
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

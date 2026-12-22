@@ -6,13 +6,13 @@ const SIZES = [["mobile", { width: 375, height: 740 }], ["desktop", { width: 128
 const THEMES = ["dark", "light"];
 
 /** Expected token values, as CSS colours; compared after the browser renders them. */
-const TOKENS = {
+export const TOKENS = {
   dark: { background: "oklch(0.165 0.006 70)", signal: "oklch(0.76 0.155 55)" },
   light: { background: "oklch(0.975 0.008 85)", signal: "oklch(0.52 0.15 42)" },
 };
 
 /** Installs helpers in the page: window.__fn.rgb, .bg, .contrast, .textContrast. */
-function installHelpers() {
+export function installHelpers() {
   if (window.__fn) return;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1;

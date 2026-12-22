@@ -30,6 +30,7 @@ npm run check:routes             fail if app/p is out of date
 npm run test:routes              public route tests, with real builds of fixtures (about 30 s)
 npm run check:metadata           validate every metadata.json + updatedAt bump check (add -- --base origin/main for the whole branch)
 npm run test:metadata            tests for check:metadata, in throwaway git repos
+npm run test:units               every prototype's *.test.mjs (node --test); CI also runs it on Node 20.11
 npm run thumbnails -- <slug>     capture light/dark thumbnails (also: several slugs, --only a,b, --missing, --no-build, --port)
 ```
 
@@ -321,3 +322,9 @@ Add these only when a prototype needs them, installed at the repo root:
 - Giving the test servers a default `TRAIL_ORIGIN` silently changed what older tests written for it unset were testing; one was caught only because it asserted the outcome. A test about a missing setting must make it missing explicitly.
 - Next answers a trailing-slash URL with a 308 before `proxy.ts` runs, for every method. It changes nothing, so a test that sends writes to such a URL must allow it.
 - Next rewrites a redirect's `Location`: same-origin becomes relative, and a loopback one becomes `localhost` when `X-Forwarded-Proto` disagrees. Test where a redirect leads (its host stays on this computer or `TRAIL_ORIGIN`), not its exact text.
+- JSDoc in a `.mjs` file imports types with `/** @import { X } from "./types.mjs" */`, naming the `.mjs` path: TypeScript resolves it to `types.d.mts`. Naming the `.d.mts` file itself fails with TS2846.
+- Next streams a Suspense boundary's content into a hidden `<div hidden id="S:…">` outside `<main>` and moves it in a moment later; on a cold server, after network idle. A check that waits for loading to finish (`aria-busy`) must look at the whole page, hidden elements included, or it passes before the content is even shown.
+- Playwright's `getByText("60 products")` matches any text containing it ("the original 60 products back"). Use `{ exact: true }` for counts and short labels.
+- A stretched link (`after:absolute after:inset-0`) makes the row clickable, but the 44px check measures the link's own box. Give the link itself `min-h-11`.
+- Base UI moves focus into a dialog a frame after it appears. Wait for `document.activeElement` to move (`waitForFunction`) before checking it.
+- The build tests copy the app without the real prototypes. A prototype's own API (`app/api/<slug>/`) imports from its folder, so the fixtures leave those out too (`scripts/lib/fixture.mjs`); otherwise every fixture build fails with "Module not found". Stockroom was the first prototype with an API.
