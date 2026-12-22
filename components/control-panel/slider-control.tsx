@@ -31,7 +31,8 @@ export function SliderControl({
           {format(value)}
         </span>
       </div>
-      {/* Taller wrapper gives the thumb a full-size touch area. */}
+      {/* The slider's own control is 44px tall (components/ui/slider), so
+          a press anywhere in this row grabs or moves it, not just the 4px line. */}
       <div className="flex min-h-11 items-center">
         <Slider
           aria-labelledby={id}

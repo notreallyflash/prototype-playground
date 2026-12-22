@@ -31,7 +31,8 @@ CurvePreview (SVG)          MotionStage                 CSS readout
 - **Presets**: choosing one sets the curve. The active preset is derived by matching the current curve, so editing a slider simply deselects it.
 - **Ranges**: x is limited to 0–1 (a CSS rule). Manual y sliders go from -0.5 to 1.5, so you can still explore anticipation and overshoot. **Randomize never overshoots**: it keeps y1 and y2 within 0–1, and because a cubic bézier stays inside the hull of its control points, every random curve stays within 0–1. Random durations are 200–1600 ms.
 - **Reduced motion**: with `prefers-reduced-motion`, settings changes jump straight to the end state. Only pressing Replay animates.
-- **Responsive**: the controls sit in a side panel from `lg:` up. Below that, Motion Tuner opts into the shared layout's `mobile="drawer"` mode. This is an **exception** to the default bottom sheet: a sheet would cover the moving object you are tuning. The stage shrinks instead, and the curve preview gives up height first. Reset and Randomize stay visible as icon buttons. Replay and Controls are icon-only below `sm:` and labelled from `sm:` up, with accessible names at every size. All tap targets are at least 44px.
+- **Responsive**: the controls sit in a side panel from `lg:` up. Below that, Motion Tuner opts into the shared layout's `mobile="drawer"` mode. This is an **exception** to the default bottom sheet: a sheet would cover the moving object you are tuning. The stage shrinks instead, and the curve preview gives up height first. Reset and Randomize stay visible as icon buttons. Replay and Controls are icon-only below `sm:` and labelled from `sm:` up, with accessible names at every size. All tap targets are at least 44px. A slider responds to a press or drag anywhere in its 44px row, not only on the 4px track.
+- **Headings**: one visually hidden `<h1>` "Motion Tuner", in `prototype.tsx` so the public page has it too (the header shows the title as plain text). "Easing" and "Curve" are `<h2>`.
 - **Theme**: the object, curve and track all use tokens (`bg-primary`, `stroke-primary`, `bg-muted`, `stroke-border`), so light and dark come for free.
 
 ## API
@@ -47,7 +48,7 @@ None.
 ## Component Tree
 ```
 MotionTunerPage (page.tsx, server: checks access, passes PrototypeHeader)
-└─ MotionTunerPrototype (prototype.tsx, page layout)
+└─ MotionTunerPrototype (prototype.tsx, page layout + the sr-only h1)
    └─ MotionTuner (client, owns state)
       └─ ControlPanelLayout (shared)
          ├─ stage: MotionStage

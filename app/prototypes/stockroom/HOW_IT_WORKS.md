@@ -133,6 +133,7 @@ StockroomPage (page.tsx, server: checks access, passes PrototypeHeader)
 - **Load errors**: the list shows "Couldn't load stock." with Try again. The sheet shows the error with Try again, or "That product doesn't exist" after a reset.
 - **Conflicts** (409 `version_conflict`): the form says what changed and offers Review; nothing is overwritten unseen.
 - **Insufficient stock**: shown inline on the quantity, with the level on hand.
+- **Interrupted view transitions**: fast typing starts a new transition before the last one ends, and the browser skips the older one. That rejection (`AbortError`, or `InvalidStateError` for a hidden tab) is ignored. The list update itself always runs, and any other error still surfaces.
 - **Network failures**: reported in the form ("Couldn't reach Trail…"). The same request id is reused on retry, so nothing is recorded twice.
 - **Server**: every handler runs inside `server/index.ts`, which turns an unexpected exception into 500 `internal` without details. Validation returns field messages, which the forms show as they are.
 

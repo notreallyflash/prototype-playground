@@ -6,6 +6,7 @@
 // They share the server with the other checks, so they start and end by
 // resetting the demo data.
 import { installHelpers, TOKENS } from "./identity-checks.mjs";
+import { typeThroughTransitions } from "./view-transition-checks.mjs";
 
 const API = "/api/stockroom";
 const LAYOUTS = [
@@ -125,6 +126,31 @@ async function statusChecks(page, theme, label, check) {
 const toast = (page, text) => page.locator("[data-toast]", { hasText: text }).waitFor({ timeout: 5000 }).then(() => true, () => false);
 const countText = (page) => page.locator("main p[aria-live]").first().innerText();
 const params = (page) => new URL(page.url()).searchParams;
+
+/**
+ * W6, adding a category: the toast follows the POST, but the Category filter
+ * changes only when the list is fetched again (onChanged → stock.reload →
+ * GET /products). Waits for that reload, the first GET after the POST, and
+ * then for the option it renders. Exported so the step can be run alone.
+ */
+export async function addCategoryChecks(page, label, check, name = "Garden") {
+  const sheet = page.getByRole("dialog");
+  const isList = (r, method) => r.request().method() === method && new URL(r.url()).pathname === `${API}/${method === "POST" ? "categories" : "products"}`;
+  let posted = false;
+  const created = page.waitForResponse((r) => isList(r, "POST") && (posted = true), { timeout: 10000 }).then(() => true, () => false);
+  const reloaded = page.waitForResponse((r) => posted && isList(r, "GET"), { timeout: 10000 }).then((r) => r.ok(), () => false);
+  await page.getByLabel("Category", { exact: true }).selectOption("__manage");
+  await sheet.getByLabel("New category").fill(name);
+  await sheet.getByRole("button", { name: "Add", exact: true }).click();
+  check(`stockroom ${label}: W6 add a category`, (await created) && (await toast(page, `Added ${name}`)));
+  const fetched = await reloaded;
+  await page.keyboard.press("Escape");
+  await sheet.waitFor({ state: "hidden" });
+  const option = page.getByLabel("Category", { exact: true }).locator("option", { hasText: name });
+  await option.first().waitFor({ state: "attached", timeout: 5000 }).catch(() => {});
+  const options = await option.count();
+  check(`stockroom ${label}: W6 the new category is in the filter`, fetched && options === 1, `list reloaded after the POST: ${fetched}; "${name}" options: ${options}`);
+}
 
 /** W1–W9 in one layout and theme. */
 async function workflowChecks(browser, url, { check, withPage, reset }, label, viewport, theme) {
@@ -246,13 +272,7 @@ async function workflowChecks(browser, url, { check, withPage, reset }, label, v
     await sheet.getByRole("button", { name: "Add product" }).click();
     check(`stockroom ${label}: W6 add product`, (await toast(page, "Added Check labels")) && (await page.getByText("61 products", { exact: true }).waitFor({ timeout: 5000 }).then(() => true, () => false)));
     await sheet.waitFor({ state: "hidden" });
-    await page.getByLabel("Category", { exact: true }).selectOption("__manage");
-    await sheet.getByLabel("New category").fill("Garden");
-    await sheet.getByRole("button", { name: "Add", exact: true }).click();
-    check(`stockroom ${label}: W6 add a category`, await toast(page, "Added Garden"));
-    await page.keyboard.press("Escape");
-    await sheet.waitFor({ state: "hidden" });
-    check(`stockroom ${label}: W6 the new category is in the filter`, (await page.getByLabel("Category", { exact: true }).locator("option", { hasText: "Garden" }).count()) === 1);
+    await addCategoryChecks(page, label, check);
 
     // W9: reset, behind a confirm
     await page.getByRole("button", { name: "Reset demo data" }).click();
@@ -335,6 +355,20 @@ async function stateChecks(browser, url, { check, withPage }) {
   });
 }
 
+/** F3: the list filters inside view transitions; fast typing interrupts them. */
+async function transitionChecks(browser, url, { check, withPage }) {
+  await withPage(browser, { viewport: { width: 1280, height: 800 } }, async (page, errors) => {
+    await page.goto(`${url}/prototypes/stockroom`);
+    await page.getByText("60 products", { exact: true }).waitFor();
+    await page.waitForTimeout(400);
+    const search = page.getByRole("searchbox");
+    const superseded = await typeThroughTransitions(page, search, "roll");
+    check("stockroom: keystrokes interrupt running view transitions (the case under test)", superseded > 0, String(superseded));
+    check("stockroom: an interrupted view transition throws no error", errors.length === 0, errors.join(" | "));
+    check("stockroom: the interrupted search keeps every character and filters", (await search.inputValue()) === "roll" && /^\d+ of 60 products$/.test(await countText(page)), await countText(page));
+  });
+}
+
 export async function stockroomChecks(browser, url, { check, withPage, session }) {
   const call = client(url, session);
   const reset = async () => {
@@ -345,5 +379,6 @@ export async function stockroomChecks(browser, url, { check, withPage, session }
     for (const theme of THEMES) await workflowChecks(browser, url, { check, withPage, reset }, `${size} ${theme}`, viewport, theme);
   }
   await stateChecks(browser, url, { check, withPage });
+  await transitionChecks(browser, url, { check, withPage });
   await reset();
 }
