@@ -162,7 +162,7 @@ Every prototype has a `HOW_IT_WORKS.md`, kept current with every change. Signed-
 - **AI Usage** (if any model is called): model ID, why that model, how it's called, key parameters, a summary of the system prompt, and the shape of the user prompt.
 - **Key Dependencies**, **Component Tree**, **Error Handling**, **File Structure**.
 
-The in-app reader (`lib/markdown.mjs`) shows headings, paragraphs, nested lists, fenced code blocks, tables, `code`, bold, emphasis and `https` links. Anything else, HTML and images included, appears as plain text, so keep to those. Diagrams go in fenced code blocks, which keep their line breaks and scroll sideways inside their own box.
+The in-app reader (`lib/markdown.mjs`) shows headings, paragraphs, nested lists, fenced code blocks, tables, `code`, bold, emphasis and `http` or `https` links. Anything else, HTML and images included, appears as plain text, so keep to those. Diagrams go in fenced code blocks, which keep their line breaks and scroll sideways inside their own box.
 
 ### Self-contained and decomposed
 
