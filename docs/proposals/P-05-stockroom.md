@@ -1,6 +1,6 @@
 # P-05: Stockroom, an operations and inventory prototype
 
-**Status:** approved by the owner, 2026-12-21 (D-20), as the next major prototype. Not started: it is built after the Field Notes identity is implemented and validated. Slug: `stockroom`.
+**Status:** approved by the owner, 2026-12-21 (D-20), as the next major prototype. Built and merged (PR #13, `88f53f2`, 2026-12-22), from the plan in [P-05-stockroom-plan.md](P-05-stockroom-plan.md). This proposal is kept as written; [the prototype's own documentation](../../app/prototypes/stockroom/HOW_IT_WORKS.md) describes what was built. Slug: `stockroom`.
 
 ## Why this prototype
 

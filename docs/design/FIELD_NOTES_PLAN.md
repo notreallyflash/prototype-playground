@@ -1,6 +1,6 @@
 # Field Notes: implementation plan
 
-**Status:** implemented on `feat/field-notes`, 2026-12-21, awaiting the owner's review. Where the build differs from this plan is listed under D-19 in [DECISIONS.md](../DECISIONS.md). The design reference is [IDENTITY.md](IDENTITY.md) and [identity-tile.html](identity-tile.html).
+**Status:** implemented and merged (PR #10, `b5bb34d`, 2026-12-22). Where the build differs from this plan is listed under D-19 in [DECISIONS.md](../DECISIONS.md). The design reference is [IDENTITY.md](IDENTITY.md) and [identity-tile.html](identity-tile.html).
 
 **Goal:** Trail should feel like one deliberate product, not shadcn with new colours. Every screen a visitor sees (sign-in, gallery, a prototype page, the 404, the browser tab) carries the same voice: ink and paper, the Blaze signal, the three typefaces, numbered entries, and annotations in mono.
 

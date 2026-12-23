@@ -1,6 +1,6 @@
 # Trail handover
 
-The state of Trail on **23 December 2026**, as of PR #19 (the final corrections). The code was last changed and verified at `7ad7a07`, that pull request's code commit (section 2); the commits after it change documents only. This document is for whoever runs, demonstrates or continues Trail. It separates what is **done**, what is **limited**, and what is **future hosting work**. The full requirement register and its evidence are in [ROADMAP.md](../ROADMAP.md); the reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
+The state of Trail on **23 December 2026**, on `main` after PR #19 (the final corrections, merged as `da600c7`). The code was last changed and verified at `7ad7a07`, that pull request's code commit (section 2); the commits after it change documents only. This document is for whoever runs, demonstrates or continues Trail. It separates what is **done**, what is **limited**, and what is **future hosting work**. The full requirement register and its evidence are in [ROADMAP.md](../ROADMAP.md); the reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 
 ![The gallery, dark, 1280px](handover/gallery-1280-dark.webp)
 
@@ -36,7 +36,7 @@ Merged into `main` through pull requests, with the owner's approval. From PR #3 
 | #15 | `82afdc9` | `next dev` no longer writes `AGENTS.md` |
 | #16 | `277bbce` | Emulated-QA corrections: a Motion Tuner `<h1>`, interrupted view transitions, the slider's 44px hit area, a test race |
 | #17, #18 | `a308786`, `065239a` | Documentation: the QA results; gallery card naming accepted as D-22 |
-| #19 | (this pull request) | Final corrections after an independent audit: Stockroom records movements on plain-HTTP LAN addresses; stale documentation corrected |
+| #19 | `da600c7` | Final corrections after an independent audit: Stockroom records movements on plain-HTTP LAN addresses; stale documentation corrected |
 
 In terms of the brief: the gallery, thumbnail workflow, metadata rules, CLAUDE.md, the example prototype, themes, mobile rules, the production gate, public routes and CI are **done**. A second, independent prototype (Stockroom) is **done**. The exceptions are listed in sections 5 and 6.
 
@@ -53,7 +53,7 @@ On a fresh clone at `7ad7a07`, PR #19's code commit, after `npm ci` (Windows 11,
 | `npm run test:routes` | 25/25 |
 | `npm run test:metadata` | 29/29 |
 
-GitHub Actions runs the same suite on Ubuntu for every pull request, plus the unit tests on **Node 20.11.0**, the minimum version. PR #19's run is on the pull request; `main` is merged only when it is green (D-15).
+GitHub Actions runs the same suite on Ubuntu for every pull request, plus the unit tests on **Node 20.11.0**, the minimum version. It passed on PR #19's head `1d8ddc5` before the merge; `main` is merged only when it is green (D-15). A fresh clone of `main` at `da600c7` gave the same results as the table above.
 
 ## 3. Running it locally
 
