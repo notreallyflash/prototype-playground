@@ -26,18 +26,21 @@ Recorded as `D-` entries in [DECISIONS.md](DECISIONS.md). The ones that shape th
 | D-04 | Claude handles routine Git; the owner controls what reaches `main` and is the only named author |
 | D-05, D-06 | Build locally first; production authentication is mandatory before any hosted release |
 | D-16 | Shared password for v1 (SSO later), seven-day signed sessions, real rate limiting, fail-closed, checks at every layer |
-| D-17 | One app with a deny-by-default gate that also covers static files; one generated route per public prototype; `prototype.tsx` as the entry point (in review in PR #6) |
+| D-17 | One app with a deny-by-default gate that also covers static files; one generated route per public prototype; `prototype.tsx` as the entry point (merged in PR #6; the gate in PR #8) |
 | D-18 | Follow the brief; the runtime platform is a future direction only |
+| D-19, D-20 | The Field Notes identity (PR #10); Stockroom as the second, API-backed prototype (PR #13) |
+| D-21 | Every state-changing request must come from `TRAIL_ORIGIN` exactly (PR #12) |
+| D-22 | Gallery cards are named by their title; the rest of the card is its description |
 
 ## 3. Proposed improvements within the brief
 
-Ideas that fit the assignment but are not yet decided. Each needs the owner's approval before it is built or treated as settled.
+Ideas that fit the assignment. Each needs the owner's approval before it is built or treated as settled. Most of this list has since been decided or built (state on 2026-12-23):
 
-- **Product identity (P-01):** a deliberate visual identity for Trail and the gallery.
-- **The gate's implementation details:** how the build-time allowlist, sessions, rate limiting and thumbnail delivery work. Recorded as `C-` entries when they are built.
-- **Local development security:** bind the development server to this computer by default, with a separate, explicit command for testing on a phone.
-- **The next prototype (P-05):** a structurally different, business-oriented application with a protected API.
-- **og:video production (P-04).**
+- **Product identity (P-01):** decided as D-19 (Field Notes) and built (PR #10).
+- **The gate's implementation details:** built (PRs #8 and #12). How the build-time allowlist, sessions, rate limiting and thumbnail delivery work is recorded in C-15, which is still a Proposed entry awaiting the owner's review, like C-01 to C-16 as a whole.
+- **Local development security:** built (C-16, PR #8). The development server listens on this computer only; `npm run start:lan` is the explicit command for a phone.
+- **The next prototype (P-05):** decided as D-20 and built as Stockroom (PR #13).
+- **og:video production (P-04):** still open, and so is og:image (R21).
 
 ## 4. Outside the current assignment
 

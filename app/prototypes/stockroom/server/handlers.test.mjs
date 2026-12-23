@@ -2,6 +2,7 @@
 // injected store and clock. npm run test:units
 import assert from "node:assert/strict";
 import { beforeEach, describe, test } from "node:test";
+import { newRequestId } from "../request-id.mjs";
 import { levelOf } from "../stock.mjs";
 import {
   createCategory,
@@ -247,5 +248,18 @@ describe("categories", () => {
     assert.equal(updateCategory(store, { id: "c_99", body: { name: "x", version: 1 } }).status, 404);
     for (const body of [{ name: "" }, { name: "x".repeat(41) }, { name: "ok", extra: 1 }]) assert.equal(createCategory(store, { body }).status, 400);
     assert.equal(updateCategory(store, { id, body: { name: "x" } }).status, 400, "version required");
+  });
+});
+
+describe("request ids made without crypto.randomUUID", () => {
+  test("are accepted, and a repeat replays the movement", () => {
+    const requestId = newRequestId({ getRandomValues: (array) => crypto.getRandomValues(array) });
+    const body = { requestId, type: "received", reason: "delivery", quantity: 5 };
+    const before = product().level;
+    assert.equal(recordMovement(store, { id: "p_001", body }, NOW).status, 201);
+    const again = recordMovement(store, { id: "p_001", body }, NOW);
+    assert.equal(again.status, 200);
+    assert.equal(again.body.data.replayed, true);
+    assert.equal(product().level, before + 5);
   });
 });

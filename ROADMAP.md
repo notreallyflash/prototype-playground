@@ -3,7 +3,7 @@
 The central tracker for Trail: milestones, requirements, priorities, dependencies, acceptance criteria, completed work and deferred items. **Changes need the owner's approval.**
 
 - **Sources:** the original brief ("Designers, you need a prototype playground"), especially its section 5 (Definition of Done), and the decisions in [docs/DECISIONS.md](docs/DECISIONS.md) (`D-` accepted, `C-` proposed, `P-` pending).
-- **Last updated:** 2026-12-22 (Field Notes, write protection D-21 and Stockroom merged; handover document added; emulated mobile QA done and its corrections merged in PR #16; `main` = `277bbce`). Current state in one place: [docs/HANDOVER.md](docs/HANDOVER.md).
+- **Last updated:** 2026-12-23 (after PRs #1–#18, `main` = `065239a`: an independent read-only audit, and its corrections in PR #19: Stockroom on plain-HTTP LAN addresses, stale statuses, and the D-06 review recorded as partial). Current state in one place: [docs/HANDOVER.md](docs/HANDOVER.md).
 
 ## Legend
 
@@ -171,12 +171,12 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 | Item | Ref | Pri | Status |
 |---|---|---|---|
 | Unit tests for pure logic (`easing.ts`, `components/gallery/filter.ts`, `lib/metadata.mjs`) | A5 | P1 | Partial: `npm run test:units` exists and covers Stockroom's logic (42 tests, CI on Node 22 and 20.11); the files listed here have none yet |
-| Real-device phone check (both themes) | R33 | P0 | Not started on a physical phone (Android or iOS Safari). Emulated mobile QA on 2026-12-22, in Chromium with touch at 320, 360, 375 and 412px plus 1280px, light and dark: 532/532 after PR #16. It covered an axe-core scan (0 violations; the gallery-card finding is accepted as D-22, was C-17), a keyboard-only walkthrough, touch workflows, reduced motion and console errors. Emulation is not equivalent; WebKit was not tested |
-| Security review against D-06 | D-06 | P0 | Not started |
+| Real-device phone check (both themes) | R33 | P0 | Not started on a physical phone (Android or iOS Safari). Emulated mobile QA on 2026-12-22, in Chromium with touch at 320, 360, 375 and 412px plus 1280px, light and dark: 532/532 after PR #16. It covered an axe-core scan (0 violations; the gallery-card finding is accepted as D-22, was C-17), a keyboard-only walkthrough, touch workflows, reduced motion and console errors. Emulation is not equivalent; WebKit was not tested. The audit of 2026-12-23 found that Stockroom could not record a movement on a plain-HTTP LAN address, which is how a phone reaches it; fixed in PR #19 and checked on an emulated LAN origin, still not on a phone |
+| Security review against D-06 | D-06 | P0 | Partial (2026-12-23). **Checked locally, point by point:** nothing is hosted and there is no placeholder password; every page, `generateMetadata`, API route and data function checks access itself (`check:access`; `test:access` also passes with `proxy.ts` removed); private and unknown `/p/` slugs give the same 404 (`test:routes`); thumbnails follow the same split (`test:access`). The M3 checklist: the session cookie is `HttpOnly`, `SameSite=Lax`, seven days, and `Secure` when `TRAIL_ORIGIN` is https (read from the response, 2026-12-23); no browser file names the secrets or holds a hash; signed out, every built file outside the allowlist is refused (`test:access`). An independent read-only audit (2026-12-23) repeated the signed-out crawl and probed headers, cookies and origins by hand, and found no defect in the gate. **Still open, so not Done:** D-06's OG routes don't exist yet (R21); no test asks for the internal page of a *public* prototype while signed out (it follows from `proxy.ts` and `requireAccess()`, but is unproven); nothing has been repeated on a host (C-15); no browser security headers are set; and every review so far was made with the assistant that built the gate: the owner's review of C-15 is not recorded |
 | Accessibility check (axe, keyboard, screen reader) | A | P1 | Partial: axe scan and keyboard-only walkthrough done (emulated, 2026-12-22). Their findings were fixed in PR #16: a Motion Tuner `<h1>`, interrupted view transitions, and the slider's hit area. Gallery card names were kept, accepted by the owner as D-22 (proposed as C-17). `check:ui` checks one `<h1>` per prototype page, focus outlines, contrast, accessible names and 44px targets. **No screen-reader pass yet** (TalkBack, VoiceOver) |
-| `docs/HANDOVER.md` | A | P0 | Drafted (2026-12-22), awaiting the owner's sign-off; it includes the verification of `main` and a demonstration walkthrough |
+| `docs/HANDOVER.md` | A | P0 | Drafted (2026-12-22), awaiting the owner's sign-off; it includes the verification of `main` and a demonstration walkthrough. Corrected on 2026-12-23 (PR #19) |
 | `docs/TESTING.md`, contribution guidance | A | P1 / P2 | Not started; verification is recorded below and in the handover |
-| End-to-end workflow demo (prompt → prototype → checks → owner commit) | R24 | P0 | Not started |
+| A demonstration of the complete workflow (prompt → prototype → checks → owner commit), as an agent building a throwaway prototype from CLAUDE.md alone | A (M3 plan) | P0 | Not started. This row came from M3's own plan above and was wrongly referenced to R24 until 2026-12-23. R24 in the brief is the rules file covering prototype creation from start to PR: see the register (Done*, adapted, D-04). Stockroom was built under CLAUDE.md, but with shared changes (D-20's notes), so it is not this demonstration |
 
 ---
 
@@ -256,6 +256,7 @@ npm run check:ui -- --no-build  # browser checks against that build (drop --no-b
 - gallery search (fast typing keeps every character), tag filter, the no-match message, and view-transition filtering (instant with reduced motion);
 - Motion Tuner: icon-only Replay and Controls on mobile and a labelled Replay on desktop, checked by rendering (see below), each with its accessible name; the animation really runs (computed transform changes); the in-flow drawer keeps the object visible; presets, the CSS readout, persistence across reload, Reset; 60 random curves with y in 0–1; manual y range −0.5 to 1.5; reduced motion.
 - Field Notes identity (`scripts/lib/identity-checks.mjs`, since PR #10): tokens and no theme flash, the three typefaces, text contrast, a visible 2px focus outline on every Tab stop, entry numbers, the 404 and the sign-in page, in both themes at both sizes.
+- Stockroom on a plain-HTTP LAN address (`scripts/lib/lan-checks.mjs`, since PR #19): a second server on this computer, reached through a private address that Chromium resolves to it, so the page is an insecure context without `crypto.randomUUID`. A delivery whose answer is lost is retried with the same request id and counts once; a shipment and a stocktake are recorded.
 - Stockroom (`scripts/lib/stockroom-checks.mjs`, since PR #13): its API behind the gate (401, 403 for writes from other origins, 415, 413, 400, 404, the full flow, no-store), workflows W1–W9 in both themes at both sizes, the status display and its contrast, and the loading, error, empty, signed-out and saving states.
 
 Recorded runs (Node 22.23.5, Windows 11). Runs up to 2026-12-19 20:13 UTC used the uncommitted working tree; later runs say what they ran on. `check:ui -- --no-build` ran against the build from the `verify` run just before it, while a plain `check:ui` builds first:
@@ -283,6 +284,9 @@ Recorded runs (Node 22.23.5, Windows 11). Runs up to 2026-12-19 20:13 UTC used t
 | 2026-12-22 | PR #16 (`7bf5df5`, merged as `277bbce`): F2–F4 fixed, F1 recorded as C-17, `check:ui` checks for each, and the W6 test race fixed | Each new check was shown to fail on the old code. W6 alone 40/40, then `check:ui` five consecutive runs at 309/309. CI green on `7bf5df5`. Emulated QA on the branch: 532/532 |
 | 2026-12-22 | Fresh clone of `main` at `277bbce`: `npm ci`, `check:metadata --base 82afdc9`, `verify`, `check:ui`, `test:units`, `test:access`, `test:routes`, `test:metadata` | All pass: 526 packages, 0 vulnerabilities; `check:ui` 309/309; 42/42, 120/120, 25/25, 29/29. Working tree clean afterwards, no `AGENTS.md` |
 | 2026-12-22 | PR #17 (ROADMAP and HANDOVER update, `849ffa1`) merged as `a308786`; C-17 accepted by the owner as D-22 | Documentation only |
+| 2026-12-22 | PR #18 (`7e00930`, merged as `065239a`): D-22 recorded as accepted. Fresh clone of `main` at `065239a`, full suite | Documentation only. All pass, as at `277bbce`: `check:ui` 309/309; 42/42, 120/120, 25/25, 29/29 |
+| 2026-12-23 | Independent read-only audit of `065239a` (code reading, plus probes of a gated production server: a signed-out crawl of every built file, path and header tricks, cookie tampering, write origins, sign-in; Stockroom's handlers called directly) | No defect in the gate or in Stockroom's stock rules. One defect: on a plain-HTTP LAN address Stockroom's Record threw (`crypto.randomUUID is not a function`) and sent nothing. Stale documents and lower-priority hardening are listed under "Later / ideas" |
+| 2026-12-23 | PR #19, code commit `7ad7a07`: the request-id fallback, with `scripts/lib/lan-checks.mjs` in `check:ui` | The new check on the old build: 6 of 7 fail (no request sent). On the fix: 7/7, three runs. Fresh clone at `7ad7a07` after `npm ci`: `check:metadata --base 065239a` OK, `verify` passed, `check:ui` 316/316 (309 as before, plus 7), `test:units` 47/47 (42, plus 5), `test:access` 120/120, `test:routes` 25/25, `test:metadata` 29/29 |
 
 **The six checks added since the earlier 44/44 run** (same date; superseded by the 50/50 run at 11:54 UTC):
 - **Theme selector (+3):**
@@ -333,11 +337,18 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 - **P-03:** decided (D-16, D-17), except rate limiting, which depends on P-02.
 - **P-04:** how og:video is produced and where it's stored.
 - **P-05:** decided (D-20, Stockroom); built and merged (PR #13).
-- **`AGENTS.md`:** `next dev` (Next 16) writes an untracked `AGENTS.md`. Commit it or add it to `.gitignore`.
+- **`AGENTS.md`:** resolved in PR #15. `next dev` no longer writes it (`agentRules: false` in `next.config.ts`).
 
 ## Later / ideas
 
 - Motion Tuner: spring controls.
+- Hardening noted by the audit of 2026-12-23, none of it blocking a local handover:
+  - Stockroom: cap products and categories as movements are capped (anyone signed in can add them without limit until a reset);
+  - browser security headers (a Content-Security-Policy with `frame-ancestors`, `X-Content-Type-Options`, `Referrer-Policy`; `X-Powered-By` off), with the hosting work;
+  - a lint rule or check for "a prototype never imports from another prototype" (R27 is a convention today);
+  - Stockroom's validators record a refused key by assignment, so a key named `__proto__` isn't reported (its value is never used);
+  - a test for the internal page of a public prototype, signed out;
+  - `check:ui` in a second browser engine (WebKit), which needs an install the owner hasn't approved.
 - Owner and status metadata, CONTRIBUTING, PR template, CODEOWNERS (company adoption; needs a decision, because D-08 currently limits metadata to the brief's fields).
 - Real sandboxing (iframes on a separate origin), if prototypes ever handle sensitive data.
 - **Outside the current assignment (D-18):** a runtime-managed platform where employees create prototypes inside Trail. Research only, in [docs/future/](docs/future/); see [docs/SCOPE.md](docs/SCOPE.md). Needs the owner's decision and the supervisor's approval.
@@ -356,6 +367,8 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 | 2026-12-22 | Field Notes identity (PR #10, `b5bb34d`) and the Stockroom plan (PR #11, `af43a87`) | Claude, with the owner's approval to merge | CI green on each PR head |
 | 2026-12-22 | Write protection D-21 (PR #12, `c0dead4`) | Claude, with the owner's approval to merge | CI green on `b146a10`; fresh checkout of `main` passed (see Verification evidence) |
 | 2026-12-22 | Stockroom (PR #13, `88f53f2`) | Claude, with the owner's approval to merge | CI green on `42f5a86`; fresh checkout of `main` passed (see Verification evidence) |
+| 2026-12-22 | Handover document (PR #14, `e28ff40`); `next dev` no longer writes `AGENTS.md` (PR #15, `82afdc9`); emulated-QA corrections (PR #16, `277bbce`); QA results and D-22 recorded (PRs #17 and #18, `a308786`, `065239a`) | Claude, with the owner's approval to merge | CI green on each PR head; fresh clones of `main` at `277bbce`, `a308786` and `065239a` passed |
+| 2026-12-23 | Final corrections (PR #19): Stockroom on plain-HTTP LAN addresses; documentation corrected | Claude; merged only with the owner's approval | Fresh clone at `7ad7a07` passed (see Verification evidence); CI on the PR head |
 
 ## Change log
 
@@ -379,3 +392,5 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 | 2026-12-21 | Field Notes identity accepted (D-19, resolves P-01) with its implementation plan; Stockroom accepted as the next prototype (D-20, resolves P-05), after the identity | Owner decided (PR #9) |
 | 2026-12-21 | Field Notes (D-19) implemented on `feat/field-notes`; status only, nothing marked done until the owner reviews and merges it | Awaiting owner review |
 | 2026-12-22 | Status brought up to date after PRs #10–#13: Field Notes, D-21 and Stockroom marked done; M3 items marked partial where checks exist; verification of `main` recorded; `docs/HANDOVER.md` added | Proposed in the handover PR; awaiting owner approval |
+| 2026-12-22 | QA results recorded after PR #16; C-17 accepted as D-22 | Owner approved (PRs #17 and #18) |
+| 2026-12-23 | Corrections after the independent audit: the M3 row "End-to-end workflow demo" no longer cites R24 (R24 is the rules file, Done*); "Security review against D-06" moved from Not started to Partial, with its evidence and what is open; the stale `AGENTS.md` item closed; audit hardening added under "Later / ideas"; verification and completed logs brought up to PR #19 | Owner requested (PR #19); awaiting approval |

@@ -1,6 +1,6 @@
 # Trail handover
 
-The state of Trail on **22 December 2026**, on `main` after PR #17. The code was last changed and verified at `277bbce` (section 2); later commits are documentation only. This document is for whoever runs, demonstrates or continues Trail. It separates what is **done**, what is **limited**, and what is **future hosting work**. The full requirement register and its evidence are in [ROADMAP.md](../ROADMAP.md); the reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
+The state of Trail on **23 December 2026**, as of PR #19 (the final corrections). The code was last changed and verified at `7ad7a07`, that pull request's code commit (section 2); the commits after it change documents only. This document is for whoever runs, demonstrates or continues Trail. It separates what is **done**, what is **limited**, and what is **future hosting work**. The full requirement register and its evidence are in [ROADMAP.md](../ROADMAP.md); the reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 
 ![The gallery, dark, 1280px](handover/gallery-1280-dark.webp)
 
@@ -32,23 +32,28 @@ Merged into `main` through pull requests, with the owner's approval. From PR #3 
 | #11 | `af43a87` | Stockroom implementation plan |
 | #12 | `c0dead4` | Exact-origin check for every state-changing request, sign-in included (D-21) |
 | #13 | `88f53f2` | Stockroom (D-20) |
+| #14 | `e28ff40` | This handover document and the ROADMAP update |
+| #15 | `82afdc9` | `next dev` no longer writes `AGENTS.md` |
+| #16 | `277bbce` | Emulated-QA corrections: a Motion Tuner `<h1>`, interrupted view transitions, the slider's 44px hit area, a test race |
+| #17, #18 | `a308786`, `065239a` | Documentation: the QA results; gallery card naming accepted as D-22 |
+| #19 | (this pull request) | Final corrections after an independent audit: Stockroom records movements on plain-HTTP LAN addresses; stale documentation corrected |
 
 In terms of the brief: the gallery, thumbnail workflow, metadata rules, CLAUDE.md, the example prototype, themes, mobile rules, the production gate, public routes and CI are **done**. A second, independent prototype (Stockroom) is **done**. The exceptions are listed in sections 5 and 6.
 
-### Verification of `main` (`277bbce`)
+### Verification (`7ad7a07`)
 
-On a fresh checkout of `main`, after `npm ci` (Windows 11, Node 22.24.0, Chromium 160):
+On a fresh clone at `7ad7a07`, PR #19's code commit, after `npm ci` (Windows 11, Node 22.24.0, Chromium 160):
 
 | Command | Result |
 |---|---|
 | `npm run verify` (metadata, routes, access check, lint, typecheck, build) | passed |
-| `npm run check:ui` | 309/309 |
-| `npm run test:units` | 42/42 |
+| `npm run check:ui` | 316/316 |
+| `npm run test:units` | 47/47 |
 | `npm run test:access` | 120/120 |
 | `npm run test:routes` | 25/25 |
 | `npm run test:metadata` | 29/29 |
 
-GitHub Actions passed the same suite on Ubuntu for PR #16's head `7bf5df5` ([run](https://github.com/notreallyflash/prototype-playground/actions/runs/51150960764)), whose tree `main` has unchanged, plus the unit tests on **Node 20.11.0** (42/42), the minimum version.
+GitHub Actions runs the same suite on Ubuntu for every pull request, plus the unit tests on **Node 20.11.0**, the minimum version. PR #19's run is on the pull request; `main` is merged only when it is green (D-15).
 
 ## 3. Running it locally
 
@@ -92,7 +97,7 @@ Checked on 22 December on `88f53f2` with a fresh `.env.local`:
 
 **In `npm run dev`** the gate is off, but Stockroom's changes still need `TRAIL_ORIGIN` in `.env.local` and the page opened at that address. Without it, Stockroom loads but every change is refused (403 `origin_not_configured`: "Changes are refused because TRAIL_ORIGIN is not set…").
 
-**On a phone** (trusted network only; plain HTTP): set `TRAIL_ORIGIN=http://<this computer's LAN address>:3000`, run `npm run start:lan`, and open that address.
+**On a phone** (trusted network only; plain HTTP): set `TRAIL_ORIGIN=http://<this computer's LAN address>:3000`, run `npm run start:lan`, and open that address. To the browser, a plain-HTTP address that isn't this computer is an insecure context, and some APIs are missing there. Until PR #19 that stopped Stockroom recording anything on a phone (`crypto.randomUUID` is undefined); `check:ui` now runs Stockroom on such an address. That check is emulated on this computer: it is not a test on a physical phone.
 
 ## 4. Demonstration walkthrough (about 10 minutes)
 
@@ -133,7 +138,7 @@ Other screens: [the list on a phone](handover/stockroom-list-375-light.webp), [t
 ### Stockroom's demo data
 - **In memory, in one server process.** Everyone signed in shares one data set. It is lost when the server restarts, and it can't work across several server instances.
 - **Seeded and resettable by anyone signed in.** 60 products and 90 days of history, generated the same way every time; *Reset demo data* restores it for everyone.
-- **Capped.** At most 20,000 movements, after which changes are refused until a reset.
+- **Capped.** At most 20,000 movements, after which changes are refused until a reset. Products and categories have no cap yet: anyone signed in can add them without limit until a reset (section 6).
 - **Deliberately small (D-20):** no deleting products or categories, no user names in the history, GBP only, no import or export.
 - **Not a real inventory system.** Nothing is stored durably; it demonstrates the API, access and conflict patterns.
 
@@ -141,7 +146,9 @@ Other screens: [the list on a phone](handover/stockroom-list-375-light.webp), [t
 - **The address must match `TRAIL_ORIGIN` exactly** (section 3). The wrong address gives a plain JSON 403, not a friendly page.
 - **Not hosted, and the gate is local only.** The leak tests pass locally and in CI, not yet on a host.
 - **Sign-in rate limits are in memory.** One instance only; a sustained flood makes sign-in fail for everyone until edge rate limiting exists (C-15).
-- **Testing is automated and emulated.** `check:ui` runs in headless Chromium at 375 and 1280px. An emulated mobile QA (2026-12-22) added 320–412px with touch, an axe scan and a keyboard-only walkthrough. Its findings were fixed in PR #16, and the gallery card names were kept (owner decision D-22). There is **no physical-device check (Android or iOS Safari), no Safari/WebKit at all and no screen-reader pass yet**. Emulation is not equivalent to them.
+- **Testing is automated and emulated.** `check:ui` runs in headless Chromium at 375 and 1280px. An emulated mobile QA (2026-12-22) added 320–412px with touch, an axe scan and a keyboard-only walkthrough. Its findings were fixed in PR #16, and the gallery card names were kept (owner decision D-22). An independent read-only audit (2026-12-23) found that every check ran on `127.0.0.1`; PR #19 added one on a non-loopback HTTP address. There is **no physical-device check (Android or iOS Safari), no Safari/WebKit at all and no screen-reader pass yet**. Emulation is not equivalent to them.
+- **No browser security headers.** Trail sets no `Content-Security-Policy`, frame restriction, `X-Content-Type-Options` (except on thumbnails) or `Referrer-Policy`, and Next's `X-Powered-By` is on. The session cookie is `SameSite=Lax`, which limits framing attacks; the headers belong with the hosting work (section 6).
+- **The security review is partial.** The local checks against D-06 are recorded in ROADMAP (M3); what a host, OG routes and a reviewer independent of the implementation would add is still open.
 - **Public sharing is incomplete.** og:image is not started; og:video is deferred (still mandatory, R22). Nothing is public yet.
 - **CI is not a required check on `main`** (the GitHub plan doesn't allow it). The rule is manual: merge only on green (D-15).
 
@@ -154,14 +161,18 @@ None of this is started. Hosting waits for the owner's decision on a provider an
 3. **Repeat the leak tests on the host** (`test:access`, `test:routes`) before telling anyone the URL.
 4. **Preview deployments per pull request** (R07, R39), once the host exists.
 5. **og:image (R21), then og:video (R22, P-04)**, before any prototype is made public.
-6. **Stockroom** would need a real store before it held real data. That is out of scope: it is a demonstration.
+6. **Stockroom** would need a real store before it held real data. That is out of scope: it is a demonstration. Before it is shared more widely, cap products and categories as movements are capped.
+7. **Browser security headers** (a Content-Security-Policy with `frame-ancestors`, `X-Content-Type-Options`, `Referrer-Policy`; `X-Powered-By` off), set in `next.config.ts` or at the edge, and checked on the host.
 
 ## 7. Remaining handover items
 
 | Item | Who | Notes |
 |---|---|---|
-| Review and approve this handover and the ROADMAP update | Owner | This pull request |
+| Review and approve this handover as final | Owner | Not yet recorded (ROADMAP, M3) |
+| Review the Proposed decisions C-01 to C-16 | Owner | DECISIONS.md, "Proposed" |
+| Security review against D-06 | Owner | Partial: the local checks are recorded in ROADMAP (M3); a host, OG routes and an independent reviewer are open |
+| A demonstration of the complete workflow: an agent builds a throwaway prototype from CLAUDE.md alone (M3 plan) | Owner, with Claude | Not started |
 | Sign off the M1 foundation (ROADMAP) | Owner | Not yet recorded |
-| Real-device check, both themes, on a phone (R33) | Owner, with Claude | `npm run start:lan` on a trusted network |
-| Screen-reader spot check (TalkBack, VoiceOver) | Owner, with Claude | The axe scan and keyboard walkthrough are done (emulated, PR #16) |
+| Real-device check, both themes, on a phone (R33) | Owner, with Claude | Not performed. `npm run start:lan` on a trusted network |
+| Screen-reader spot check (TalkBack, VoiceOver) | Owner, with Claude | Not performed. The axe scan and keyboard walkthrough are done (emulated, PR #16) |
 | Hosting (P-02) and og:video production (P-04) | Owner | Section 6 |
