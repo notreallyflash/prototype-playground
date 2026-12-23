@@ -182,7 +182,7 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 
 ### M4: Internal Pilot Readiness (proposed; not started)
 
-Added on 2026-12-23 at the owner's request, after the handover work. The aim is the loop the brief describes, an idea becoming a link the team can open, for a small internal pilot. It is a sequence of about seven working days at 4–5 focused hours each. **No dates are promised:** the hosted steps start only when their approval gates are met, and the days that need no approval come first.
+Added on 2026-12-23 at the owner's request, after the handover work. The aim is the loop the brief describes, an idea becoming a link the team can open, for a small internal pilot. It is a sequence of seven steps, estimated at 7–9 working days of 4–5 focused hours each. The range allows for the hosting pull request and the preview workflow taking longer than a day; how previews are set up on the host has not been confirmed yet. Time spent waiting for approval is not counted. **No dates are promised:** the hosted steps start only when their approval gates are met, and the days that need no approval come first.
 
 **Unresolved until approved** (nothing below may be treated as decided):
 - **Hosting approval:** the supervisor's agreement to host Trail with a third party. The deployed image would contain the source of every prototype, private ones included.
@@ -203,17 +203,17 @@ Added on 2026-12-23 at the owner's request, after the handover work. The aim is 
 
 One step may move later if its gate is not met; a later step never starts before the steps it depends on.
 
-| Day | Work | Depends on | Approval gate | Deliverable |
-|---|---|---|---|---|
-| 1 | M4.1, repository part: container build, host configuration, security headers with tests, a hosted check script, Stockroom caps on products and categories, hosting documentation | Nothing | The owner approves the pull request. No deployment | A merged pull request with CI green |
-| 2 | M4.3 and M4.4 | Nothing | The owner approves each pull request | Two merged pull requests; CLAUDE.md describes the finishing command |
-| 3 | M4.1, deployment: the owner sets the secrets and runs the first deploy; hosted checks; sign-in from a physical phone | Day 1 | **Hosting approval, company account, rate-limiting decision, credentials** | A working link, not yet shared; the check results recorded here |
-| 4 | M4.2 | Day 3 | The owner approves storing a deploy credential for the workflow, and the pull request | A preview link on a test pull request, and its removal on close |
-| 5 | M4.5, the requested prototype, timed from request to merge | Day 2; day 4 for the preview link | A colleague's request; the owner approves the pull request | A merged prototype and a measured time |
-| 6 | M4.5, the trial and the independent security review; fix the most serious findings | Day 3 | The supervisor names who gets access | Written feedback; a review record |
-| 7 | M4.6; documents brought up to date | Days 1–6, as far as they got | The owner | An assessment with its evidence; HANDOVER and this roadmap updated |
+| Step | Estimate | Work | Depends on | Approval gate | Deliverable |
+|---|---|---|---|---|---|
+| 1 | 1–1.5 days | M4.1, repository part: container build, host configuration, security headers with tests, a hosted check script, Stockroom caps on products and categories, hosting documentation | Nothing | The owner approves the pull request. No deployment | A merged pull request with CI green |
+| 2 | 1 day | M4.3 and M4.4 | Nothing | The owner approves each pull request | Two merged pull requests; CLAUDE.md describes the finishing command |
+| 3 | 1 day | M4.1, deployment: the owner sets the secrets and runs the first deploy; hosted checks; sign-in from a physical phone | Step 1 | **Hosting approval, company account, rate-limiting decision, credentials** | A working link, not yet shared; the check results recorded here |
+| 4 | 1–2 days | M4.2 | Step 3 | The owner approves storing a deploy credential for the workflow, and the pull request | A preview link on a test pull request, and its removal on close |
+| 5 | 1 day | M4.5, the requested prototype, timed from request to merge | Step 2; step 4 for the preview link | A colleague's request; the owner approves the pull request | A merged prototype and a measured time |
+| 6 | 1 day | M4.5, the trial and the independent security review; fix the most serious findings | Step 3 for the trial. The review needs no host: it can start once a reviewer is available | The supervisor names who gets access to the trial | Written feedback; a review record |
+| 7 | 1–1.5 days | M4.6; documents brought up to date | Steps 1–6, as far as they got | The owner | An assessment with its evidence; HANDOVER and this roadmap updated |
 
-If the day 3 gates are not met, days 1, 2 and 5 (without a preview link) can still be completed, and days 3, 4 and 6 wait.
+If the gates for step 3 are not met, steps 1, 2 and 5 (without a preview link) and the independent security review can still be completed. Step 3, step 4 and the team trial wait.
 
 **How it is tested**
 - **M4.1:** `test:access` covers the security headers. The hosted check requests every built file signed out and gets only the allowlisted ones; private pages redirect to sign-in; the API and thumbnails return 401; private and unknown `/p/` addresses return the same 404; HTTP redirects to HTTPS; a write from another origin gets 403; a forged client-address header is not trusted. Sign-in works from a physical phone, and replacing both secrets ends every session.
@@ -235,13 +235,13 @@ If the day 3 gates are not met, days 1, 2 and 5 (without a preview link) can sti
 |---|---|---|---|
 | M4.1 Secure hosting: repository changes (container build, headers, hosted check, Stockroom caps) | R17, C-15 | P0 | Not started |
 | M4.1 Secure hosting: one deployed instance, hosted checks passed | R07, P-02 | P0 | Blocked: hosting approval, company account, rate-limiting decision and credentials are unresolved |
-| M4.2 Preview link per pull request, with its own secrets | R07, R39 | P1 | Blocked: needs M4.1 deployed |
+| M4.2 Preview link per pull request, with its own secrets | R07, R39 | P0 | Blocked: needs M4.1 deployed |
 | M4.3 `HOW_IT_WORKS.md` readable in the app | A | P0 | Not started |
 | M4.4 One finishing command for agents | A (R24) | P1 | Not started |
-| M4.5 A prototype requested by a colleague, built through the workflow and timed | A (M3 plan) | P1 | Not started. Also serves as M3's workflow demonstration |
+| M4.5 A prototype requested by a colleague, built through the workflow and timed | A | P1 | Not started. Separate from M3's workflow demonstration, which stays its own item |
 | M4.5 Trial with 2–3 team members; feedback recorded | A | P0 | Blocked: needs M4.1 deployed |
-| M4.5 Independent security review | D-06 | P0 | Not started. Completes the part of the D-06 review that M3 left open; needs a reviewer who did not build Trail |
-| M4.5 Sign-in and one prototype checked on a physical phone | R33 | P1 | Blocked: needs M4.1 deployed |
+| M4.5 Independent security review | D-06 | P0 | Not started. Completes the part of the D-06 review that M3 left open; needs a reviewer who did not build Trail, but not a hosted instance |
+| M4.5 Sign-in and one prototype checked on a physical phone | R33 | P0 | Blocked: needs M4.1 deployed |
 | M4.6 Final assessment against the evidence | A | P0 | Not started |
 
 ---
@@ -461,4 +461,4 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 | 2026-12-22 | Status brought up to date after PRs #10–#13: Field Notes, D-21 and Stockroom marked done; M3 items marked partial where checks exist; verification of `main` recorded; `docs/HANDOVER.md` added | Proposed in the handover PR; awaiting owner approval |
 | 2026-12-22 | QA results recorded after PR #16; C-17 accepted as D-22 | Owner approved (PRs #17 and #18) |
 | 2026-12-23 | Corrections after the independent audit: the M3 row "End-to-end workflow demo" no longer cites R24 (R24 is the rules file, Done*); "Security review against D-06" moved from Not started to Partial, with its evidence and what is open; the stale `AGENTS.md` item closed; audit hardening added under "Later / ideas"; verification and completed logs brought up to PR #19 | Owner approved (PR #19, merged as `da600c7`) |
-| 2026-12-23 | M4, Internal Pilot Readiness, added as a proposed milestone: secure hosting, previews per pull request, in-app documentation, a finishing command, real-world validation and a final assessment. Hosting approval, the company account, the rate-limiting decision and deployment credentials are recorded as unresolved. P-02, P-03, R07/R39 and two Later items now point to it. No status of existing work changed | Owner requested; awaiting approval of this pull request |
+| 2026-12-23 | M4, Internal Pilot Readiness, added as a proposed milestone: secure hosting, previews per pull request, in-app documentation, a finishing command, real-world validation and a final assessment, estimated at 7–9 working days. Hosting approval, the company account, the rate-limiting decision and deployment credentials are recorded as unresolved. P-02, P-03, R07/R39 and two Later items now point to it. No status of existing work changed | Owner requested; awaiting approval of this pull request |
