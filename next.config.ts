@@ -36,6 +36,8 @@ const nextConfig: NextConfig = {
   // need to be told.
   outputFileTracingIncludes: {
     "/thumbnails/[file]": ["./thumbnails/**"],
+    // Each prototype's documentation is read from its folder the same way.
+    "/how-it-works/[slug]": ["./app/prototypes/*/HOW_IT_WORKS.md"],
   },
   // `next dev` would write an AGENTS.md with its own agent instructions,
   // including following Next's upgrade reminders. CLAUDE.md is Trail's one

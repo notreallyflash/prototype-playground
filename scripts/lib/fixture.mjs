@@ -65,6 +65,8 @@ export class Fixture {
     const put = (file, content) => this.write(`app/prototypes/${slug}/${file}`, content);
     this.metadata(slug, isPublic);
     put("data.ts", `export const DATA = { note: "${mark}_DATA" };`);
+    // Its documentation, shown only at /how-it-works/<slug>, signed in.
+    put("HOW_IT_WORKS.md", `# ${mark}_DOCTITLE\n\n## What It Does\n\n${mark}_DOC in **bold** and \`${mark}_DOCCODE\`.\n\n<script>window.${mark}_DOCSCRIPT = 1</script>\n`);
     put("style.module.css", `.box { --marker: "${mark}_CSS"; }`);
     put("pic.svg", `<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><!-- ${mark}_IMAGE --></svg>`);
     put("lazy.tsx", `"use client";\nexport default function Lazy() { return <p>${mark}_LAZY</p>; }`);

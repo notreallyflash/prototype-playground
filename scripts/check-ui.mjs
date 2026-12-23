@@ -40,7 +40,9 @@ const nextBin = createRequire(import.meta.url).resolve("next/dist/bin/next");
 function smallTargets(page) {
   return page.evaluate(() =>
     [...document.querySelectorAll("button, a, input, [role=slider]")]
-      .filter((el) => el.checkVisibility() && !el.closest("[inert]"))
+      // Links inside a sentence of running text (data-prose) are exempt, as
+      // in WCAG 2.5.8: a 44px box would break the line spacing.
+      .filter((el) => el.checkVisibility() && !el.closest("[inert]") && !el.closest("[data-prose]"))
       .map((el) => {
         const r = el.getBoundingClientRect();
         const name = (el.getAttribute("aria-label") || el.textContent || el.tagName).trim();
@@ -186,9 +188,39 @@ async function platformChecks(browser, url, prototypes) {
         const h1 = await page.getByRole("heading", { level: 1 }).allInnerTexts();
         check(`${label}: ${path} has one h1, "${title}", for screen readers`, h1.length === 1 && h1[0] === title, JSON.stringify(h1));
       }
+      // Each prototype's HOW_IT_WORKS.md, opened from the prototype's header.
+      for (const { slug, metadata } of prototypes) {
+        await page.goto(`${url}/prototypes/${slug}`, { waitUntil: "networkidle" });
+        await page.getByRole("link", { name: `${metadata.title} How it works` }).click();
+        await page.waitForURL(`${url}/how-it-works/${slug}`);
+        const path = `/how-it-works/${slug}`;
+        const h1 = await page.getByRole("heading", { level: 1 }).allInnerTexts();
+        check(`${label}: ${path} opens from the prototype's header, with one h1, "${metadata.title}"`, h1.length === 1 && h1[0] === metadata.title, JSON.stringify(h1));
+        check(`${label}: ${path} shows the document's sections`, (await page.getByRole("heading", { level: 2, name: "What It Does" }).count()) === 1);
+        check(`${label}: ${path} has no horizontal overflow`, await noOverflow(page));
+        const smallD = await smallTargets(page);
+        check(`${label}: ${path} tap targets ≥ 44px`, smallD.length === 0, JSON.stringify(smallD));
+        // Diagrams scroll inside their own box, which the keyboard can reach.
+        const boxes = await page.locator("article pre").evaluateAll((list) =>
+          list.map((el) => ({ fits: el.scrollWidth <= el.clientWidth, reachable: el.tabIndex === 0 && Boolean(el.getAttribute("aria-label")), lines: el.textContent.split("\n").length, height: el.clientHeight })),
+        );
+        check(`${label}: ${path} diagrams keep their lines and can be scrolled from the keyboard`, boxes.length > 0 && boxes.every((b) => b.reachable && b.height >= b.lines * 16), JSON.stringify(boxes));
+        await page.getByRole("link", { name: `Back to ${metadata.title}` }).click();
+        await page.waitForURL(`${url}/prototypes/${slug}`);
+        check(`${label}: ${path} links back to the prototype`, true);
+      }
       check(`${label}: no console errors`, errors.length === 0, errors.join(" | "));
     });
   }
+
+  // Documentation is for signed-in visitors: signed out, it is the sign-in page.
+  await withPage(browser, { signedOut: true }, async (page) => {
+    for (const slug of [...prototypes.map((p) => p.slug), "does-not-exist"]) {
+      await page.goto(`${url}/how-it-works/${slug}`);
+      const at = new URL(page.url());
+      check(`documentation: signed out, /how-it-works/${slug} goes to sign-in`, at.pathname === "/login" && at.searchParams.get("next") === `/how-it-works/${slug}`, page.url());
+    }
+  });
 
   // Theme selector: Light / Dark / System
   await withPage(browser, { viewport: DESKTOP, colorScheme: "light" }, async (page) => {
@@ -261,7 +293,7 @@ async function platformChecks(browser, url, prototypes) {
 
   await withPage(browser, {}, async (page) => {
     const hidden = prototypes.filter((p) => !p.metadata.public).map((p) => `/p/${p.slug}`);
-    for (const path of ["/prototypes/does-not-exist", "/p/does-not-exist", ...hidden]) {
+    for (const path of ["/prototypes/does-not-exist", "/p/does-not-exist", "/how-it-works/does-not-exist", ...hidden]) {
       const res = await page.goto(`${url}${path}`);
       check(`routing: ${path} returns 404`, res?.status() === 404, String(res?.status()));
     }

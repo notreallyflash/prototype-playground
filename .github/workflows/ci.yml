@@ -39,6 +39,9 @@ jobs:
       - name: Metadata check tests
         run: npm run test:metadata
 
+      - name: Finish command and documentation reader tests
+        run: npm run test:tools
+
       - name: Metadata, compared with the base branch
         run: npm run check:metadata -- --base HEAD^1
 
