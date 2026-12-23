@@ -30,13 +30,17 @@ export async function PrototypeHeader({ slug }: { slug: string }) {
           // number is on the gallery card.
           <EntryNumber entry={prototype.entry} className="annotation hidden shrink-0 text-foreground sm:inline" />
         )}
-        {/* The title opens the prototype's HOW_IT_WORKS.md, in the app. */}
+        {/* The title opens the prototype's HOW_IT_WORKS.md, in the app. On a
+            phone there is no room for the icon beside a whole title, so a
+            dotted underline marks the link there. */}
         <Link
           href={`/how-it-works/${slug}`}
-          className="group flex min-h-11 min-w-11 items-center gap-1.5 rounded-lg sm:gap-2 sm:px-1"
+          className="group flex min-h-11 min-w-11 items-center gap-2 rounded-lg sm:px-1"
         >
-          <span className="truncate font-display text-[0.9375rem] font-[650] sm:text-base">{prototype.title}</span>
-          <InfoIcon className="size-3.5 shrink-0 sm:size-4 text-muted-foreground transition-colors group-hover:text-foreground group-active:text-foreground" aria-hidden />
+          <span className="truncate font-display text-base font-[650] underline decoration-muted-foreground decoration-dotted underline-offset-4 sm:no-underline">
+            {prototype.title}
+          </span>
+          <InfoIcon className="hidden size-4 shrink-0 sm:block text-muted-foreground transition-colors group-hover:text-foreground group-active:text-foreground" aria-hidden />
           <span className="sr-only shrink-0 text-sm text-muted-foreground transition-colors group-hover:text-foreground group-active:text-foreground md:not-sr-only">
             How it works
           </span>
