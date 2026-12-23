@@ -177,7 +177,7 @@ Each entry covers: context, the decision, alternatives considered, reasoning, an
 - **Trade-offs:** Non-technical colleagues can't create prototypes themselves. Each new prototype still needs a developer with a coding agent.
 
 ### D-19: Trail's identity is Field Notes
-- **Status:** Accepted (Owner, 2026-12-21). Resolves P-01. Implemented on `feat/field-notes` (2026-12-21), awaiting the owner's review; the plan is [design/FIELD_NOTES_PLAN.md](design/FIELD_NOTES_PLAN.md).
+- **Status:** Accepted (Owner, 2026-12-21). Resolves P-01. Implemented and merged (PR #10, `b5bb34d`, 2026-12-22); the plan is [design/FIELD_NOTES_PLAN.md](design/FIELD_NOTES_PLAN.md).
 - **Decision:**
   - The Field Notes direction in [design/IDENTITY.md](design/IDENTITY.md): Trail as a field notebook, distinctive and consistent on every screen, stepping back when a prototype is open.
   - Blaze is the signal colour (Moss is not used): `oklch(0.76 0.155 55)` on ink, `oklch(0.52 0.15 42)` on paper. It marks selection, focus, the entry marker and "new" only.
@@ -195,7 +195,7 @@ Each entry covers: context, the decision, alternatives considered, reasoning, an
   - `check:metadata` holds a slug to its number: a slug in the base and the branch keeps its number, and a retired entry stays retired under its slug. So a renamed prototype's old slug can't be numbered again in the same PR.
 
 ### D-20: Stockroom is the next major prototype
-- **Status:** Accepted (Owner, 2026-12-21). Resolves P-05. Implemented on `feat/stockroom` (2026-12-22), awaiting the owner's review.
+- **Status:** Accepted (Owner, 2026-12-21). Resolves P-05. Implemented and merged (PR #13, `88f53f2`, 2026-12-22).
 - **Decision:** as in [proposals/P-05-stockroom.md](proposals/P-05-stockroom.md): the name Stockroom; shared in-memory demo data for signed-in users, clearly documented and labelled as temporary and reset on restart; about `max-w-5xl` where needed, with tables on desktop and cards on phones; every stock change is a movement with a reason; every API route checks access; the prototype stays self-contained.
 - **Alternatives:** per-browser data in `localStorage` (leaves the API with nothing real to protect); a prototype that extends Motion Tuner (doesn't test independence).
 - **Trade-offs:** Everyone signed in shares one data set, and it resets when the server restarts.
