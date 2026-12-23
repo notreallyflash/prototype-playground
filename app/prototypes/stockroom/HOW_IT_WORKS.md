@@ -35,7 +35,8 @@ The data is a **shared demo**: one in-memory data set on the server, the same fo
 
  Server only: stock.mjs (level = Σ movements; usage, days left, status, suggested
  reorder, 30-day series, overview) and seed.mjs (the deterministic demo data).
- Browser only: format.mjs (en-GB money and dates) and record.mjs (the record form).
+ Browser only: format.mjs (en-GB money and dates), record.mjs (the record form)
+ and request-id.mjs (the id each movement request carries).
  Both: data.mjs (constants, limits, labels) and query.mjs (the list query).
 ```
 
@@ -135,6 +136,7 @@ StockroomPage (page.tsx, server: checks access, passes PrototypeHeader)
 - **Insufficient stock**: shown inline on the quantity, with the level on hand.
 - **Interrupted view transitions**: fast typing starts a new transition before the last one ends, and the browser skips the older one. That rejection (`AbortError`, or `InvalidStateError` for a hidden tab) is ignored. The list update itself always runs, and any other error still surfaces.
 - **Network failures**: reported in the form ("Couldn't reach Trail…"). The same request id is reused on retry, so nothing is recorded twice.
+- **Plain-HTTP LAN addresses** (`npm run start:lan`, a phone on a trusted network): the browser treats the page as an insecure context and leaves out `crypto.randomUUID`. `request-id.mjs` then builds the same kind of id, a version-4 UUID, from `crypto.getRandomValues`, which works everywhere. It never uses `Math.random`: an id that repeats would replay someone else's movement.
 - **Server**: every handler runs inside `server/index.ts`, which turns an unexpected exception into 500 `internal` without details. Validation returns field messages, which the forms show as they are.
 
 ## Tests
@@ -144,6 +146,7 @@ StockroomPage (page.tsx, server: checks access, passes PrototypeHeader)
   - W1–W9 at 375 and 1280 in both themes;
   - the status display and its contrast;
   - the loading, error, empty, signed-out and saving states, forced with `page.route()`.
+- `npm run check:ui` also runs `scripts/lib/lan-checks.mjs`: Stockroom on a non-loopback HTTP address (a second server on this computer; the browser resolves a private address to it), where `crypto.randomUUID` is missing. A delivery whose answer is lost is retried with the same id and counts once; a shipment and a stocktake are recorded.
 
 ## File Structure
 ```
@@ -158,6 +161,7 @@ stockroom/
 ├─ query.mjs              list query: parse, URL, filter, sort
 ├─ format.mjs             en-GB money, dates, quantities; pounds → pence
 ├─ record.mjs             the record form's rules: reasons, preview, request, confirmation
+├─ request-id.mjs         a random UUID per attempt, with or without crypto.randomUUID
 ├─ *.test.mjs             unit tests for the above
 ├─ api-client.ts          typed fetch wrapper: { ok, data } | { ok: false, error }
 ├─ use-stock.ts           loads the list

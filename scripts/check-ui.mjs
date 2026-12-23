@@ -18,6 +18,7 @@ import { createRequire } from "node:module";
 import { chromium } from "playwright";
 import { ROOT, discover, failOnDiscoveryErrors, parseArgs } from "./lib/prototypes.mjs";
 import { identityChecks } from "./lib/identity-checks.mjs";
+import { lanChecks } from "./lib/lan-checks.mjs";
 import { startGatedServer } from "./lib/server.mjs";
 import { stockroomChecks } from "./lib/stockroom-checks.mjs";
 import { typeThroughTransitions } from "./lib/view-transition-checks.mjs";
@@ -397,6 +398,8 @@ async function main() {
     await browser.close();
     server.kill();
   }
+  // Stockroom again on a plain-HTTP LAN address, with its own server and browser.
+  if (slugs.includes("stockroom")) await lanChecks({ root: ROOT, port: port < 65535 ? port + 1 : port - 1, check });
 
   const failed = results.filter((r) => !r.ok).length;
   console.log(

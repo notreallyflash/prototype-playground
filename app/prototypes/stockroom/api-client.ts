@@ -71,7 +71,8 @@ export const api = {
   reset: () => call<{ resetAt: string }>("/reset", { method: "POST", body: {} }),
 };
 
-/** A fresh id per attempt, so a double tap or a retry is recorded once. */
-export function newRequestId() {
-  return crypto.randomUUID();
-}
+/**
+ * A fresh id per attempt, so a double tap or a retry is recorded once. Works
+ * on a plain-HTTP LAN address too, where `crypto.randomUUID` doesn't exist.
+ */
+export { newRequestId } from "./request-id.mjs";
