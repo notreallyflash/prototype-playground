@@ -12,6 +12,7 @@ Trail was built to a brief titled "Designers, you need a prototype playground". 
 
 - **A prototype is a folder.** `app/prototypes/<slug>/` holds a `metadata.json`, an entry component, a thin page and a `HOW_IT_WORKS.md`. There is no registry to edit and no "new prototype" button. Invalid metadata fails the build.
 - **The gallery finds it.** Cards show the title, tags, a permanent entry number and a thumbnail for each theme. Search and tag filters animate with view transitions, and update instantly when reduced motion is on.
+- **Each prototype explains itself.** The title in a prototype's header opens its `HOW_IT_WORKS.md` as a page in the app, at `/how-it-works/<slug>`, so a colleague can read what it does and how it is built without opening GitHub. Signed in only, like everything else.
 - **Thumbnails are captured, not drawn.** `npm run thumbnails` runs a production build in headless Chromium and screenshots each prototype in light and dark.
 - **Private by default.** A production build is always behind a shared-password sign-in. A prototype marked `"public": true` gets its own page at `/p/<slug>`. Nothing is public today.
 - **Shared parts stay shared.** Design tokens, a small set of UI components and a control panel keep prototypes consistent. The panel sits at the side on desktop and in a bottom sheet on phones, with Reset and Randomize built in. Everything is designed for a 375px screen first, in both themes.
@@ -107,19 +108,21 @@ A few things follow from that rule:
 | `npm run build`, `npm start` | Production build and server, gated, on this computer |
 | `npm run start:lan` | The same server, reachable from other devices on the network |
 | `npm run password` | Generate the password and the two secrets |
-| `npm run verify` | Metadata, route and access checks, lint, typecheck and a production build. Run it before finishing a change |
+| `npm run finish -- <slug>` | Finish a prototype, new or edited: entry number, `updatedAt`, routes, every check, thumbnails and browser checks, in order. `--check` is a dry run |
+| `npm run verify` | Metadata, route and access checks, lint, typecheck and a production build. Run it before finishing a change outside a prototype |
 | `npm run check:ui` | Browser checks against a production build; add `-- --no-build` to reuse the last one |
 | `npm run test:units` | Each prototype's pure logic |
 | `npm run test:access` | The gate, including leak tests on real builds (about two minutes) |
 | `npm run test:routes` | Public routes, with real builds (about a minute) |
 | `npm run test:metadata` | The metadata checker's own tests |
+| `npm run test:tools` | The finish command and the `HOW_IT_WORKS.md` reader |
 | `npm run check:metadata -- --base origin/main` | Compare `updatedAt` with `main`, as CI does for a pull request |
 | `npm run thumbnails -- <slug>` | Capture a prototype's light and dark thumbnails; with no slug, all of them |
 | `npm run touch -- <slug>` | Bump a prototype's `updatedAt` after editing it |
 | `npm run number -- <slug>` | Give a new prototype its permanent entry number |
 | `npm run routes` | Regenerate the public routes after changing a `"public"` flag |
 
-CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs `verify`, `check:ui` and all four test suites on every pull request.
+CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs `verify`, `check:ui` and all five test suites on every pull request.
 
 ## Project structure
 

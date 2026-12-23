@@ -16,6 +16,7 @@ Read this whole file before working. The rules in "Rules for every prototype" an
 
 ```
 npm run dev                      local dev server, this computer only (127.0.0.1), no gate
+npm run finish -- <slug>         finish a prototype, new or edited: every step below, in order (see "Finishing a prototype")
 npm run verify                   check:metadata + check:routes + check:access + lint + typecheck + build (run before finishing)
 npm start                        production server, this computer only; needs the two secrets and TRAIL_ORIGIN (.env.example)
 npm run start:lan                the same, reachable from other devices (needs TRAIL_ORIGIN=http://<LAN address>:3000): trusted networks only
@@ -30,6 +31,7 @@ npm run check:routes             fail if app/p is out of date
 npm run test:routes              public route tests, with real builds of fixtures (about 30 s)
 npm run check:metadata           validate every metadata.json + updatedAt bump check (add -- --base origin/main for the whole branch)
 npm run test:metadata            tests for check:metadata, in throwaway git repos
+npm run test:tools               tests for the finish command and the HOW_IT_WORKS.md reader
 npm run test:units               every prototype's *.test.mjs (node --test); CI also runs it on Node 20.11
 npm run thumbnails -- <slug>     capture light/dark thumbnails (also: several slugs, --only a,b, --missing, --no-build, --port)
 ```
@@ -48,21 +50,24 @@ app/
 ├── login/page.tsx            sign-in page (open)
 ├── api/auth/                 sign-in and sign-out (open)
 ├── thumbnails/[file]/        serves thumbnails after an access check
+├── how-it-works/[slug]/      shows a prototype's HOW_IT_WORKS.md, signed in only
 ├── page.tsx                  gallery
 └── layout.tsx                root layout + ThemeProvider
 components/ui/                shadcn components (only the ones in use)
 components/control-panel/     shared ControlPanelLayout, SliderControl, usePersistentState
 components/gallery/           gallery UI
+components/prototype-doc/     the HOW_IT_WORKS.md page and its Markdown elements
 components/theme-selector.tsx Light / Dark / System
 lib/prototype-discovery.mjs   THE discovery rules + thumbnail names, shared by app and scripts
 lib/public-routes.mjs         the rules for generated public routes
 lib/prototype-props.ts        props every prototype.tsx takes
 lib/metadata.mjs              the metadata rules, shared by app and scripts
+lib/markdown.mjs              the small Markdown reader for HOW_IT_WORKS.md (no dependency)
 lib/prototypes.ts             app-side wrapper: getPrototypes() (signed in) / requirePublicPrototype()
 lib/access/                   the gate: sessions, passwords, rate limit, allowlist, requireAccess()
 proxy.ts                      the gate's first layer: deny by default, every request
 thumbnails/                   <slug>-light.webp, <slug>-dark.webp (outside public/: served by a route)
-scripts/                      thumbnails, metadata check, touch, check-ui
+scripts/                      finish, thumbnails, metadata check, touch, check-ui
 ```
 
 ## Creating a new prototype
@@ -79,13 +84,29 @@ idea (owner) → agent creates app/prototypes/<slug>/ → Trail discovers metada
 The folder is the prototype. The one thing to register is its permanent entry number (D-19), which `check:metadata` requires: `npm run number -- <slug>` when it is added, `npm run number -- --retire <slug>` when its folder is deleted, `--rename <old> <new>` when its slug changes. Never edit `lib/entry-numbers.json` by hand: numbers are never changed or reused. A renamed prototype's old slug can't be numbered again in the same PR.
 
 1. Pick a kebab-case slug and create `app/prototypes/<slug>/`. Every folder there must be a valid prototype: a non-kebab name, a missing `metadata.json` or invalid metadata fails the build. Next's reserved folders (`_private`, `(group)`, `[dynamic]`) are skipped.
-2. Add `metadata.json` (exact shape below), `prototype.tsx`, `page.tsx` (see "Entry point") and `HOW_IT_WORKS.md`, plus any assets the prototype imports. Then run `npm run number -- <slug>`.
+2. Add `metadata.json` (exact shape below), `prototype.tsx`, `page.tsx` (see "Entry point") and `HOW_IT_WORKS.md`, plus any assets the prototype imports.
 3. Split the code as described under "Self-contained and decomposed".
 4. If it has tunable parameters, use `ControlPanelLayout` + `SliderControl` + `usePersistentState`.
 5. Check it at 375px and at desktop width, in light and dark.
-6. Run `npm run thumbnails -- <slug>` and **look at both images**.
-7. Run `npm run verify`, then `npm run check:ui -- --no-build`. Platform checks (overflow, 44px targets, console errors) run on every prototype automatically.
-8. Stop and report: what you built, the files changed, and anything you're unsure about. See "Workflow" for git.
+6. Run `npm run finish -- <slug>` (below) and **look at both thumbnails**. Platform checks (overflow, 44px targets, console errors) run on every prototype automatically.
+7. Stop and report: what you built, the files changed, and anything you're unsure about. See "Workflow" for git.
+
+### Finishing a prototype
+
+`npm run finish -- <slug>` is the one command to run when a prototype is ready, whether it is new or edited. It stops at the first step that fails and says which; fix that and run it again. Finished steps are safe to repeat.
+
+1. Checks the folder has `metadata.json`, `prototype.tsx`, `page.tsx` and a `HOW_IT_WORKS.md` with every required section.
+2. Gives a new prototype its entry number. A number that exists is never changed.
+3. Bumps `updatedAt` if the prototype's files changed since the last commit, once.
+4. Regenerates the public routes, then runs the metadata, route and access checks, lint, typecheck, the unit tests and a production build.
+5. Captures both thumbnails, then runs the browser checks.
+
+- `--check` does steps 1–3 as a dry run: it reports what is missing and what it would change, and writes nothing. Run it early.
+- `--no-thumbnails` keeps the existing images, for a change that altered nothing visible. It fails if they don't exist.
+- `--base origin/main` compares with the branch, not the last commit: use it if you already committed the edit.
+- It writes only that prototype's `metadata.json`, its line in `lib/entry-numbers.json`, its two thumbnails and the generated `app/p` routes. If step 1 finds a problem, it writes nothing. It never commits.
+- It does not replace looking: open the prototype at 375px and desktop, in both themes, and look at both thumbnails.
+- Removing or renaming a prototype is still `npm run number -- --retire <slug>` or `--rename <old> <new>`.
 
 ## Rules for every prototype
 
@@ -134,12 +155,14 @@ export default function MyPrototype({ header }: PrototypeProps) {
 
 ### Documentation
 
-Every prototype has a `HOW_IT_WORKS.md`, kept current with every change. It contains:
+Every prototype has a `HOW_IT_WORKS.md`, kept current with every change. Signed-in visitors read it in the app at `/how-it-works/<slug>`, opened from the title in the prototype's header, so write it for a colleague who has not seen the code: start **What It Does** in plain words. `npm run finish` fails if a section below is missing (AI Usage aside). It contains:
 - **What It Does**: 1–2 sentences.
 - **Architecture**: an ASCII data-flow diagram.
 - **Frontend / API**: bullets on state, shortcuts, responsive behaviour, and request/response shapes.
 - **AI Usage** (if any model is called): model ID, why that model, how it's called, key parameters, a summary of the system prompt, and the shape of the user prompt.
 - **Key Dependencies**, **Component Tree**, **Error Handling**, **File Structure**.
+
+The in-app reader (`lib/markdown.mjs`) shows headings, paragraphs, nested lists, fenced code blocks, tables, `code`, bold, emphasis and `https` links. Anything else, HTML and images included, appears as plain text, so keep to those. Diagrams go in fenced code blocks, which keep their line breaks and scroll sideways inside their own box.
 
 ### Self-contained and decomposed
 
@@ -262,7 +285,7 @@ Every prototype has a `HOW_IT_WORKS.md`, kept current with every change. It cont
 - Check `git status` and review the staged changes before every commit. Never overwrite or discard work you didn't make, including in other worktrees.
 - Work on a branch, never on `main`, and open a PR when done. The PR triggers CI (`.github/workflows/ci.yml`): metadata against the base branch, `verify` and `check:ui` (and a preview deployment once hosting exists).
 - Never merge into `main` unless the "Checks" job is green on the PR's latest commit. GitHub can't enforce this on the current plan, so check it by hand (D-15).
-- Before finishing, run `npm run verify` (metadata, lint, typecheck, production build) and `npm run check:ui -- --no-build`.
+- Before finishing a prototype, run `npm run finish -- <slug>`. For changes outside a prototype (shared components, `lib/`, scripts, docs), run `npm run verify` (metadata, lint, typecheck, production build) and `npm run check:ui -- --no-build`, plus the test suite for what you touched.
 - End every task with a short summary: what changed, how you checked it, and once hosting exists, the preview link so the owner can open it on their phone.
 - Record significant implementation decisions in `docs/DECISIONS.md`. `ROADMAP.md` is the central tracker; propose changes to it, but don't make them without the owner's approval.
 - When something goes wrong and gets fixed, add the lesson to this file under "Lessons". This file should grow over time.
@@ -335,3 +358,6 @@ Add these only when a prototype needs them, installed at the repo root:
 - A `min-h-11` wrapper around a control makes the row 44px tall, not the control. Presses go only to the element under the pointer, and Base UI's slider control was 4px tall. Size the element that handles the press, and check it by pressing off-centre, not by measuring the row.
 - A toast confirms the write, not what refreshes afterwards. Stockroom's toast follows the POST, but lists and filters change only when the reload that follows returns (`onChanged` → `stock.reload` → `GET /products`). Reading the filter straight after the toast failed 1 run in 6. Wait for that response (the first GET after the POST), then for the element it renders, never a fixed sleep; holding the GET in `page.route` makes the race happen every time.
 - A browser gives a page some APIs only in a secure context: HTTPS, `localhost` and `127.0.0.1`. On a plain-HTTP LAN address (`npm run start:lan`) `crypto.randomUUID` is undefined, so Stockroom's Record did nothing on a phone, while every check passed, because they all ran on `127.0.0.1`. Use `crypto.getRandomValues` (it works everywhere), and check anything a phone must do on a non-loopback HTTP origin too: `scripts/lib/lan-checks.mjs` maps a private address to this computer with Chromium's `--host-resolver-rules`.
+- A dynamic page that reads a file by a slug from the URL must look the slug up in the discovered prototypes first and read by the name discovery returned, never by the one asked for. `getPrototypeDoc` does this; the access tests send encoded `../` paths to prove it.
+- `fetch` resolves `..` and `%2e%2e` in a path before sending, so `/how-it-works/..` requests `/`. A traversal test has to encode the slash (`..%2f`) to reach the route at all.
+- Two new prototypes on one branch each lack a number until finished. A command that refuses to number one while another is unnumbered deadlocks; `npm run finish` numbers its own and reports the other.

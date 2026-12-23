@@ -383,6 +383,20 @@ The theme decision was accepted with a System option; see D-13.
 - **Alternatives:** `localhost` (Node may bind only to ::1 on Windows, so 127.0.0.1 can fail); a LAN dev mode with `allowedDevOrigins` (exposes an ungated server).
 - **Trade-offs:** Phone testing needs a production build and the two secrets.
 
+### C-18: HOW_IT_WORKS.md is shown in the app, signed in only, with a reader written here
+- **Who:** Claude, 2026-12-23, at the owner's request (ROADMAP M4.3).
+- **Context:** A colleague could open a prototype but had to go to GitHub, a private repository, to read how it works.
+- **Decision:** One page, `/how-it-works/<slug>`, opened from the title in the prototype's header. It checks access itself and looks the slug up among the discovered prototypes before reading the file. It is for signed-in visitors only, **for public prototypes too**: the document describes the code, and `/p/<slug>` neither links to it nor carries its text. The file is read on each request, so no built file holds it. The Markdown reader is about 200 lines in `lib/markdown.mjs` and returns data, not HTML, so nothing in a document can become markup.
+- **Alternatives:** A Markdown package (`react-markdown`, `marked`): more complete, but a dependency and, for some, an HTML path to sanitise. A link on the gallery card: the card is one link already, and a link inside a link is invalid. Putting the page under `app/prototypes/[slug]/`: discovery and the test fixtures treat that folder as prototypes only.
+- **Trade-offs:** The reader covers what CLAUDE.md asks these files to contain and shows the rest as plain text; images and raw HTML are not rendered. Code blocks scroll sideways inside their box, not wrap, because wrapping breaks the ASCII diagrams; this departs from "code blocks wrap" for this page only. On a phone there is no room for the icon beside a whole title, so the title is underlined there and the icon appears from `sm:` up.
+
+### C-19: One finishing command, `npm run finish -- <slug>`
+- **Who:** Claude, 2026-12-23, at the owner's request (ROADMAP M4.4).
+- **Context:** Finishing a prototype took five commands in the right order (`number`, `touch`, `thumbnails`, `verify`, `check:ui`), and nothing checked that `HOW_IT_WORKS.md` had its sections.
+- **Decision:** One command that runs them in order and stops at the first failure. It changes only what is safe to decide: a new prototype's entry number and a changed prototype's `updatedAt`. If files or documentation sections are missing it writes nothing. The existing commands stay and are what it calls. `--check` is a dry run.
+- **Alternatives:** A scaffolding command that creates the folder: the brief has agents write prototypes, and a template would go stale. Having it commit or open the pull request: git stays with the owner and Claude (D-04).
+- **Trade-offs:** A full run takes a few minutes (one production build, thumbnails, browser checks). It builds once, where running `thumbnails` and `verify` separately builds twice. It cannot judge how a prototype looks; CLAUDE.md still asks for that by eye.
+
 ### C-17: accepted as D-22
 The gallery card naming was accepted by the owner; see D-22.
 

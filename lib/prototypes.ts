@@ -7,7 +7,9 @@ import { requireAccess } from "@/lib/access/server";
 import { readRegister } from "@/lib/entry-numbers.mjs";
 import type { PrototypeMetadata } from "@/lib/metadata.mjs";
 import {
+  DOC_FILE,
   discoverPrototypes,
+  prototypesDir,
   thumbnailFileName,
   thumbnailsDir,
 } from "@/lib/prototype-discovery.mjs";
@@ -86,6 +88,24 @@ export async function getPrototypes(): Promise<GalleryPrototype[]> {
 /** Single lookup by slug, for signed-in visitors only. */
 export async function getPrototype(slug: string): Promise<GalleryPrototype | undefined> {
   return (await getPrototypes()).find((p) => p.slug === slug);
+}
+
+/**
+ * A prototype with the text of its HOW_IT_WORKS.md, for signed-in visitors
+ * only: getPrototype checks access. Documentation is never public, even for
+ * a public prototype (it describes the code). The file is read by the slug
+ * discovery found, never by the one asked for, so no path can be made up.
+ */
+export async function getPrototypeDoc(
+  slug: string,
+): Promise<{ prototype: GalleryPrototype; source: string | null } | undefined> {
+  const prototype = await getPrototype(slug);
+  if (!prototype) return undefined;
+  try {
+    return { prototype, source: fs.readFileSync(path.join(prototypesDir(ROOT), prototype.slug, DOC_FILE), "utf8") };
+  } catch {
+    return { prototype, source: null };
+  }
 }
 
 /**

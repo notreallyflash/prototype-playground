@@ -11,7 +11,6 @@
 //
 // CI uses --base: its checkout has no uncommitted changes, so comparing with
 // HEAD would always pass.
-import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import {
   REGISTER_FILE,
@@ -20,66 +19,15 @@ import {
   parseRegister,
   registerPath,
 } from "../lib/entry-numbers.mjs";
+import { changedPrototypeSlugs, comparisonCommit, git, updatedAtIn } from "./lib/git-changes.mjs";
 import { ROOT, discover, parseArgs } from "./lib/prototypes.mjs";
 
-function git(...args) {
-  return execFileSync("git", args, {
-    cwd: ROOT,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "ignore"],
-  });
-}
-
-/**
- * The commit to compare with. With a base, that is where this branch left it,
- * so newer work on the base branch isn't blamed on this one. A base that
- * can't be resolved is an error: skipping would let CI pass unchecked.
- */
-function comparisonCommit(base) {
-  if (base === undefined) {
-    try {
-      return git("rev-parse", "--verify", "HEAD").trim();
-    } catch {
-      console.warn("! git history unavailable, skipping the updatedAt bump check");
-      return null;
-    }
-  }
-  try {
-    const commit = git("rev-parse", "--verify", "--end-of-options", `${base}^{commit}`).trim();
-    return git("merge-base", commit, "HEAD").trim();
-  } catch {
-    throw new Error(`Can't compare with base "${base}". Is it fetched, with enough history?`);
-  }
-}
-
-/** -z keeps unusual file names unquoted; --no-renames also lists the old path. */
-function changedPrototypeSlugs(commit) {
-  const files = [
-    ...git("diff", "--name-only", "--no-renames", "-z", commit, "--", "app/prototypes").split("\0"),
-    ...git("ls-files", "--others", "--exclude-standard", "-z", "--", "app/prototypes").split("\0"),
-  ];
-  const changed = new Set();
-  for (const file of files) {
-    const match = /^app\/prototypes\/([^/]+)\//.exec(file);
-    if (match) changed.add(match[1]);
-  }
-  return changed;
-}
-
-function updatedAtIn(commit, slug) {
-  try {
-    return JSON.parse(git("show", `${commit}:app/prototypes/${slug}/metadata.json`)).updatedAt ?? null;
-  } catch {
-    return null; // new prototype, not in that commit
-  }
-}
-
 function bumpProblems(prototypes, commit) {
-  const changed = changedPrototypeSlugs(commit);
+  const changed = changedPrototypeSlugs(ROOT, commit);
   return prototypes
     .filter(({ slug, metadata }) => {
       if (!changed.has(slug)) return false;
-      const before = updatedAtIn(commit, slug);
+      const before = updatedAtIn(ROOT, commit, slug);
       return before !== null && !(Date.parse(metadata.updatedAt) > Date.parse(before));
     })
     .map(
@@ -101,7 +49,7 @@ function registerProblems(prototypes, commit) {
   if (commit) {
     let before = null;
     try {
-      before = git("show", `${commit}:${REGISTER_FILE.replaceAll("\\", "/")}`);
+      before = git(ROOT, "show", `${commit}:${REGISTER_FILE.replaceAll("\\", "/")}`);
     } catch {
       // Not in that commit yet: nothing to compare with.
     }
@@ -118,7 +66,9 @@ function main() {
   if (args.positional.length > 0) throw new Error(`Unexpected argument ${args.positional[0]}`);
 
   const { prototypes, errors } = discover();
-  const commit = comparisonCommit(args.options.base?.at(-1));
+  const base = args.options.base?.at(-1);
+  const commit = comparisonCommit(ROOT, base);
+  if (commit === null) console.warn("! git history unavailable, skipping the updatedAt bump check");
   const problems = [
     ...errors,
     ...(commit ? bumpProblems(prototypes, commit) : []),

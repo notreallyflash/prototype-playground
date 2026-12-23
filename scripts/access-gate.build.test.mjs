@@ -165,6 +165,55 @@ describe("access gate", { concurrency: true }, () => {
         for (const slug of ["priv-one", "no-such-one"]) assert.equal((await get(`/p/${slug}`)).status, 404);
       });
 
+      await t.test("documentation: signed in only, for public prototypes too, and never in a built file", async () => {
+        const doc = /MARK_[A-Z0-9]+_DOC/;
+        // Signed out: every address is sent to sign-in alike, whether the slug is private, public or made up.
+        for (const slug of ["priv-one", "pub-one", "no-such-one"]) {
+          for (const headers of [{}, { RSC: "1" }, { RSC: "1", "Next-Router-Prefetch": "1" }]) {
+            const response = await get(`/how-it-works/${slug}`, headers);
+            assert.equal(response.status, 307, `${slug} ${JSON.stringify(headers)}`);
+            assert.equal(response.headers.get("location"), `/login?next=%2Fhow-it-works%2F${slug}`);
+            assert.doesNotMatch(response.text + JSON.stringify([...response.headers]), /MARK_/);
+          }
+          for (const method of ["HEAD", "POST", "PUT", "OPTIONS"]) {
+            const response = await get(`/how-it-works/${slug}`, {}, { method });
+            // A refusal of some kind, as for any private page: writes lack Trail's Origin (403), OPTIONS is 401.
+            assert.ok([307, 401, 403].includes(response.status), `${method} ${slug}: ${response.status}`);
+            assert.doesNotMatch(response.text, /MARK_/);
+          }
+        }
+        // The public page links to no documentation and carries none of its text.
+        const reachable = await app.reachable(get, "/p/pub-one");
+        assert.ok(![...reachable.PUBONE].some((kind) => kind.startsWith("DOC")), [...reachable.PUBONE].join(","));
+        assert.doesNotMatch((await get("/p/pub-one")).text, /how-it-works/);
+        // The text is read from the folder on each request: no built file holds it.
+        assert.deepEqual(app.files().filter((file) => doc.test(fs.readFileSync(file, "latin1"))), []);
+
+        // Signed in: the document, as text. Its HTML is shown, not run.
+        for (const [slug, tag] of [["priv-one", "PRIVONE"], ["pub-one", "PUBONE"]]) {
+          const page = await get(`/how-it-works/${slug}`, {}, { signedIn: true });
+          assert.equal(page.status, 200);
+          assert.match(page.text, new RegExp(`<strong[^>]*>bold</strong>`));
+          assert.match(page.text, new RegExp(`<code[^>]*>MARK_${tag}_DOCCODE</code>`));
+          assert.match(page.text, new RegExp(`&lt;script&gt;window\\.MARK_${tag}_DOCSCRIPT`));
+          assert.doesNotMatch(page.text, new RegExp(`<script>window\\.MARK_${tag}_DOCSCRIPT`));
+          assert.match(page.headers.get("cache-control") ?? "", /private/);
+          assert.doesNotMatch(page.headers.get("cache-control") ?? "", /public/);
+          // Only its own prototype's document.
+          const others = Object.keys(markersIn(page.text)).filter((found) => found !== tag);
+          assert.deepEqual(others, [], slug);
+        }
+        // The prototype's own page links to it.
+        assert.match((await get("/prototypes/priv-one", {}, { signedIn: true })).text, /href="\/how-it-works\/priv-one"/);
+        // Signed in, a slug is a prototype's folder name or nothing: no path reaches another file.
+        // (A bare ".." never arrives: the client resolves it to "/" before sending.)
+        for (const slug of ["no-such-one", "..%2f..%2fpackage.json", "priv-one%2f..%2f..%2f..%2fpackage.json", "priv-one%2fHOW_IT_WORKS.md", "PRIV-ONE", "priv-one%00", "[slug]"]) {
+          const response = await get(`/how-it-works/${slug}`, {}, { signedIn: true });
+          assert.ok([400, 404].includes(response.status), `${slug}: ${response.status}`);
+          assert.doesNotMatch(response.text, /MARK_|"dependencies"/, slug);
+        }
+      });
+
       await t.test("signed in: private pages and APIs work; private files are never publicly cacheable", async () => {
         const page = await get("/prototypes/priv-one", {}, { signedIn: true });
         assert.equal(page.status, 200);
@@ -339,10 +388,11 @@ describe("access gate", { concurrency: true }, () => {
     fs.rmSync(path.join(app.dir, "proxy.ts"));
     await app.build();
     await app.serve(async (get) => {
-      for (const url of ["/", "/prototypes/priv-one", "/prototypes/priv-two"]) {
+      for (const url of ["/", "/prototypes/priv-one", "/prototypes/priv-two", "/how-it-works/priv-one", "/how-it-works/pub-one"]) {
         for (const headers of [{}, { RSC: "1" }]) {
           const response = await get(url, headers);
           assert.deepEqual(leaks(response), [], `${url} ${JSON.stringify(headers)}`);
+          assert.doesNotMatch(response.text, /MARK_[A-Z0-9]+_DOC/, url);
           assert.notEqual(response.status, 200, url);
         }
       }
@@ -351,6 +401,7 @@ describe("access gate", { concurrency: true }, () => {
       const thumbnail = await get("/thumbnails/priv-one-dark.webp");
       assert.deepEqual([thumbnail.status, leaks(thumbnail)], [404, []]);
       assert.equal((await get("/prototypes/priv-one", {}, { signedIn: true })).status, 200);
+      assert.match((await get("/how-it-works/priv-one", {}, { signedIn: true })).text, /MARK_PRIVONE_DOC/);
     });
   });
 });
