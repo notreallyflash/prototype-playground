@@ -1,95 +1,174 @@
 # Trail
 
-The company's prototype playground: one Next.js app that holds many small, self-contained prototypes (apps, games, simulations, tools), each built by a coding agent and shown in a gallery.
+A prototype playground: one Next.js app that holds many small, self-contained prototypes and shows them in a private gallery.
 
-**Status (22 December 2026):** two prototypes on `main`, Motion Tuner and Stockroom, with the Field Notes identity, the production sign-in gate and CI. Runs **locally only**: nothing may be deployed until the gate's leak tests also pass on a host. What is done, what is limited and what remains is in [docs/HANDOVER.md](docs/HANDOVER.md); the full tracker is [ROADMAP.md](ROADMAP.md), and the reasons are in [docs/DECISIONS.md](docs/DECISIONS.md).
+![The Trail gallery in dark mode, with two entries: Stockroom and Motion Tuner](docs/readme/gallery-dark.webp)
 
-## Getting started
+Trail was built to a brief titled "Designers, you need a prototype playground". Its aim is that a new prototype is fast to build, consistent with the others and hard to break, and that it can still be found and shown later. A coding agent builds each prototype as a folder in this repository, following the rules in [CLAUDE.md](CLAUDE.md). Trail finds the folder, adds it to the gallery, and keeps it private unless its owner says otherwise.
 
-Requirements:
+**Status.** The work is complete for a local handover: two prototypes, the gallery, the sign-in gate and CI. Trail is **not deployed**, and should not be until the hosting requirements under [Status and limits](#status-and-limits) are met.
 
-- **Git**, to clone, and because `npm run check:metadata` compares against the last commit.
-- **Node 22 LTS** (includes npm). Node ≥ 20.11 is the minimum: the checks are verified on Node 22, and CI also runs the unit tests on Node 20.11.
+## How it works
 
-```
-git clone https://github.com/notreallyflash/prototype-playground.git
-cd prototype-playground
-npm ci                            # installs exactly what package-lock.json lists
-npx playwright install chromium   # headless browser for thumbnails and check:ui
-npm run dev                       # http://localhost:3000, this computer only, no sign-in
-```
-
-Use `npm ci` on a fresh clone. `npm install` also works, but it can rewrite `package-lock.json`; use it only when adding or upgrading a dependency.
-
-**Windows:** in PowerShell, `npm` and `npx` may fail with "running scripts is disabled on this system". Use Git Bash or Command Prompt, call `npm.cmd` / `npx.cmd` instead, or allow signed scripts for your account once with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. Line endings are normalised to LF by `.gitattributes`, so no Git line-ending setup is needed.
-
-To run the production build as it will be hosted, with the sign-in gate on:
-
-```
-npm run password                  # generates the shared password (shown once) and two lines
-                                  # put both lines in .env.local (never commit it), with
-                                  # TRAIL_ORIGIN=http://localhost:3000
-npm run build
-npm start                         # then open http://localhost:3000 (see below)
-```
-
-**Open the address in `TRAIL_ORIGIN`, not the one `npm start` prints.** Next prints `Local: http://127.0.0.1:3000`, but `127.0.0.1` and `localhost` are different origins: signing in there is refused with a plain JSON 403 (`cross_origin`).
-
-Without both values Trail refuses every request (503), by design. Without `TRAIL_ORIGIN` nobody can sign in or change anything, even on this computer: every state-changing request must come from exactly that origin (D-21), so open the address it names (`localhost` and `127.0.0.1` are different origins). Stockroom's changes in `npm run dev` need it too. To try it on your phone, on a network you trust: set `TRAIL_ORIGIN=http://<your computer's LAN address>:3000` in `.env.local`, run `npm run start:lan` instead of `npm start`, and open that address. Without `TRAIL_ORIGIN`, Trail answers only on this computer. `npm run dev` is never reachable from other devices. The LAN mode is plain HTTP, so the password crosses your network unencrypted.
-
-**Not production-ready yet.** The gate has not been tested on a host. Before any hosted release, the hosting layer must provide what C-15 in `docs/DECISIONS.md` lists, including HTTPS and HSTS, `TRAIL_ORIGIN`, a single instance or a shared store for the sign-in limits (which are in memory), and rate limiting at the edge (without it, a flood of sign-in attempts makes sign-in fail for everyone).
-
-**To change the password or sign everyone out:** run `npm run password`, replace both lines in `.env.local` (or the host's secret settings), and restart. Every existing session ends.
-
-Before finishing any change:
-
-```
-npm run verify                    # metadata, lint, typecheck, production build
-npm run check:ui -- --no-build    # browser checks against that build
-```
-
-The other test suites, all run by CI:
-
-```
-npm run test:units                # every prototype's pure logic (node --test)
-npm run test:access               # the gate, with leak tests on real builds (about 2 minutes)
-npm run test:routes               # public routes, with real builds (about 1 minute)
-npm run test:metadata             # the metadata checker
-```
-
-Every pull request runs the same checks in GitHub Actions (`.github/workflows/ci.yml`), and compares `updatedAt` with the base branch. To run that comparison yourself:
-
-```
-git fetch origin
-npm run check:metadata -- --base origin/main
-```
+- **A prototype is a folder.** `app/prototypes/<slug>/` holds a `metadata.json`, an entry component, a thin page and a `HOW_IT_WORKS.md`. There is no registry to edit and no "new prototype" button. Invalid metadata fails the build.
+- **The gallery finds it.** Cards show the title, tags, a permanent entry number and a thumbnail for each theme. Search and tag filters animate with view transitions, and update instantly when reduced motion is on.
+- **Thumbnails are captured, not drawn.** `npm run thumbnails` runs a production build in headless Chromium and screenshots each prototype in light and dark.
+- **Private by default.** A production build is always behind a shared-password sign-in. A prototype marked `"public": true` gets its own page at `/p/<slug>`. Nothing is public today.
+- **Shared parts stay shared.** Design tokens, a small set of UI components and a control panel keep prototypes consistent. The panel sits at the side on desktop and in a bottom sheet on phones, with Reset and Randomize built in. Everything is designed for a 375px screen first, in both themes.
+- **Checks run on every pull request.** Metadata, lint, types, a production build, browser checks and the access tests.
 
 ## The prototypes
 
 | № | Prototype | What it is |
 |---|---|---|
-| 001 | [Motion Tuner](app/prototypes/motion-tuner/HOW_IT_WORKS.md) | Tune an easing curve and duration and watch it replay. Settings are kept in the browser. |
-| 002 | [Stockroom](app/prototypes/stockroom/HOW_IT_WORKS.md) | Inventory for a small team: what needs reordering, deliveries, shipments, stocktakes with conflict handling, and the catalogue. |
+| 001 | [Motion Tuner](app/prototypes/motion-tuner/HOW_IT_WORKS.md) | Tune a cubic-bezier easing and a duration, and watch one object replay it. Client-only; settings are kept in the browser. |
+| 002 | [Stockroom](app/prototypes/stockroom/HOW_IT_WORKS.md) | Inventory for a small team: what needs reordering, deliveries, shipments, stocktakes and the catalogue, behind its own API. |
 
-**Stockroom's data is a shared demo.** It lives in the server's memory: everyone signed in sees and changes the same 60 products, everything is lost when the server restarts, and *Reset demo data* restores it for everyone. It can't run on several server instances and isn't meant to hold real data. Its changes need `TRAIL_ORIGIN` set and the page opened at that address, in `npm run dev` too. A walkthrough with screenshots is in [docs/HANDOVER.md](docs/HANDOVER.md#4-demonstration-walkthrough-about-10-minutes).
+![Motion Tuner: an easing curve, the object on its track, and the control panel](docs/readme/motion-tuner-dark.webp)
+
+The two are different on purpose. Motion Tuner is a single screen with a control panel. Stockroom has records, an API, validation and every request state, so it tested whether a second, unrelated prototype fits the same platform.
+
+<p>
+  <img src="docs/handover/stockroom-list-1280-dark.webp" alt="Stockroom on desktop: the products that need attention, filtered to Low and Out" width="68%">
+  <img src="docs/handover/stockroom-sheet-375-dark.webp" alt="Stockroom on a phone: a product's bottom sheet with its level, a 30-day sparkline and the record form" width="28%">
+</p>
+
+Stockroom's data is a shared demo held in the server's memory: everyone signed in sees the same 60 products, and it resets when the server restarts. It demonstrates the patterns; it is not an inventory system.
+
+## What is interesting in the architecture
+
+- **The gate covers the files, not just the pages.** Protecting routes alone would still let a signed-out visitor download every private prototype's JavaScript from `/_next/static`. `proxy.ts` denies every request by default and admits only the files that the sign-in page and public prototypes load, from an allowlist computed at build time. [docs/ACCESS_ARCHITECTURE.md](docs/ACCESS_ARCHITECTURE.md) has the experiments behind this.
+- **Two layers, and a checker for the second.** Every private page, metadata function and API route also checks access itself. `npm run check:access` parses the code and fails if one doesn't, so the rule does not depend on anyone remembering it.
+- **One generated route per public prototype.** A shared `[slug]` route would put every prototype's code in the files that public pages load. `npm run routes` writes a separate route file for each public prototype instead.
+- **Leak tests on real builds.** `npm run test:access` and `npm run test:routes` build fixture apps, request every built file signed out, and search for private code and titles. They were shown to fail when the protection is removed.
+- **Writes come from one origin.** Every state-changing request, sign-in included, must carry an `Origin` exactly equal to `TRAIL_ORIGIN`. Nothing is inferred from `Host` or forwarded headers.
+- **It closes rather than opens.** Missing or invalid secrets make Trail refuse every request. Whether the gate is on is decided when the code is built, so no environment variable can turn it off.
+- **Stockroom's stock level is never stored.** It is the sum of a product's movements. Each movement request carries an id, so a retry is recorded once, and a stocktake based on an out-of-date level is refused as a conflict. The handlers are pure functions, tested without Next.
+
+## Stack
+
+Next.js 16 (App Router, Turbopack) · React 19 · TypeScript · Tailwind CSS v4 · shadcn/ui on Base UI · next-themes · Playwright for thumbnails and browser checks · Node's test runner · GitHub Actions.
+
+There is no database. Settings live in the browser's `localStorage`, and Stockroom's demo data lives in server memory.
+
+## Getting started
+
+You need Git and Node 20.11 or newer, with npm. Development and the checks run on Node 22; CI also runs the unit tests on Node 20.11.
+
+```
+git clone https://github.com/notreallyflash/prototype-playground.git
+cd prototype-playground
+npm ci
+npx playwright install chromium   # only for thumbnails and check:ui
+npm run dev                       # http://localhost:3000
+```
+
+`npm run dev` has no sign-in and answers only on this computer. That is enough to browse the gallery and build a prototype.
+
+On Windows, PowerShell may refuse to run `npm` ("running scripts is disabled on this system"). Use Git Bash or Command Prompt, or call `npm.cmd` and `npx.cmd`.
+
+### Running it with the sign-in gate
+
+A production build is always gated. It needs three values in `.env.local`; [.env.example](.env.example) describes each.
+
+```
+npm run password      # prints a generated password once, then two lines to copy
+```
+
+Put those two lines (`TRAIL_PASSWORD_HASH` and `TRAIL_SESSION_SECRET`) in `.env.local`, and add the origin:
+
+```
+TRAIL_ORIGIN=http://localhost:3000
+```
+
+Then build and start:
+
+```
+npm run build
+npm start
+```
+
+Open **http://localhost:3000**, exactly. `TRAIL_ORIGIN` is the one address Trail accepts changes from: scheme, host and port, as the browser shows them. `npm start` prints `http://127.0.0.1:3000`, but to a browser that is a different origin, and signing in there is refused with a 403.
+
+A few things follow from that rule:
+
+- Without the two secrets, Trail answers every request with 503.
+- Without `TRAIL_ORIGIN`, nobody can sign in or change anything. Stockroom needs it in `npm run dev` too, or its changes are refused.
+- To try Trail on a phone, set `TRAIL_ORIGIN=http://<this computer's LAN address>:3000` and run `npm run start:lan`. This is plain HTTP, so the password crosses the network unencrypted: use it only on a network you trust.
+- To change the password or sign everyone out, run `npm run password` again, replace both lines and restart.
+
+`.env.local` is ignored by Git. Never commit real values.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Development server on this computer, no sign-in |
+| `npm run build`, `npm start` | Production build and server, gated, on this computer |
+| `npm run start:lan` | The same server, reachable from other devices on the network |
+| `npm run password` | Generate the password and the two secrets |
+| `npm run verify` | Metadata, route and access checks, lint, typecheck and a production build. Run it before finishing a change |
+| `npm run check:ui` | Browser checks against a production build; add `-- --no-build` to reuse the last one |
+| `npm run test:units` | Each prototype's pure logic |
+| `npm run test:access` | The gate, including leak tests on real builds (about two minutes) |
+| `npm run test:routes` | Public routes, with real builds (about a minute) |
+| `npm run test:metadata` | The metadata checker's own tests |
+| `npm run check:metadata -- --base origin/main` | Compare `updatedAt` with `main`, as CI does for a pull request |
+| `npm run thumbnails -- <slug>` | Capture a prototype's light and dark thumbnails; with no slug, all of them |
+| `npm run touch -- <slug>` | Bump a prototype's `updatedAt` after editing it |
+| `npm run number -- <slug>` | Give a new prototype its permanent entry number |
+| `npm run routes` | Regenerate the public routes after changing a `"public"` flag |
+
+CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs `verify`, `check:ui` and all four test suites on every pull request.
+
+## Project structure
+
+```
+app/
+  prototypes/<slug>/       one folder per prototype: metadata, entry component, page, docs
+  p/<slug>/                generated public routes, one per public prototype (none today)
+  api/                     sign-in and sign-out, and a prototype's own API
+  login/, thumbnails/      the sign-in page; the route that serves thumbnails
+components/                shared UI: gallery, control panel, headers, shadcn components
+lib/
+  access/                  sessions, passwords, rate limiting, the build-time allowlist
+  prototype-discovery.mjs  how prototypes are found, shared by the app and the scripts
+proxy.ts                   the gate's first layer: deny by default, every request
+scripts/                   checks, tests, thumbnail capture
+thumbnails/                captured images, served only through the gated route
+docs/                      decisions, access architecture, handover, design
+```
 
 ## Adding a prototype
 
-Prototypes are built by a coding agent in this repository, not through the website.
+Prototypes are built in this repository by a coding agent, not through the website.
 
-1. Start from an idea: what it is, and what should be adjustable.
-2. Ask the agent to build it, following [CLAUDE.md](CLAUDE.md). It creates `app/prototypes/<slug>/` with `prototype.tsx` (the entry point), `page.tsx`, `metadata.json`, `HOW_IT_WORKS.md` and any assets.
-3. Run `npm run dev`. Trail finds the folder by itself: it's in the gallery and at `/prototypes/<slug>`.
-4. The agent runs the checks and opens a pull request. You review and merge it.
+1. Describe the idea: what it is, and what should be adjustable.
+2. Ask the agent to build it under [CLAUDE.md](CLAUDE.md). It creates the folder, registers an entry number, captures thumbnails and runs the checks.
+3. It opens a pull request. You review and merge.
 
-New prototypes are private. To make one public, ask for that prototype specifically: the agent sets `"public": true` and runs `npm run routes`, which adds its `/p/<slug>` page to the pull request for you to see.
+CLAUDE.md is written as instructions for the agent, but it is also the most complete description of how a prototype is put together.
 
-Private prototypes, their code and their thumbnails need a signed-in session in production (see "Access and privacy" in CLAUDE.md). Trail is still not hosted: the leak tests must be repeated on the host first.
+## Documentation
 
-## Where things are documented
+| If you want to know | Read |
+|---|---|
+| How to build a prototype, and every rule it must follow | [CLAUDE.md](CLAUDE.md) |
+| How access control works, and why it is built this way | [docs/ACCESS_ARCHITECTURE.md](docs/ACCESS_ARCHITECTURE.md) |
+| What was decided and why, including where Trail departs from the brief | [docs/DECISIONS.md](docs/DECISIONS.md) |
+| What is in scope, and what is deliberately not | [docs/SCOPE.md](docs/SCOPE.md) |
+| Requirements, milestones and the evidence for each | [ROADMAP.md](ROADMAP.md) |
+| The current state, a ten-minute demonstration and known limitations | [docs/HANDOVER.md](docs/HANDOVER.md) |
+| How each prototype works | [Motion Tuner](app/prototypes/motion-tuner/HOW_IT_WORKS.md), [Stockroom](app/prototypes/stockroom/HOW_IT_WORKS.md) |
+| The visual identity, Field Notes | [docs/design/IDENTITY.md](docs/design/IDENTITY.md) |
 
-- [CLAUDE.md](CLAUDE.md): the rules for building a prototype, the commands and the folder structure. Agents and people both start here.
-- [docs/HANDOVER.md](docs/HANDOVER.md): the current state, how to run and demonstrate it, known limitations and future hosting work.
-- [ROADMAP.md](ROADMAP.md): milestones, requirements, status and verification evidence.
-- [docs/DECISIONS.md](docs/DECISIONS.md): what was decided and why, including where Trail departs from the original brief.
-- `app/prototypes/<slug>/HOW_IT_WORKS.md`: how each prototype works.
+[docs/README.md](docs/README.md) lists everything under `docs/`, including the proposals and the research that is outside the current scope.
+
+## Status and limits
+
+Trail runs locally. The limits below are known and recorded; [docs/HANDOVER.md](docs/HANDOVER.md#5-known-limitations) has the full list.
+
+- **Not hosted.** The gate is tested locally and in CI, not on a host. Before any deployment it needs HTTPS, sign-in limits that work across instances, rate limiting at the edge, and the leak tests repeated on the host (C-15 in [docs/DECISIONS.md](docs/DECISIONS.md)).
+- **Tested in one browser engine.** The browser checks run in headless Chromium, with phone sizes emulated. There has been no test on a physical phone, in Safari, or with a screen reader.
+- **Public sharing is unfinished.** The public routes work, but Open Graph images and videos for public prototypes are not built, so nothing is public.
+- **A shared password, not accounts.** That was the decision for this version (D-16); the session code is written so that single sign-on can replace it.

@@ -1,6 +1,6 @@
 # Stockroom: implementation plan
 
-**Status:** revised for the owner's review, 2026-12-22. Field Notes (D-19) is merged (PR #10). The owner's four decisions (2026-12-22) are in §12 and are applied throughout. Nothing is implemented; implementation waits for the owner's go-ahead on this revision.
+**Status:** revised for the owner's review, 2026-12-22. Field Notes (D-19) is merged (PR #10). The owner's four decisions (2026-12-22) are in §12 and are applied throughout. Implemented and merged since (PR #13, `88f53f2`, 2026-12-22); the plan is kept as written.
 
 **Sources of truth:** D-20 and [P-05-stockroom.md](P-05-stockroom.md). Where this plan differs from P-05, §13 says so and why.
 

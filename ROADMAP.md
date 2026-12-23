@@ -3,7 +3,7 @@
 The central tracker for Trail: milestones, requirements, priorities, dependencies, acceptance criteria, completed work and deferred items. **Changes need the owner's approval.**
 
 - **Sources:** the original brief ("Designers, you need a prototype playground"), especially its section 5 (Definition of Done), and the decisions in [docs/DECISIONS.md](docs/DECISIONS.md) (`D-` accepted, `C-` proposed, `P-` pending).
-- **Last updated:** 2026-12-23 (after PRs #1–#18, `main` = `065239a`: an independent read-only audit, and its corrections in PR #19: Stockroom on plain-HTTP LAN addresses, stale statuses, and the D-06 review recorded as partial). Current state in one place: [docs/HANDOVER.md](docs/HANDOVER.md).
+- **Last updated:** 2026-12-23 (`main` = `da600c7`, after PRs #1–#19: an independent read-only audit of `065239a`, and its corrections in PR #19: Stockroom on plain-HTTP LAN addresses, stale statuses, and the D-06 review recorded as partial). Current state in one place: [docs/HANDOVER.md](docs/HANDOVER.md).
 
 ## Legend
 
@@ -287,6 +287,7 @@ Recorded runs (Node 22.23.5, Windows 11). Runs up to 2026-12-19 20:13 UTC used t
 | 2026-12-22 | PR #18 (`7e00930`, merged as `065239a`): D-22 recorded as accepted. Fresh clone of `main` at `065239a`, full suite | Documentation only. All pass, as at `277bbce`: `check:ui` 309/309; 42/42, 120/120, 25/25, 29/29 |
 | 2026-12-23 | Independent read-only audit of `065239a` (code reading, plus probes of a gated production server: a signed-out crawl of every built file, path and header tricks, cookie tampering, write origins, sign-in; Stockroom's handlers called directly) | No defect in the gate or in Stockroom's stock rules. One defect: on a plain-HTTP LAN address Stockroom's Record threw (`crypto.randomUUID is not a function`) and sent nothing. Stale documents and lower-priority hardening are listed under "Later / ideas" |
 | 2026-12-23 | PR #19, code commit `7ad7a07`: the request-id fallback, with `scripts/lib/lan-checks.mjs` in `check:ui` | The new check on the old build: 6 of 7 fail (no request sent). On the fix: 7/7, three runs. Fresh clone at `7ad7a07` after `npm ci`: `check:metadata --base 065239a` OK, `verify` passed, `check:ui` 316/316 (309 as before, plus 7), `test:units` 47/47 (42, plus 5), `test:access` 120/120, `test:routes` 25/25, `test:metadata` 29/29 |
+| 2026-12-23 | PR #19 merged as `da600c7` (head `1d8ddc5`, CI green). Fresh clone of `main` at `da600c7`, after `npm ci`, full suite | All pass: `check:ui` 316/316; `test:units` 47/47; `test:access` 120/120; `test:routes` 25/25; `test:metadata` 29/29. Working tree clean afterwards |
 
 **The six checks added since the earlier 44/44 run** (same date; superseded by the 50/50 run at 11:54 UTC):
 - **Theme selector (+3):**
@@ -368,7 +369,7 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 | 2026-12-22 | Write protection D-21 (PR #12, `c0dead4`) | Claude, with the owner's approval to merge | CI green on `b146a10`; fresh checkout of `main` passed (see Verification evidence) |
 | 2026-12-22 | Stockroom (PR #13, `88f53f2`) | Claude, with the owner's approval to merge | CI green on `42f5a86`; fresh checkout of `main` passed (see Verification evidence) |
 | 2026-12-22 | Handover document (PR #14, `e28ff40`); `next dev` no longer writes `AGENTS.md` (PR #15, `82afdc9`); emulated-QA corrections (PR #16, `277bbce`); QA results and D-22 recorded (PRs #17 and #18, `a308786`, `065239a`) | Claude, with the owner's approval to merge | CI green on each PR head; fresh clones of `main` at `277bbce`, `a308786` and `065239a` passed |
-| 2026-12-23 | Final corrections (PR #19): Stockroom on plain-HTTP LAN addresses; documentation corrected | Claude; merged only with the owner's approval | Fresh clone at `7ad7a07` passed (see Verification evidence); CI on the PR head |
+| 2026-12-23 | Final corrections (PR #19): Stockroom on plain-HTTP LAN addresses; documentation corrected | Claude, with the owner's approval to merge (`da600c7`) | CI green on the head `1d8ddc5`; fresh clones at `7ad7a07` and of `main` at `da600c7` passed (see Verification evidence) |
 
 ## Change log
 
@@ -393,4 +394,4 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 | 2026-12-21 | Field Notes (D-19) implemented on `feat/field-notes`; status only, nothing marked done until the owner reviews and merges it | Awaiting owner review |
 | 2026-12-22 | Status brought up to date after PRs #10–#13: Field Notes, D-21 and Stockroom marked done; M3 items marked partial where checks exist; verification of `main` recorded; `docs/HANDOVER.md` added | Proposed in the handover PR; awaiting owner approval |
 | 2026-12-22 | QA results recorded after PR #16; C-17 accepted as D-22 | Owner approved (PRs #17 and #18) |
-| 2026-12-23 | Corrections after the independent audit: the M3 row "End-to-end workflow demo" no longer cites R24 (R24 is the rules file, Done*); "Security review against D-06" moved from Not started to Partial, with its evidence and what is open; the stale `AGENTS.md` item closed; audit hardening added under "Later / ideas"; verification and completed logs brought up to PR #19 | Owner requested (PR #19); awaiting approval |
+| 2026-12-23 | Corrections after the independent audit: the M3 row "End-to-end workflow demo" no longer cites R24 (R24 is the rules file, Done*); "Security review against D-06" moved from Not started to Partial, with its evidence and what is open; the stale `AGENTS.md` item closed; audit hardening added under "Later / ideas"; verification and completed logs brought up to PR #19 | Owner approved (PR #19, merged as `da600c7`) |

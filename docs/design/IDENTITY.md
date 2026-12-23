@@ -1,6 +1,6 @@
 # Trail identity: "Field Notes" (P-01 proposal)
 
-**Status:** accepted by the owner, 2026-12-21 (D-19): Field Notes, Blaze, the three typefaces, ink and paper with dark as the default, and permanent entry numbers from the register, never shown on public pages. Not implemented yet; the plan is [FIELD_NOTES_PLAN.md](FIELD_NOTES_PLAN.md). Open [identity-tile.html](identity-tile.html) in a browser to see it; it has theme and signal-colour toggles.
+**Status:** accepted by the owner, 2026-12-21 (D-19): Field Notes, Blaze, the three typefaces, ink and paper with dark as the default, and permanent entry numbers from the register, never shown on public pages. Implemented and merged (PR #10, 2026-12-22), following [FIELD_NOTES_PLAN.md](FIELD_NOTES_PLAN.md); where the build differs is listed under D-19 in [DECISIONS.md](../DECISIONS.md). The sections below are the proposal as it was written, so "now" and "current look" in them mean the look before Field Notes. Open [identity-tile.html](identity-tile.html) in a browser to see it; it has theme and signal-colour toggles.
 
 The earlier style tile (v1) was kept in a temporary folder and has been lost, as DECISIONS.md warned. This proposal replaces it and is kept in the repository.
 
