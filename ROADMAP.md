@@ -3,7 +3,7 @@
 The central tracker for Trail: milestones, requirements, priorities, dependencies, acceptance criteria, completed work and deferred items. **Changes need the owner's approval.**
 
 - **Sources:** the original brief ("Designers, you need a prototype playground"), especially its section 5 (Definition of Done), and the decisions in [docs/DECISIONS.md](docs/DECISIONS.md) (`D-` accepted, `C-` proposed, `P-` pending).
-- **Last updated:** 2026-12-23 (`main` = `da600c7`, after PRs #1–#19: an independent read-only audit of `065239a`, and its corrections in PR #19: Stockroom on plain-HTTP LAN addresses, stale statuses, and the D-06 review recorded as partial). Current state in one place: [docs/HANDOVER.md](docs/HANDOVER.md).
+- **Last updated:** 2026-12-23 (M4, Internal Pilot Readiness, added as a proposed milestone with nothing in it started. Before that, `main` = `da600c7`, after PRs #1–#19: an independent read-only audit of `065239a`, and its corrections in PR #19: Stockroom on plain-HTTP LAN addresses, stale statuses, and the D-06 review recorded as partial). Current state in one place: [docs/HANDOVER.md](docs/HANDOVER.md).
 
 ## Legend
 
@@ -180,6 +180,72 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 
 ---
 
+### M4: Internal Pilot Readiness (proposed; not started)
+
+Added on 2026-12-23 at the owner's request, after the handover work. The aim is the loop the brief describes, an idea becoming a link the team can open, for a small internal pilot. It is a sequence of about seven working days at 4–5 focused hours each. **No dates are promised:** the hosted steps start only when their approval gates are met, and the days that need no approval come first.
+
+**Unresolved until approved** (nothing below may be treated as decided):
+- **Hosting approval:** the supervisor's agreement to host Trail with a third party. The deployed image would contain the source of every prototype, private ones included.
+- **Company account:** a company-owned hosting account and its billing (P-02). The proposal is one always-on container, with Fly.io as the suggested provider; a personal account is not to be used for company work without approval.
+- **Rate-limiting decision:** C-15 requires per-client limiting on sign-in at the edge. Either the in-app per-client limit is accepted for the pilot, or an edge service with a company domain is put in front (the open part of P-03).
+- **Deployment credentials:** who holds them and where they are stored. The owner generates and sets the hosted password and secrets; nothing is generated, stored or deployed by an agent.
+- **Decisions to record first:** a hosted pilot amends D-05 (build locally before hosting) and item 4 of C-15's hosting list. Both are recorded in `docs/DECISIONS.md` before M4.1 is deployed.
+
+**Must work**
+- **M4.1 Secure hosting:** one instance reachable by link, over HTTPS only, with browser security headers, the existing password gate unchanged, and leak checks run against the hosted address.
+- **M4.2 Prototype previews:** each pull request gets its own protected preview link, with its own password and secret, removed when the pull request closes.
+- **M4.3 In-app documentation:** each prototype's `HOW_IT_WORKS.md` can be read from its gallery card or its page, signed in only.
+- **M4.4 Agent workflow:** one finishing command that handles the entry number, `updatedAt`, public routes, thumbnails and the checks.
+- **M4.5 Real-world validation:** one small prototype requested by a colleague, built through this workflow; 2–3 team members try Trail and their feedback is written down; a security review by someone who did not build it.
+- **M4.6 Final assessment:** usefulness, technical quality and adoption readiness reviewed against the evidence the earlier steps produced.
+
+**Sequence**
+
+One step may move later if its gate is not met; a later step never starts before the steps it depends on.
+
+| Day | Work | Depends on | Approval gate | Deliverable |
+|---|---|---|---|---|
+| 1 | M4.1, repository part: container build, host configuration, security headers with tests, a hosted check script, Stockroom caps on products and categories, hosting documentation | Nothing | The owner approves the pull request. No deployment | A merged pull request with CI green |
+| 2 | M4.3 and M4.4 | Nothing | The owner approves each pull request | Two merged pull requests; CLAUDE.md describes the finishing command |
+| 3 | M4.1, deployment: the owner sets the secrets and runs the first deploy; hosted checks; sign-in from a physical phone | Day 1 | **Hosting approval, company account, rate-limiting decision, credentials** | A working link, not yet shared; the check results recorded here |
+| 4 | M4.2 | Day 3 | The owner approves storing a deploy credential for the workflow, and the pull request | A preview link on a test pull request, and its removal on close |
+| 5 | M4.5, the requested prototype, timed from request to merge | Day 2; day 4 for the preview link | A colleague's request; the owner approves the pull request | A merged prototype and a measured time |
+| 6 | M4.5, the trial and the independent security review; fix the most serious findings | Day 3 | The supervisor names who gets access | Written feedback; a review record |
+| 7 | M4.6; documents brought up to date | Days 1–6, as far as they got | The owner | An assessment with its evidence; HANDOVER and this roadmap updated |
+
+If the day 3 gates are not met, days 1, 2 and 5 (without a preview link) can still be completed, and days 3, 4 and 6 wait.
+
+**How it is tested**
+- **M4.1:** `test:access` covers the security headers. The hosted check requests every built file signed out and gets only the allowlisted ones; private pages redirect to sign-in; the API and thumbnails return 401; private and unknown `/p/` addresses return the same 404; HTTP redirects to HTTPS; a write from another origin gets 403; a forged client-address header is not trusted. Sign-in works from a physical phone, and replacing both secrets ends every session.
+- **M4.2:** a preview is reachable only with its own password; it never receives the pilot's password or secret; the workflow's credential is not printed in logs; closing the pull request removes the preview.
+- **M4.3:** signed out, the documentation page redirects to sign-in like any private page, and `check:access` covers it; it reads correctly at 375px in both themes; no new dependency.
+- **M4.4:** on a throwaway prototype, the one command leaves `verify` and `check:ui` passing, and fails clearly when a step fails.
+- **M4.5:** the prototype's pull request passes CI; the time from request to merge is recorded; each trial participant's feedback is recorded as given; the reviewer's findings are recorded with what was done about each.
+- **M4.6:** every claim in the assessment points to a recorded result.
+
+**Done when**
+- A team member who has never cloned the repository can open the link, sign in, open a prototype and read how it works.
+- A pull request produces a preview link without manual steps.
+- The trial feedback and the independent review are recorded, and nothing they marked as serious is open.
+- Anything not reached is listed here as Not started, Blocked or Deferred, with the reason.
+
+**Out of scope for M4:** accounts or single sign-on; a database for Stockroom or new Stockroom features; creating prototypes inside the app (D-18); comments, ratings or analytics; more than one server instance; og:image and og:video (R21, R22), since nothing is made public in the pilot.
+
+| Item | Ref | Pri | Status |
+|---|---|---|---|
+| M4.1 Secure hosting: repository changes (container build, headers, hosted check, Stockroom caps) | R17, C-15 | P0 | Not started |
+| M4.1 Secure hosting: one deployed instance, hosted checks passed | R07, P-02 | P0 | Blocked: hosting approval, company account, rate-limiting decision and credentials are unresolved |
+| M4.2 Preview link per pull request, with its own secrets | R07, R39 | P1 | Blocked: needs M4.1 deployed |
+| M4.3 `HOW_IT_WORKS.md` readable in the app | A | P0 | Not started |
+| M4.4 One finishing command for agents | A (R24) | P1 | Not started |
+| M4.5 A prototype requested by a colleague, built through the workflow and timed | A (M3 plan) | P1 | Not started. Also serves as M3's workflow demonstration |
+| M4.5 Trial with 2–3 team members; feedback recorded | A | P0 | Blocked: needs M4.1 deployed |
+| M4.5 Independent security review | D-06 | P0 | Not started. Completes the part of the D-06 review that M3 left open; needs a reviewer who did not build Trail |
+| M4.5 Sign-in and one prototype checked on a physical phone | R33 | P1 | Blocked: needs M4.1 deployed |
+| M4.6 Final assessment against the evidence | A | P0 | Not started |
+
+---
+
 ## Requirements register
 
 This covers everything the brief requires or suggests, plus our additions. Rules that apply to every prototype are enforced through CLAUDE.md and checked against Motion Tuner.
@@ -325,7 +391,7 @@ One-off checks that are not in a script (re-run by hand if they matter):
 - **Depends on:** R19, R21, P-04.
 
 ### R07 / R39: preview deploys and preview links
-- **Status:** Waiting on P-02 and the production gate (D-05, D-06). Until then, the local-network check covers mobile testing.
+- **Status:** Waiting on P-02 and the production gate (D-05, D-06). Until then, the local-network check covers mobile testing. Planned as M4.1 and M4.2, which are blocked on the approvals listed there.
 
 ---
 
@@ -334,8 +400,8 @@ One-off checks that are not in a script (re-run by hand if they matter):
 Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-needed).
 
 - **P-01:** decided (D-19, Field Notes).
-- **P-02:** hosting provider and account, personal or company; preview deploys per PR.
-- **P-03:** decided (D-16, D-17), except rate limiting, which depends on P-02.
+- **P-02:** hosting provider and account, personal or company; preview deploys per PR. Still open. M4 proposes one always-on container on a company-owned account; it needs the supervisor's approval.
+- **P-03:** decided (D-16, D-17), except rate limiting, which depends on P-02. Still open: the in-app per-client limit, or limiting at the edge (M4).
 - **P-04:** how og:video is produced and where it's stored.
 - **P-05:** decided (D-20, Stockroom); built and merged (PR #13).
 - **`AGENTS.md`:** resolved in PR #15. `next dev` no longer writes it (`agentRules: false` in `next.config.ts`).
@@ -344,8 +410,8 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 
 - Motion Tuner: spring controls.
 - Hardening noted by the audit of 2026-12-23, none of it blocking a local handover:
-  - Stockroom: cap products and categories as movements are capped (anyone signed in can add them without limit until a reset);
-  - browser security headers (a Content-Security-Policy with `frame-ancestors`, `X-Content-Type-Options`, `Referrer-Policy`; `X-Powered-By` off), with the hosting work;
+  - Stockroom: cap products and categories as movements are capped (anyone signed in can add them without limit until a reset); planned in M4.1;
+  - browser security headers (a Content-Security-Policy with `frame-ancestors`, `X-Content-Type-Options`, `Referrer-Policy`; `X-Powered-By` off), with the hosting work; planned in M4.1, except the Content-Security-Policy beyond `frame-ancestors`;
   - a lint rule or check for "a prototype never imports from another prototype" (R27 is a convention today);
   - Stockroom's validators record a refused key by assignment, so a key named `__proto__` isn't reported (its value is never used);
   - a test for the internal page of a public prototype, signed out;
@@ -395,3 +461,4 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 | 2026-12-22 | Status brought up to date after PRs #10–#13: Field Notes, D-21 and Stockroom marked done; M3 items marked partial where checks exist; verification of `main` recorded; `docs/HANDOVER.md` added | Proposed in the handover PR; awaiting owner approval |
 | 2026-12-22 | QA results recorded after PR #16; C-17 accepted as D-22 | Owner approved (PRs #17 and #18) |
 | 2026-12-23 | Corrections after the independent audit: the M3 row "End-to-end workflow demo" no longer cites R24 (R24 is the rules file, Done*); "Security review against D-06" moved from Not started to Partial, with its evidence and what is open; the stale `AGENTS.md` item closed; audit hardening added under "Later / ideas"; verification and completed logs brought up to PR #19 | Owner approved (PR #19, merged as `da600c7`) |
+| 2026-12-23 | M4, Internal Pilot Readiness, added as a proposed milestone: secure hosting, previews per pull request, in-app documentation, a finishing command, real-world validation and a final assessment. Hosting approval, the company account, the rate-limiting decision and deployment credentials are recorded as unresolved. P-02, P-03, R07/R39 and two Later items now point to it. No status of existing work changed | Owner requested; awaiting approval of this pull request |
