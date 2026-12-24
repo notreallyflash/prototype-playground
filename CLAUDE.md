@@ -362,3 +362,5 @@ Add these only when a prototype needs them, installed at the repo root:
 - A dynamic page that reads a file by a slug from the URL must look the slug up in the discovered prototypes first and read by the name discovery returned, never by the one asked for. `getPrototypeDoc` does this; the access tests send encoded `../` paths to prove it.
 - `fetch` resolves `..` and `%2e%2e` in a path before sending, so `/how-it-works/..` requests `/`. A traversal test has to encode the slash (`..%2f`) to reach the route at all.
 - Two new prototypes on one branch each lack a number until finished. A command that refuses to number one while another is unnumbered deadlocks; `npm run finish` numbers its own and reports the other.
+- `clip-path` on a control also clips its focus outline. Draw the shape on a layer behind the content instead (`.part` in `components/nightwire/theme.module.css`), and give a sloping outline more inset than a straight one, or it looks too thin.
+- A check that expects one gallery card for a search breaks when a new prototype also matches ("tune" found Motion Tuner and Nightwire Tuner). Check which card was found, by its address, not how many.

@@ -397,6 +397,13 @@ The theme decision was accepted with a System option; see D-13.
 - **Alternatives:** A scaffolding command that creates the folder: the brief has agents write prototypes, and a template would go stale. Having it commit or open the pull request: git stays with the owner and Claude (D-04).
 - **Trade-offs:** A full run takes a few minutes (one production build, thumbnails, browser checks). It builds once, where running `thumbnails` and `verify` separately builds twice. It cannot judge how a prototype looks; CLAUDE.md still asks for that by eye.
 
+### C-20: Nightwire and its tuner share a kit and one saved look
+- **Who:** Claude, 2026-12-24, for Nightwire Tuner (PR #26).
+- **Context:** The owner asked for a prototype that changes Nightwire's design system. Prototypes can't import from each other, and a copy of Nightwire's components would drift from the real ones.
+- **Decision:** Nightwire's theme and display components live in `components/nightwire/`, used by both. The adjustable values are one `Look` object in `look.mjs`, saved in the browser under `trail:nightwire:look`: the tuner writes it, Nightwire only reads it. Without a saved look, Nightwire uses `DEFAULT_LOOK` and doesn't need the tuner. Component shapes are drawn by two clipped layers behind the content, never by clipping the component.
+- **Alternatives:** Showing Nightwire in an iframe: always exact, but presses in the preview would change real tasks. Copying the components into the tuner: independent, but the preview would stop being Nightwire.
+- **Trade-offs:** A change in `components/nightwire/` affects both prototypes, so check both. A look applies to one browser; making it the default is a code change. A saved look replaces the default just after the page appears.
+
 ### C-17: accepted as D-22
 The gallery card naming was accepted by the owner; see D-22.
 
