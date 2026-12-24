@@ -1,0 +1,98 @@
+/*
+ * Nightwire's own look, as scoped tokens: Trail's utilities (bg-card,
+ * text-muted-foreground, …) pick these up inside .theme only, so Trail's
+ * header stays Field Notes. Sheets render outside the page's tree, so they
+ * carry .theme too.
+ *
+ * One lit colour: sodium yellow, always a fill under dark text. On the pale
+ * theme it can't draw lines, so --signal and --edge turn to ink there.
+ */
+.theme {
+  --background: oklch(0.95 0.013 275);
+  --foreground: oklch(0.21 0.06 277);
+  --card: oklch(0.99 0.004 275);
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.9 0.185 106);
+  --primary-foreground: oklch(0.2 0.06 277);
+  --muted: oklch(0.905 0.02 275);
+  --muted-foreground: oklch(0.45 0.045 275);
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --accent: var(--muted);
+  --accent-foreground: var(--foreground);
+  --destructive: oklch(0.52 0.22 8);
+  --border: oklch(0.8 0.03 275);
+  --input: oklch(0.6 0.05 275);
+  --signal: oklch(0.42 0.2 277);
+  --signal-foreground: oklch(0.99 0.004 275);
+  --ring: var(--signal);
+  --radius: 0px;
+  /* Outline of a yellow block, and the middle priority. */
+  --edge: var(--foreground);
+  --ion: oklch(0.54 0.17 262);
+
+  color: var(--foreground);
+  font-family: var(--font-chakra), ui-sans-serif, system-ui, sans-serif;
+  font-weight: 500;
+}
+
+:global(.dark) .theme {
+  --background: oklch(0.155 0.04 277);
+  --foreground: oklch(0.95 0.018 270);
+  --card: oklch(0.205 0.052 277);
+  --primary: oklch(0.91 0.185 106);
+  --muted: oklch(0.27 0.06 277);
+  --muted-foreground: oklch(0.75 0.045 272);
+  --destructive: oklch(0.71 0.2 8);
+  --border: oklch(0.34 0.07 277);
+  --input: oklch(0.52 0.09 277);
+  --signal: var(--primary);
+  --signal-foreground: var(--primary-foreground);
+  --edge: var(--primary);
+  --ion: oklch(0.68 0.15 262);
+}
+
+/* A cut corner. A gradient, not clip-path, which would clip focus outlines. */
+.cut {
+  background: linear-gradient(-45deg, transparent 0.65rem, var(--cut-fill, var(--card)) calc(0.65rem + 0.5px));
+}
+
+/* A wire grid behind the title and the week, gone before the list starts. */
+.ground {
+  position: relative;
+  isolation: isolate;
+}
+.ground::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 22rem;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--border) 1px, transparent 1px) center top / 2rem 2rem,
+    linear-gradient(90deg, var(--border) 1px, transparent 1px) center top / 2rem 2rem;
+  mask-image: linear-gradient(rgb(0 0 0 / 0.75), transparent 90%);
+}
+
+/* High-priority blocks glow in the dark; on the pale theme it would only smudge. */
+:global(.dark) .lit {
+  box-shadow: 0 0 1.25rem color-mix(in oklch, var(--primary) 55%, transparent);
+}
+
+/* A completed title breaks up for a moment, then settles. */
+.glitch {
+  animation: glitch 360ms steps(1, end) 1;
+}
+@keyframes glitch {
+  0% { transform: translateX(-3px); clip-path: inset(0 0 55% 0); text-shadow: 3px 0 var(--destructive); }
+  25% { transform: translateX(3px); clip-path: inset(40% 0 0 0); text-shadow: -3px 0 var(--ion); }
+  50% { transform: translateX(-2px); clip-path: inset(20% 0 30% 0); text-shadow: 2px 0 var(--destructive); }
+  75% { transform: translateX(1px); clip-path: none; text-shadow: -1px 0 var(--ion); }
+  100% { transform: none; clip-path: none; text-shadow: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glitch { animation: none; }
+}

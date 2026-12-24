@@ -1,0 +1,97 @@
+// @ts-check
+// Task rules: sorting, grouping, filtering, the week's load, and cleaning up
+// whatever was stored. Pure: today and randomness are passed in.
+import { addDays, isDay } from "./dates.mjs";
+import { normalizeProject } from "./parse.mjs";
+/** @import { DayLoad, Filter, Priority, Status, Task } from "./types.mjs" */
+
+/** @type {readonly Priority[]} */
+export const PRIORITIES = ["high", "medium", "low"];
+/** @type {readonly Status[]} */
+export const STATUSES = ["todo", "doing", "done"];
+export const STRIP_DAYS = 7;
+export const TITLE_MAX = 160;
+
+/** getRandomValues, not randomUUID: that one is missing on a plain-HTTP LAN address. */
+export function newTaskId(source = globalThis.crypto) {
+  return Array.from(source.getRandomValues(new Uint8Array(8)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** @param {Task} task @param {string} today */
+export const isOverdue = (task, today) => task.status !== "done" && task.due !== null && task.due < today;
+
+/** Earliest due first, undated last; then priority; then oldest. @param {Task} a @param {Task} b */
+export function byUrgency(a, b) {
+  if (a.due !== b.due) {
+    if (a.due === null) return 1;
+    if (b.due === null) return -1;
+    return a.due < b.due ? -1 : 1;
+  }
+  return (
+    PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority) ||
+    a.createdAt.localeCompare(b.createdAt) ||
+    a.id.localeCompare(b.id)
+  );
+}
+
+/** Today also covers open overdue tasks: they need doing now. @param {Task} task @param {string} day @param {string} today */
+export const isOnDay = (task, day, today) => task.due === day || (day === today && isOverdue(task, today));
+
+/** @param {Task} task @param {Filter} filter @param {string} today */
+export const matches = (task, filter, today) =>
+  (filter.project === null || task.project === filter.project) && (filter.day === null || isOnDay(task, filter.day, today));
+
+/** @param {readonly Task[]} tasks @param {Filter} filter @param {string} today @returns {Record<Status, Task[]>} */
+export function groupTasks(tasks, filter, today) {
+  const shown = tasks.filter((task) => matches(task, filter, today)).sort(byUrgency);
+  return {
+    doing: shown.filter((task) => task.status === "doing"),
+    todo: shown.filter((task) => task.status === "todo"),
+    done: shown.filter((task) => task.status === "done"),
+  };
+}
+
+/** @param {readonly Task[]} tasks @param {string} today @returns {DayLoad[]} */
+export function weekLoad(tasks, today) {
+  const open = tasks.filter((task) => task.status !== "done").sort(byUrgency);
+  return Array.from({ length: STRIP_DAYS }, (_, index) => {
+    const day = addDays(today, index);
+    return { day, tasks: open.filter((task) => isOnDay(task, day, today)) };
+  });
+}
+
+/** @param {readonly Task[]} tasks @returns {string[]} */
+export function projectsOf(tasks) {
+  return [...new Set(tasks.flatMap((task) => task.project ?? []))].sort((a, b) => a.localeCompare(b));
+}
+
+/** Replaces tasks with the same id, adds the rest. Also how undo puts tasks back. @param {readonly Task[]} tasks @param {readonly Task[]} changed @returns {Task[]} */
+export function upsert(tasks, changed) {
+  const byId = new Map(tasks.map((task) => [task.id, task]));
+  for (const task of changed) byId.set(task.id, task);
+  return [...byId.values()];
+}
+
+/** @param {unknown} value @returns {Task | null} */
+function sanitizeTask(value) {
+  if (typeof value !== "object" || value === null) return null;
+  const raw = /** @type {Record<string, unknown>} */ (value);
+  const title = typeof raw.title === "string" ? raw.title.trim().slice(0, TITLE_MAX) : "";
+  if (!title || typeof raw.id !== "string" || !/^[a-z0-9-]{1,40}$/.test(raw.id)) return null;
+  return {
+    id: raw.id,
+    title,
+    notes: typeof raw.notes === "string" ? raw.notes : "",
+    project: typeof raw.project === "string" ? normalizeProject(raw.project) : null,
+    priority: PRIORITIES.find((priority) => priority === raw.priority) ?? "medium",
+    due: isDay(raw.due) ? raw.due : null,
+    status: STATUSES.find((status) => status === raw.status) ?? "todo",
+    createdAt: typeof raw.createdAt === "string" ? raw.createdAt : "",
+  };
+}
+
+/** Null (nothing usable stored) shows the sample tasks; an empty list stays empty. @param {unknown} stored @returns {Task[] | null} */
+export function sanitizeTasks(stored) {
+  if (!Array.isArray(stored)) return null;
+  return upsert([], stored.flatMap((value) => sanitizeTask(value) ?? []));
+}
