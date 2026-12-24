@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
-import { STATUS_LABELS } from "./data";
-import { TaskRow } from "./task-row";
-import type { Status, Task } from "./types.mjs";
+import { STATUS_LABELS } from "@/components/nightwire/labels";
+import { TaskRow } from "@/components/nightwire/task-row";
+import type { Status, Task } from "@/components/nightwire/types.mjs";
 
 const ORDER: Status[] = ["doing", "todo", "done"];
 

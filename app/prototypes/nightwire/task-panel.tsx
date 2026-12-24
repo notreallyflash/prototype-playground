@@ -5,8 +5,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import { chakra } from "./fonts";
-import theme from "./theme.module.css";
+import { themed, useLook } from "@/components/nightwire/use-look";
 import { useMediaQuery } from "./use-media-query";
 
 type TaskPanelProps = { open: boolean; onClose: () => void; onClosed: () => void; children: ReactNode };
@@ -14,15 +13,18 @@ type TaskPanelProps = { open: boolean; onClose: () => void; onClosed: () => void
 /** The edit sheet: a side panel from lg: up, a bottom sheet below. It opens outside the page's tree, so it carries the theme itself. */
 export function TaskPanel({ open, onClose, onClosed, children }: TaskPanelProps) {
   const wide = useMediaQuery("(min-width: 1024px)");
+  const [look] = useLook();
+  const { className, style } = themed(look);
   return (
     <Sheet open={open} onOpenChange={(next) => !next && onClose()} onOpenChangeComplete={(next) => !next && onClosed()}>
       <SheetContent
         side={wide ? "right" : "bottom"}
         showCloseButton={false}
-        className={cn(chakra.variable, theme.theme, "gap-0 motion-reduce:transition-none", wide ? "w-full sm:max-w-md" : "max-h-[90dvh]")}
+        style={style}
+        className={cn(className, "gap-0 motion-reduce:transition-none", wide ? "w-full sm:max-w-md" : "max-h-[90dvh]")}
       >
         <div className="flex shrink-0 items-center justify-between border-b py-2 pr-2 pl-4">
-          <SheetTitle className="font-(family-name:--font-chakra) text-lg font-bold">Edit task</SheetTitle>
+          <SheetTitle className="font-(family-name:--nw-font) text-lg font-bold">Edit task</SheetTitle>
           <SheetClose render={<Button variant="ghost" size="icon" className="size-11" />}>
             <XIcon aria-hidden />
             <span className="sr-only">Close</span>

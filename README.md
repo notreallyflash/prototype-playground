@@ -25,6 +25,7 @@ Trail was built to a brief titled "Designers, you need a prototype playground". 
 | 001 | [Motion Tuner](app/prototypes/motion-tuner/HOW_IT_WORKS.md) | Tune a cubic-bezier easing and a duration, and watch one object replay it. Client-only; settings are kept in the browser. |
 | 002 | [Stockroom](app/prototypes/stockroom/HOW_IT_WORKS.md) | Inventory for a small team: what needs reordering, deliveries, shipments, stocktakes and the catalogue, behind its own API. |
 | 003 | [Nightwire](app/prototypes/nightwire/HOW_IT_WORKS.md) | A task manager with a cyber look: one-line entry with day, priority and project, and the week's load as signal blocks. |
+| 004 | [Nightwire Tuner](app/prototypes/nightwire-tuner/HOW_IT_WORKS.md) | Edits Nightwire's design system on its real components: colours, corners, glow, grid and typeface. Nightwire follows live. |
 
 ![Motion Tuner: an easing curve, the object on its track, and the control panel](docs/readme/motion-tuner-dark.webp)
 
@@ -163,7 +164,7 @@ CLAUDE.md is written as instructions for the agent, but it is also the most comp
 | What is in scope, and what is deliberately not | [docs/SCOPE.md](docs/SCOPE.md) |
 | Requirements, milestones and the evidence for each | [ROADMAP.md](ROADMAP.md) |
 | The current state, a ten-minute demonstration and known limitations | [docs/HANDOVER.md](docs/HANDOVER.md) |
-| How each prototype works | [Motion Tuner](app/prototypes/motion-tuner/HOW_IT_WORKS.md), [Stockroom](app/prototypes/stockroom/HOW_IT_WORKS.md), [Nightwire](app/prototypes/nightwire/HOW_IT_WORKS.md) |
+| How each prototype works | [Motion Tuner](app/prototypes/motion-tuner/HOW_IT_WORKS.md), [Stockroom](app/prototypes/stockroom/HOW_IT_WORKS.md), [Nightwire](app/prototypes/nightwire/HOW_IT_WORKS.md), [Nightwire Tuner](app/prototypes/nightwire-tuner/HOW_IT_WORKS.md) |
 | The visual identity, Field Notes | [docs/design/IDENTITY.md](docs/design/IDENTITY.md) |
 
 [docs/README.md](docs/README.md) lists everything under `docs/`, including the proposals and the research that is outside the current scope.

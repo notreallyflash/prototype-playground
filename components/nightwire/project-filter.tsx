@@ -13,7 +13,7 @@ export function ProjectFilter({ projects, selected, onSelect }: ProjectFilterPro
           aria-pressed={selected === project}
           onClick={() => onSelect(project)}
           className={cn(
-            "min-h-11 min-w-11 max-w-full truncate border px-3 text-sm transition-colors duration-200",
+            "min-h-11 min-w-11 max-w-full truncate rounded-lg border px-3 text-sm transition-colors duration-200",
             selected === project
               ? "border-signal shadow-[inset_0_0_0_1px_var(--signal)]"
               : "text-muted-foreground hover:bg-card hover:text-foreground active:bg-card active:text-foreground",

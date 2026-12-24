@@ -4,12 +4,12 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Choice } from "./choice";
-import { PRIORITY_LABELS, STATUS_LABELS } from "./data";
-import { isDay } from "./dates.mjs";
+import { Choice } from "@/components/nightwire/choice";
+import { PRIORITY_LABELS, STATUS_LABELS } from "@/components/nightwire/labels";
+import { isDay } from "@/components/nightwire/dates.mjs";
 import { normalizeProject } from "./parse.mjs";
 import { PRIORITIES, STATUSES, TITLE_MAX } from "./tasks.mjs";
-import type { Task } from "./types.mjs";
+import type { Task } from "@/components/nightwire/types.mjs";
 
 type TaskFormProps = { task: Task; projects: string[]; onSave: (task: Task) => void; onDelete: () => void };
 
@@ -81,7 +81,7 @@ export function TaskForm({ task, projects, onSave, onDelete }: TaskFormProps) {
           rows={4}
           value={notes}
           onChange={(event) => setNotes(event.target.value)}
-          className="field-sizing-content max-h-60 min-h-24 w-full border border-input bg-card px-3 py-2 text-base transition-colors hover:border-foreground focus-visible:border-signal md:text-sm"
+          className="field-sizing-content max-h-60 min-h-24 w-full rounded-lg border border-input bg-card px-3 py-2 text-base transition-colors hover:border-foreground focus-visible:border-signal md:text-sm"
         />
       </div>
       <div className="flex gap-2">

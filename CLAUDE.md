@@ -56,6 +56,7 @@ app/
 components/ui/                shadcn components (only the ones in use)
 components/control-panel/     shared ControlPanelLayout, SliderControl, usePersistentState
 components/gallery/           gallery UI
+components/nightwire/         Nightwire's theme and components, shared with Nightwire Tuner
 components/prototype-doc/     the HOW_IT_WORKS.md page and its Markdown elements
 components/theme-selector.tsx Light / Dark / System
 lib/prototype-discovery.mjs   THE discovery rules + thumbnail names, shared by app and scripts

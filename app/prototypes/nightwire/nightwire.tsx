@@ -3,19 +3,19 @@
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { NO_FILTER } from "./data";
-import { longDay } from "./dates.mjs";
-import { ProjectFilter } from "./project-filter";
+import { isOverdue, longDay } from "@/components/nightwire/dates.mjs";
+import { ProjectFilter } from "@/components/nightwire/project-filter";
 import { QuickAdd } from "./quick-add";
 import { TaskForm } from "./task-form";
 import { TaskList } from "./task-list";
 import { TaskPanel } from "./task-panel";
-import { groupTasks, isOverdue, matches, newTaskId, projectsOf, weekLoad } from "./tasks.mjs";
+import { groupTasks, matches, newTaskId, projectsOf, weekLoad } from "./tasks.mjs";
 import { withViewTransition } from "./transition";
-import type { Draft, Filter, Status, Task } from "./types.mjs";
+import type { Draft, Filter, Status, Task } from "@/components/nightwire/types.mjs";
 import { UndoToast } from "./undo-toast";
 import { useTasks } from "./use-tasks";
-import { useToday } from "./use-today";
-import { WeekStrip } from "./week-strip";
+import { useToday } from "@/components/nightwire/use-today";
+import { WeekStrip } from "@/components/nightwire/week-strip";
 
 /** Waits for the visitor's own day and saved tasks, which the server can't know. */
 export function Nightwire() {

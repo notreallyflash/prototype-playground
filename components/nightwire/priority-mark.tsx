@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { PRIORITY_LABELS } from "./data";
+import { PRIORITY_LABELS } from "./labels";
 import type { Priority } from "./types.mjs";
 
 const LEVEL: Record<Priority, number> = { high: 3, medium: 2, low: 1 };

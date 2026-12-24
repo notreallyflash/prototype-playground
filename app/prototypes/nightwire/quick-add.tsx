@@ -4,11 +4,11 @@ import { useState, type FormEvent } from "react";
 import { PlusIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { PRIORITY_LABELS } from "./data";
-import { dueLabel } from "./dates.mjs";
+import { PRIORITY_LABELS } from "@/components/nightwire/labels";
+import { dueLabel } from "@/components/nightwire/dates.mjs";
 import { parseDraft } from "./parse.mjs";
 import { TITLE_MAX } from "./tasks.mjs";
-import type { Draft } from "./types.mjs";
+import type { Draft } from "@/components/nightwire/types.mjs";
 
 /** One line that becomes a task. What it understood shows underneath while typing. */
 export function QuickAdd({ today, onAdd }: { today: string; onAdd: (draft: Draft) => void }) {

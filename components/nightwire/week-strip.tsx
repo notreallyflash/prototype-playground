@@ -1,6 +1,5 @@
 import { cn } from "@/lib/utils";
-import { dayOfMonth, longDay, shortWeekday } from "./dates.mjs";
-import { isOverdue } from "./tasks.mjs";
+import { dayOfMonth, isOverdue, longDay, shortWeekday } from "./dates.mjs";
 import theme from "./theme.module.css";
 import type { DayLoad, Priority } from "./types.mjs";
 
@@ -28,7 +27,7 @@ export function WeekStrip({ week, today, selected, onSelect }: WeekStripProps) {
             aria-label={`${longDay(day)}, ${count}`}
             onClick={() => onSelect(selected === day ? null : day)}
             className={cn(
-              "flex min-w-0 flex-col items-stretch gap-2 px-1 pt-3 pb-2 transition-colors duration-200 sm:px-2",
+              "flex min-w-0 flex-col items-stretch rounded-lg gap-2 px-1 pt-3 pb-2 transition-colors duration-200 sm:px-2",
               selected === day
                 ? "bg-card shadow-[inset_0_0_0_2px_var(--signal)]"
                 : "hover:bg-card active:bg-card",
@@ -39,7 +38,7 @@ export function WeekStrip({ week, today, selected, onSelect }: WeekStripProps) {
                 <span
                   key={task.id}
                   className={cn(
-                    "h-3.5 border",
+                    "h-3.5 rounded-sm border",
                     isOverdue(task, today) ? "border-destructive bg-destructive" : BLOCK[task.priority],
                     !isOverdue(task, today) && task.priority === "high" && theme.lit,
                   )}

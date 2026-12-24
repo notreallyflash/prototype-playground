@@ -276,10 +276,12 @@ async function platformChecks(browser, url, prototypes) {
     await search.fill("");
     await page.waitForTimeout(400);
     errors.length = 0;
-    const superseded = await typeThroughTransitions(page, search, "tune");
+    const superseded = await typeThroughTransitions(page, search, "motion");
     check("gallery: keystrokes interrupt running view transitions (the case under test)", superseded > 0, String(superseded));
     check("gallery: an interrupted view transition throws no error", errors.length === 0, errors.join(" | "));
-    check("gallery: the interrupted filter still keeps every character and filters", (await search.inputValue()) === "tune" && (await page.locator("main a[href^='/prototypes/']").count()) === 1);
+    // The one card is named, so a new prototype that also matches is easy to see.
+    const found = await page.locator("main a[href^='/prototypes/']").evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+    check("gallery: the interrupted filter still keeps every character and filters", (await search.inputValue()) === "motion" && found.join() === "/prototypes/motion-tuner", found.join());
     await search.fill("");
     const result = await clickTagAndWatchTransition(page);
     check("gallery: filtering animates (view transition)", result === "animated", result);

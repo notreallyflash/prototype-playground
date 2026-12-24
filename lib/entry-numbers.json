@@ -1,9 +1,10 @@
 {
-  "next": 4,
+  "next": 5,
   "entries": {
     "motion-tuner": 1,
     "stockroom": 2,
-    "nightwire": 3
+    "nightwire": 3,
+    "nightwire-tuner": 4
   },
   "retired": {}
 }
