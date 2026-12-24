@@ -18,6 +18,8 @@ export type ApiError = {
   /** with already_recorded: what the earlier request recorded */
   movement?: Movement;
 };
+/** `replayed`: it had been created by an earlier request with the same id. */
+export type Created<T> = T & { replayed?: boolean };
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: ApiError };
 
 /** Every write names the data it is for, so one made before a reset is refused. */
@@ -31,6 +33,7 @@ export type MovementRequest = {
   countedLevel?: number;
   note?: string;
   version?: number;
+  replaces?: string[];
 };
 export type ProductFields = { sku: string; name: string; categoryId: string; unit: Unit; unitCost: number; reorderPoint: number };
 
@@ -82,13 +85,13 @@ export const api = {
   list: () => call<ProductList>("/products"),
   product: (productId: string) => call<ProductDetail>(`/products/${id(productId)}`),
   record: (productId: string, body: MovementRequest & ForData) => call<Recorded>(`/products/${id(productId)}/movements`, { method: "POST", body }),
-  createProduct: (body: ProductFields & { openingLevel?: number; requestId: string } & ForData) => call<ProductView>("/products", { method: "POST", body }),
+  createProduct: (body: ProductFields & { openingLevel?: number; requestId: string; replaces?: string[] } & ForData) => call<Created<ProductView>>("/products", { method: "POST", body }),
   updateProduct: (productId: string, body: Partial<ProductFields> & { version: number } & ForData) =>
     call<ProductView>(`/products/${id(productId)}`, { method: "PATCH", body }),
-  createCategory: (body: { name: string; requestId: string } & ForData) => call<CategoryView>("/categories", { method: "POST", body }),
+  createCategory: (body: { name: string; requestId: string; replaces?: string[] } & ForData) => call<Created<CategoryView>>("/categories", { method: "POST", body }),
   renameCategory: (categoryId: string, body: { name: string; version: number } & ForData) =>
     call<CategoryView>(`/categories/${id(categoryId)}`, { method: "PATCH", body }),
-  reset: (body: Partial<ForData>) => call<{ reset: boolean; resetAt: string }>("/reset", { method: "POST", body }),
+  reset: (body: ForData) => call<{ reset: boolean; resetAt: string }>("/reset", { method: "POST", body }),
 };
 
 /**

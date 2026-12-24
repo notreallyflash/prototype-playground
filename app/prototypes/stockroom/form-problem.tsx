@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { Button } from "@/components/ui/button";
 
 /** Signing in returns here, filters and open product included. */
@@ -14,9 +14,22 @@ export function SignInLink({ className }: { className?: string }) {
   );
 }
 
-/** Focus for when the pressed button goes away: the product's record form, once it is drawn. */
-export function focusRecordForm() {
-  requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-record-amount]")?.focus());
+/**
+ * Whether an answer may move focus: only if it is still in the form that asked,
+ * or nowhere. If the user has gone on to something else, it stays there.
+ */
+export function mayMoveFocus(form: HTMLElement | null) {
+  const at = document.activeElement;
+  return !at || at === document.body || at.getAttribute("role") === "dialog" || !!form?.contains(at);
+}
+
+/**
+ * Focus for when the pressed button is about to go: the open form's first field,
+ * or the sheet's Close. Call it before the button goes, or the dialog takes focus.
+ */
+export function focusSheet() {
+  const find = (selector: string) => document.querySelector<HTMLElement>(`[role=dialog] ${selector}`);
+  (find("[data-record-amount]") ?? find("form input") ?? find("button"))?.focus();
 }
 
 /** For a message's ref: on a phone it can appear below the sheet's edge, unseen. */
@@ -34,9 +47,9 @@ export function Notice({ message, role, children }: { message: ReactNode; role?:
   );
 }
 
-export function NoticeButton({ onClick, children, quiet = false }: { onClick: () => void; children: ReactNode; quiet?: boolean }) {
+export function NoticeButton({ onClick, children, quiet = false, ref }: { onClick: () => void; children: ReactNode; quiet?: boolean; ref?: Ref<HTMLButtonElement> }) {
   return (
-    <Button type="button" variant={quiet ? "ghost" : "outline"} className="h-11 rounded-xl" onClick={onClick}>
+    <Button ref={ref} type="button" variant={quiet ? "ghost" : "outline"} className="h-11 rounded-xl" onClick={onClick}>
       {children}
     </Button>
   );

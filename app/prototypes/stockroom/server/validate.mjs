@@ -30,15 +30,30 @@ function refuseUnknown(body, allowed, fields) {
  */
 const isIntegerIn = (value, min, max) => typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
 
+const ID_PATTERN = /^[A-Za-z0-9-]{8,64}$/;
+
 /**
  * The id a client gives one intended operation, so a retry is recognised.
  * @param {unknown} value
  * @param {Fields} fields
  */
 function requestIdOf(value, fields) {
-  if (typeof value === "string" && /^[A-Za-z0-9-]{8,64}$/.test(value)) return value;
+  if (typeof value === "string" && ID_PATTERN.test(value)) return value;
   fields.requestId = "A request id is required.";
   return "";
+}
+
+/**
+ * Earlier requests this one takes the place of, whose answers never came.
+ * @param {unknown} value
+ * @param {Fields} fields
+ * @returns {string[]}
+ */
+function replacesOf(value, fields) {
+  if (value === undefined) return [];
+  if (Array.isArray(value) && value.length <= LIMITS.maxReplaces && value.every((id) => typeof id === "string" && ID_PATTERN.test(id))) return value;
+  fields.replaces = `Up to ${LIMITS.maxReplaces} earlier request ids.`;
+  return [];
 }
 
 /** @param {unknown} value */
@@ -107,14 +122,15 @@ function productFields(body, fields, partial) {
 /**
  * POST /products
  * @param {unknown} body
- * @returns {Result<ProductFields & { openingLevel: number, requestId: string }>}
+ * @returns {Result<ProductFields & { openingLevel: number, requestId: string, replaces: string[] }>}
  */
 export function validateNewProduct(body) {
   if (!isObject(body)) return { ok: false, fields: { body: "Send a JSON object." } };
   /** @type {Fields} */
   const fields = {};
-  refuseUnknown(body, [...PRODUCT_KEYS, "openingLevel", "requestId"], fields);
+  refuseUnknown(body, [...PRODUCT_KEYS, "openingLevel", "requestId", "replaces"], fields);
   const requestId = requestIdOf(body.requestId, fields);
+  const replaces = replacesOf(body.replaces, fields);
   const value = productFields(body, fields, false);
   let openingLevel = 0;
   if (body.openingLevel !== undefined) {
@@ -122,7 +138,7 @@ export function validateNewProduct(body) {
     else openingLevel = /** @type {number} */ (body.openingLevel);
   }
   if (Object.keys(fields).length > 0) return { ok: false, fields };
-  return { ok: true, value: { .../** @type {ProductFields} */ (value), openingLevel, requestId } };
+  return { ok: true, value: { .../** @type {ProductFields} */ (value), openingLevel, requestId, replaces } };
 }
 
 /**
@@ -143,7 +159,7 @@ export function validateProductEdit(body) {
 }
 
 /**
- * @typedef {{ requestId: string, type: MovementType, reason: Reason, quantity: number, note?: string, countedLevel?: number, version?: number }} MovementInput
+ * @typedef {{ requestId: string, replaces: string[], type: MovementType, reason: Reason, quantity: number, note?: string, countedLevel?: number, version?: number }} MovementInput
  */
 
 /**
@@ -159,8 +175,9 @@ export function validateMovement(body) {
   /** @type {Fields} */
   const fields = {};
   const stocktake = body.reason === "stocktake";
-  refuseUnknown(body, stocktake ? ["requestId", "type", "reason", "countedLevel", "note", "version"] : ["requestId", "type", "reason", "quantity", "note", "version"], fields);
+  refuseUnknown(body, ["requestId", "replaces", "type", "reason", stocktake ? "countedLevel" : "quantity", "note", "version"], fields);
   const requestId = requestIdOf(body.requestId, fields);
+  const replaces = replacesOf(body.replaces, fields);
   const type = /** @type {MovementType | undefined} */ (["received", "shipped", "adjusted"].find((t) => t === body.type));
   if (!type) fields.type = "Choose received, shipped or adjusted.";
   const reason = type ? /** @type {readonly Reason[]} */ (REASONS[type]).find((r) => r === body.reason) : undefined;
@@ -194,7 +211,7 @@ export function validateMovement(body) {
   }
   if (Object.keys(fields).length > 0 || !type || !reason) return { ok: false, fields };
   /** @type {MovementInput} */
-  const value = { requestId, type, reason, quantity: type === "shipped" ? -quantity : quantity };
+  const value = { requestId, replaces, type, reason, quantity: type === "shipped" ? -quantity : quantity };
   if (note) value.note = note;
   if (countedLevel !== undefined) value.countedLevel = countedLevel;
   if (typeof body.version === "number") value.version = body.version;
@@ -205,16 +222,17 @@ export function validateMovement(body) {
  * POST /categories (with a request id) and PATCH /categories/{id} (with version).
  * @param {unknown} body
  * @param {{ edit: boolean }} options
- * @returns {Result<{ name: string, version: number, requestId: string }>}
+ * @returns {Result<{ name: string, version: number, requestId: string, replaces: string[] }>}
  */
 export function validateCategory(body, { edit }) {
   if (!isObject(body)) return { ok: false, fields: { body: "Send a JSON object." } };
   /** @type {Fields} */
   const fields = {};
-  refuseUnknown(body, edit ? ["name", "version"] : ["name", "requestId"], fields);
+  refuseUnknown(body, edit ? ["name", "version"] : ["name", "requestId", "replaces"], fields);
   const name = text(body.name, "Name", LIMITS.categoryNameLength, fields, "name");
   const requestId = edit ? "" : requestIdOf(body.requestId, fields);
+  const replaces = edit ? [] : replacesOf(body.replaces, fields);
   if (edit && !isVersion(body.version)) fields.version = "Version is required.";
   if (Object.keys(fields).length > 0) return { ok: false, fields };
-  return { ok: true, value: { name, version: edit ? /** @type {number} */ (body.version) : 0, requestId } };
+  return { ok: true, value: { name, version: edit ? /** @type {number} */ (body.version) : 0, requestId, replaces } };
 }

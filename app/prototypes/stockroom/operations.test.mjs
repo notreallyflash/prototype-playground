@@ -1,0 +1,75 @@
+// Requests whose answers may never come. npm run test:units
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+import { attemptFor, settle, unansweredIn } from "./operations.mjs";
+
+let n = 0;
+const newId = () => `id-${++n}`;
+const what = (content, dataSetId = "d1") => ({ content, label: content, input: content, dataSetId });
+const LOST = { status: 0, code: "network" };
+const ids = (operations) => operations.map((o) => o.id);
+/** Sends `content` and gets `error` (null: saved) back. */
+const step = (unsettled, content, error, dataSetId) => {
+  const attempt = attemptFor(unsettled, what(content, dataSetId), newId);
+  return { attempt, left: settle(attempt.unsettled, attempt, error) };
+};
+
+describe("operations", () => {
+  test("unanswered and sent again unchanged, it keeps its id; other content gets its own and names the first", () => {
+    const first = step([], "7", LOST);
+    const id = first.attempt.operation.id;
+    assert.deepEqual(ids(first.left), [id]);
+    const again = attemptFor(first.left, what("7"), newId);
+    assert.deepEqual([again.operation.id, again.retry, again.replaces], [id, true, []]);
+    const other = attemptFor(first.left, what("8"), newId);
+    assert.notEqual(other.operation.id, id);
+    assert.deepEqual([other.retry, other.replaces, ids(other.unsettled)], [false, [id], [id, other.operation.id]]);
+  });
+
+  test("once saved, the same content is a new operation", () => {
+    const first = step([], "7", null);
+    assert.deepEqual(first.left, []);
+    assert.notEqual(attemptFor(first.left, what("7"), newId).operation.id, first.attempt.operation.id);
+  });
+
+  test("saved, already recorded or reset settles it and what it replaced", () => {
+    const { left } = step([], "7", LOST);
+    for (const error of [null, { status: 409, code: "already_recorded" }, { status: 409, code: "data_reset" }]) assert.deepEqual(step(left, "8", error).left, []);
+  });
+
+  test("a refusal on the first try settles it; an earlier unanswered one stays", () => {
+    const { left } = step([], "7", LOST);
+    assert.deepEqual(step([], "7", { status: 409, code: "insufficient_stock" }).left, []);
+    assert.deepEqual(step(left, "8", { status: 409, code: "insufficient_stock" }).left, left);
+  });
+
+  test("a refused retry is still replaced by the next, as its first try could yet arrive, but no longer shown", () => {
+    const { left } = step([], "7", LOST);
+    const refused = step(left, "7", { status: 409, code: "insufficient_stock" }).left;
+    assert.equal(unansweredIn(left, "d1")?.content, "7");
+    assert.equal(unansweredIn(refused, "d1"), null);
+    assert.deepEqual(attemptFor(refused, what("8"), newId).replaces, ids(left));
+  });
+
+  test("signed out on the retry, the first try is as unknown as before", () => {
+    const { left } = step([], "7", LOST);
+    assert.deepEqual(step(left, "7", { status: 401, code: "signed_out" }).left, left);
+    assert.deepEqual(step(left, "7", LOST).left, left);
+  });
+
+  test("a reset leaves nothing from before it to retry or replace", () => {
+    const { left } = step([], "7", LOST);
+    assert.equal(unansweredIn(left, "d2"), null);
+    const attempt = attemptFor(left, what("7", "d2"), newId);
+    assert.notEqual(attempt.operation.id, left[0].id);
+    assert.deepEqual(attempt.replaces, []);
+  });
+
+  test("never names more than the server takes", () => {
+    let left = [];
+    for (let i = 0; i < 14; i++) ({ left } = step(left, `q${i}`, LOST));
+    const attempt = attemptFor(left, what("last"), newId);
+    assert.deepEqual(attempt.replaces, ids(left).slice(-10));
+    assert.equal(settle(attempt.unsettled, attempt, null).length, 4, "the rest wait for the next");
+  });
+});

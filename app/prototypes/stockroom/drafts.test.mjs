@@ -1,12 +1,14 @@
 // Unsaved input as plain data. npm run test:units
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { describeEdit, describeEntry, editKey, isProductChanged, isUnanswered, parseKey, readCategoryDraft, readNewCategory, readProductDraft, readRecordDraft, rebase, recordKey, staysUnanswered, toStored } from "./drafts.mjs";
-import { amountOf, emptyForm } from "./record.mjs";
+import { describeEdit, describeEntry, editKey, isOwnSave, isProductChanged, isUnanswered, parseKey, readCategoryDraft, readNewCategory, readProductDraft, readRecordDraft, rebase, recordKey, toStored } from "./drafts.mjs";
+import { amountOf, contentOf, emptyForm } from "./record.mjs";
 
 const VALUES = { name: "Box", sku: "BOX", categoryId: "c_01", unit: "each", unitCost: "1.00", reorderPoint: "5", openingLevel: "" };
-const RECORD = { form: { ...emptyForm(), amount: "24", note: "PO-1" }, requestId: "req-00000001", unanswered: false, saving: false, problem: null, name: "Box", sku: "BOX" };
-const EDIT = { values: { ...VALUES, name: "Small box" }, base: VALUES, version: 3, categoryName: "Packaging", dataSetId: "d1", requestId: null, unanswered: false, saving: false, problem: null, name: "Box" };
+const FORM = { ...emptyForm(), amount: "24", note: "PO-1" };
+const OPERATION = { id: "req-00000001", content: "{}", label: "Received 24", input: FORM, dataSetId: "d1", refused: false };
+const RECORD = { form: FORM, unsettled: [OPERATION], sending: null, problem: null, kept: true, name: "Box", sku: "BOX" };
+const EDIT = { values: { ...VALUES, name: "Small box" }, base: VALUES, version: 3, sent: [], categoryName: "Packaging", dataSetId: "d1", unsettled: [], sending: null, problem: null, kept: true, name: "Box" };
 const roundTrip = (draft) => JSON.parse(JSON.stringify(toStored(draft)));
 
 describe("drafts", () => {
@@ -22,20 +24,25 @@ describe("drafts", () => {
     assert.deepEqual(readProductDraft(roundTrip(EDIT)), EDIT);
   });
 
-  test("stored while being sent, they come back as unanswered with the same request id", () => {
-    const back = readRecordDraft(roundTrip({ ...RECORD, saving: true }));
-    assert.deepEqual([back.unanswered, back.saving, back.requestId], [true, false, RECORD.requestId]);
+  test("what belongs to one page isn't stored: an attempt being sent comes back unsettled", () => {
+    const back = readRecordDraft(roundTrip({ ...RECORD, sending: "token", problem: { kind: "form", message: "x" } }));
+    assert.deepEqual([back.sending, back.problem, back.unsettled], [null, null, [OPERATION]]);
+    const rename = { text: "Garden", name: "Tools", version: 1, unanswered: false, sending: "token", problem: null };
+    assert.deepEqual(readCategoryDraft(roundTrip(rename)), { ...rename, sending: null, unanswered: true });
   });
 
-  test("an unanswered request is remembered even once its text is cleared", () => {
-    assert.equal(readRecordDraft({ ...RECORD, form: emptyForm(), unanswered: true }).requestId, RECORD.requestId);
-    assert.equal(readRecordDraft({ ...RECORD, form: emptyForm() }), null);
+  test("an unanswered entry is remembered even once its text is cleared", () => {
+    const cleared = readRecordDraft({ ...RECORD, form: emptyForm() });
+    assert.deepEqual([cleared.unsettled, cleared.kept], [[OPERATION], false]);
+    assert.equal(readRecordDraft({ ...RECORD, form: emptyForm(), unsettled: [] }), null);
+    assert.deepEqual(readNewCategory({ text: "", unsettled: [{ ...OPERATION, input: "Garden" }] }).unsettled[0].input, "Garden");
   });
 
   test("anything corrupt becomes no draft, or a valid one", () => {
     for (const raw of [null, 5, "x", [], {}, { form: 1 }, { form: { kind: "moved", amount: "3" } }]) assert.equal(readRecordDraft(raw), null);
     for (const raw of [null, {}, { values: VALUES }, { values: VALUES, base: VALUES, version: "1" }]) assert.equal(readProductDraft(raw), null);
     for (const raw of [null, {}, { text: 5 }]) assert.ok(readNewCategory(raw) === null && readCategoryDraft(raw) === null);
+    for (const unsettled of [5, [null], [{}], [{ ...OPERATION, id: 5 }], [{ ...OPERATION, input: 5 }]]) assert.deepEqual(readRecordDraft({ ...RECORD, unsettled }).unsettled, []);
     const odd = readRecordDraft({ form: { kind: "shipped", amount: "3", reason: "delivery", direction: 7, note: null } });
     assert.deepEqual(odd.form, { ...emptyForm("shipped"), amount: "3" });
   });
@@ -45,25 +52,54 @@ describe("drafts", () => {
     for (const error of [{ status: 503, code: "demo_full" }, { status: 409, code: "version_conflict" }, { status: 401, code: "x" }]) assert.equal(isUnanswered(error), false);
   });
 
-  test("signed out on the retry, the first send is still unsettled; a refusal by the store settles it", () => {
-    const signedOut = { status: 401, code: "unauthorized" };
-    assert.deepEqual([staysUnanswered(signedOut, true), staysUnanswered(signedOut, false)], [true, false]);
-    assert.equal(staysUnanswered({ status: 409, code: "insufficient_stock" }, true), false);
-    assert.equal(staysUnanswered({ status: 0, code: "network" }, false), true);
+  test("the user's changes go on top of the latest product; the same field changed twice is a clash", () => {
+    const at = (latest) => rebase(EDIT, latest, 4);
+    const taken = at({ ...VALUES, reorderPoint: "9" });
+    assert.deepEqual([taken.draft.values, taken.draft.version, taken.clashes], [{ ...EDIT.values, reorderPoint: "9" }, 4, []]);
+    const clash = at({ ...VALUES, name: "Theirs" });
+    assert.deepEqual([clash.draft.values.name, clash.clashes], ["Small box", ["name"]]);
+    assert.deepEqual(at(EDIT.values).clashes, [], "the same change");
   });
 
-  test("the user's changes go on top of the latest product; the same field changed twice is a clash", () => {
-    const mine = { ...VALUES, name: "Mine" };
-    assert.deepEqual(rebase(mine, VALUES, { ...VALUES, reorderPoint: "9" }), { values: { ...mine, reorderPoint: "9" }, clash: false });
-    assert.deepEqual(rebase(mine, VALUES, { ...VALUES, name: "Theirs" }), { values: mine, clash: true });
-    assert.equal(rebase(mine, VALUES, mine).clash, false, "the same change");
+  test("the old value put back over an unanswered save is a change, and stays one", () => {
+    const sent = { ...VALUES, name: "Small box" };
+    const undone = { ...EDIT, values: VALUES, sent: [sent] };
+    assert.ok(isProductChanged(undone));
+    assert.equal(describeEdit(undone), "Name: Box");
+    // The save turns out to be in place, along with someone else's change.
+    const latest = { ...sent, reorderPoint: "9" };
+    const { draft, clashes } = rebase(undone, latest, 4);
+    assert.deepEqual([draft.values, clashes], [{ ...VALUES, reorderPoint: "9" }, []]);
+    assert.ok(isProductChanged(draft));
+    // Someone else's name is a clash, not the user's own.
+    assert.deepEqual(rebase(undone, { ...VALUES, name: "Theirs" }, 4).clashes, ["name"]);
+  });
+
+  test("only the user's own unanswered save may be saved over without asking", () => {
+    const sent = { ...VALUES, name: "Small box" };
+    const draft = { ...EDIT, values: VALUES, sent: [sent] };
+    assert.ok(isOwnSave(draft, sent));
+    assert.equal(isOwnSave(draft, { ...sent, reorderPoint: "9" }), false);
+    assert.equal(isOwnSave({ ...draft, sent: [] }, sent), false);
   });
 
   test("say what they hold", () => {
     assert.equal(describeEntry(RECORD.form), "Received 24 · PO-1");
     assert.equal(describeEntry({ ...emptyForm(), note: "PO-1" }), "Received (no quantity) · PO-1");
+    assert.equal(describeEntry({ ...emptyForm("adjusted"), amount: "2", reason: "lost" }), "Adjusted 2 (lost)");
+    assert.equal(describeEntry({ ...emptyForm("adjusted"), amount: "2", reason: "correction", direction: "add" }), "Adjusted 2 (correction, add)");
     assert.equal(describeEdit(EDIT), "Name: Small box");
     assert.ok(isProductChanged(EDIT) && !isProductChanged({ ...EDIT, values: VALUES }));
+  });
+});
+
+describe("what an entry records", () => {
+  test("is equal however it is typed, and differs with anything that is recorded", () => {
+    const content = (form) => contentOf({ ...FORM, ...form });
+    assert.equal(content({ amount: "1,000" }), content({ amount: " 1000 ", note: " PO-1 " }));
+    const others = [{}, { amount: "25" }, { note: "" }, { kind: "shipped", reason: "order" }, { kind: "adjusted", reason: "lost" }, { kind: "adjusted", reason: "damaged" }, { kind: "adjusted", reason: "correction", direction: "add" }, { kind: "adjusted", reason: "correction" }, { kind: "counted" }, { kind: "counted", amount: "25" }].map(content);
+    assert.equal(new Set(others).size, others.length);
+    assert.equal(content({ amount: "x" }), null);
   });
 });
 

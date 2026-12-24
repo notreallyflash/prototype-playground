@@ -59,12 +59,14 @@ components/gallery/           gallery UI
 components/nightwire/         Nightwire's theme and components, shared with Nightwire Tuner
 components/prototype-doc/     the HOW_IT_WORKS.md page and its Markdown elements
 components/theme-selector.tsx Light / Dark / System
+components/sign-out-form.tsx  signs out, and forgets unsaved input first
 lib/prototype-discovery.mjs   THE discovery rules + thumbnail names, shared by app and scripts
 lib/public-routes.mjs         the rules for generated public routes
 lib/prototype-props.ts        props every prototype.tsx takes
 lib/metadata.mjs              the metadata rules, shared by app and scripts
 lib/markdown.mjs              the small Markdown reader for HOW_IT_WORKS.md (no dependency)
 lib/prototypes.ts             app-side wrapper: getPrototypes() (signed in) / requirePublicPrototype()
+lib/unsaved.ts                unsaved input kept in a tab (`trail:<slug>:draft:…`), cleared on sign-out
 lib/access/                   the gate: sessions, passwords, rate limit, allowlist, requireAccess()
 proxy.ts                      the gate's first layer: deny by default, every request
 thumbnails/                   <slug>-light.webp, <slug>-dark.webp (outside public/: served by a route)
@@ -369,3 +371,7 @@ Add these only when a prototype needs them, installed at the repo root:
 - `ticket` or `live` guards are needed on every load of the same state, refreshes included. Stockroom guarded the first load of a product but not the reload after a save, which then replaced the next product.
 - When a focused element is removed inside a Base UI dialog, the dialog moves focus to itself a moment later, over a `focus()` made in the new element's mount effect. Focus something that stays mounted before the element goes.
 - A check that a toast covers no button must first put the button where the toast was. Stockroom's passed on the broken build until Record was scrolled to the sheet's bottom edge. Run a new regression check against the old build too.
+- Keeping an idempotency key until it is settled isn't enough: tie it to what was sent, not to the form. Stockroom's Clear kept the old id, so a genuine second delivery of the same size went out under it, was answered as a repeat, and the page said "Received" while the stock didn't move. The check that asserted the toast passed. Assert the figure on the server, and treat a replayed answer as its own case.
+- An answer may only touch the draft that asked. "Is the form still mounted?" isn't that question: after Cancel and Edit it is a different draft in the same form. Mark the draft with a token per attempt and compare it when the answer comes, before writing, closing or focusing.
+- A held request in a check must be answered by the server before the check goes on. `hold` signalled when the request reached the browser's route, so a reset overtook it and the check tested a refusal instead of a late success.
+- When every mutant is caught, check that the unchanged code passes too. A failing control makes every mutant look caught.

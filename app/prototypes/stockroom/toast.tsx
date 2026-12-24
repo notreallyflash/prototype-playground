@@ -15,9 +15,10 @@ export function useToast() {
  * dependency. The region is always in the page, so screen readers announce
  * what is put into it.
  *
- * It never covers a control or takes a press: below lg:, where sheets rise from
- * the bottom with their buttons there, it shows at the top, clear of the
- * sheet's Close button; from lg: up, at the bottom left, clear of the side panel.
+ * It never takes a press. It shows at the bottom, clear of the page header.
+ * Below lg: an open sheet has its buttons there, so then it shows at the top,
+ * over the page behind and clear of the sheet's Close button. From lg: up it is
+ * at the left, clear of the side panel.
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<Toast | null>(null);
@@ -36,13 +37,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div
         role="status"
         aria-live="polite"
-        className="pointer-events-none fixed left-0 z-[60] flex max-w-[calc(100vw-4rem)] px-2 max-lg:top-[max(0.5rem,env(safe-area-inset-top))] lg:bottom-0 lg:px-4 lg:pb-4"
+        className="pointer-events-none fixed bottom-0 left-0 z-[60] flex max-w-[calc(100vw-4rem)] px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:px-4 lg:pb-4 max-lg:in-[body:has([role=dialog][data-open])]:top-[max(0.5rem,env(safe-area-inset-top))] max-lg:in-[body:has([role=dialog][data-open])]:bottom-auto max-lg:in-[body:has([role=dialog][data-open])]:pb-0"
       >
         {toast && (
           <p
             key={toast.id}
             data-toast
-            className="max-w-md rounded-xl border bg-popover px-4 py-2.5 text-sm text-popover-foreground shadow-lg [overflow-wrap:anywhere] transition-[opacity,translate] duration-200 ease-out-quart starting:-translate-y-2 lg:starting:translate-y-2 starting:opacity-0 motion-reduce:transition-none"
+            className="max-w-md rounded-xl border bg-popover px-4 py-2.5 text-sm text-popover-foreground shadow-lg [overflow-wrap:anywhere] transition-[opacity,translate] duration-200 ease-out-quart starting:translate-y-2 starting:opacity-0 motion-reduce:transition-none"
           >
             {toast.message}
           </p>

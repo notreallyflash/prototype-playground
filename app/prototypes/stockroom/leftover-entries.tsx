@@ -2,7 +2,7 @@
 
 import { draftKeys, peekDraft, useDraftChanges, writeDraft } from "./draft-store";
 import { describeEdit, describeEntry, isRecordTyped, parseKey, readProductDraft, readRecordDraft, recordKey } from "./drafts.mjs";
-import { focusRecordForm, Notice, NoticeButton } from "./form-problem";
+import { focusSheet, Notice, NoticeButton } from "./form-problem";
 
 /**
  * What was typed for this product id before the demo data was reset. The id
@@ -16,8 +16,8 @@ export function LeftoverEntries({ productId, current }: { productId: string; cur
   if (left.length === 0) return null;
 
   const discard = (key: string) => {
+    focusSheet();
     writeDraft(key, null);
-    focusRecordForm();
   };
 
   return left.map(({ key, parts }) => {
@@ -41,7 +41,7 @@ export function LeftoverEntries({ productId, current }: { productId: string; cur
         {target && !(taken && isRecordTyped(taken.form)) && (
           <NoticeButton
             onClick={() => {
-              writeDraft(target, { ...draft, requestId: null, unanswered: false, saving: false, problem: null });
+              writeDraft(target, { ...draft, unsettled: [], sending: null, problem: null, kept: false });
               discard(key);
             }}
           >

@@ -2,7 +2,7 @@
 // What people have typed but not saved, as plain data. Pure: kept outside the
 // forms (draft-store.ts holds it), so closing a sheet, a failed refresh or a
 // reload can't lose it.
-/** @import { CategoryDraft, FormProblem, NewCategoryDraft, ProductDraft, ProductValues, RecordDraft } from "./drafts.mjs" */
+/** @import { CategoryDraft, NewCategoryDraft, Operation, ProductDraft, ProductValues, RecordDraft } from "./drafts.mjs" */
 /** @import { RecordForm } from "./record.mjs" */
 import { formatNumber } from "./format.mjs";
 import { amountOf, emptyForm, KIND_LABELS, reasonsFor, RECORD_KINDS } from "./record.mjs";
@@ -39,51 +39,68 @@ export function parseKey(key) {
  */
 export const isUnanswered = (error) => error.status === 0 || (error.status >= 500 && error.code !== "demo_full");
 
-/**
- * Whether it is still unknown if the first send was saved. The server looks for
- * an earlier use of the id before it refuses for stock, a version or a reset,
- * so those answers settle it; being signed out doesn't.
- * @param {{ status: number, code: string }} error
- * @param {boolean} before
- */
-export const staysUnanswered = (error, before) => isUnanswered(error) || (before && ![404, 409, 503].includes(error.status));
-
 /** @param {RecordForm} form */
 export const isRecordTyped = (form) => form.amount.trim() !== "" || form.note.trim() !== "";
 
-/** @param {ProductDraft} draft */
-export const isProductChanged = (draft) => PRODUCT_FIELDS.some((f) => draft.values[f] !== draft.base[f]);
+/**
+ * Whether there is anything to save. An edit whose answer never came may be in
+ * place, so putting the old value back is a change too.
+ * @param {ProductDraft} draft
+ */
+export const isProductChanged = (draft) => PRODUCT_FIELDS.some((f) => touched(draft, f));
+
+/** @param {ProductDraft} draft @param {keyof ProductValues} f */
+const touched = ({ values, base, sent }, f) => values[f] !== base[f] || sent.some((s) => s[f] !== base[f]);
 
 /**
  * The user's changes on top of the latest product: fields they didn't touch
- * take the latest value. `clash` when someone else changed a field they changed too.
- * @param {ProductValues} values
- * @param {ProductValues} base  what the form started from
+ * take the latest value. A clash is a field they changed that now holds
+ * someone else's value; their own unanswered save (sent) isn't one.
+ * @param {ProductDraft} draft
  * @param {ProductValues} latest
- * @returns {{ values: ProductValues, clash: boolean }}
+ * @param {number} version
+ * @returns {{ draft: ProductDraft, clashes: (keyof ProductValues)[] }}
  */
-export function rebase(values, base, latest) {
+export function rebase(draft, latest, version) {
+  const { values, base, sent } = draft;
   const merged = { ...values };
-  let clash = false;
+  /** @type {(keyof ProductValues)[]} */
+  const clashes = [];
   for (const f of PRODUCT_FIELDS) {
-    if (values[f] === base[f]) merged[f] = latest[f];
-    else if (latest[f] !== base[f] && latest[f] !== values[f]) clash = true;
+    if (!touched(draft, f)) merged[f] = latest[f];
+    else if (latest[f] !== base[f] && latest[f] !== values[f] && !sent.some((s) => s[f] === latest[f])) clashes.push(f);
   }
-  return { values: merged, clash };
+  // What was sent, seen from the new base: only the fields it changed still count.
+  const seen = sent.map((s) => {
+    const next = { ...latest };
+    for (const f of PRODUCT_FIELDS) if (s[f] !== base[f]) next[f] = s[f];
+    return next;
+  });
+  const settled = seen.some((s) => PRODUCT_FIELDS.every((f) => s[f] === latest[f]));
+  return { draft: { ...draft, values: merged, base: latest, version, sent: settled ? [] : seen }, clashes };
 }
+
+/**
+ * Whether the latest product differs from the base only by the user's own
+ * unanswered save, so saving again overwrites nobody.
+ * @param {ProductDraft} draft
+ * @param {ProductValues} latest
+ */
+export const isOwnSave = ({ base, sent }, latest) => sent.length > 0 && PRODUCT_FIELDS.every((f) => latest[f] === base[f] || sent.some((s) => s[f] === latest[f]));
 
 /** "Received 24 · PO-4117", to say what a draft holds. @param {RecordForm} form */
 export function describeEntry(form) {
   const amount = amountOf(form);
   const what = `${KIND_LABELS[form.kind]} ${amount === null ? form.amount.trim() || "(no quantity)" : formatNumber(amount)}`;
-  return form.note.trim() ? `${what} · ${form.note.trim()}` : what;
+  const why = form.kind !== "adjusted" ? "" : form.reason === "correction" ? ` (correction, ${form.direction})` : ` (${form.reason})`;
+  return `${what}${why}${form.note.trim() ? ` · ${form.note.trim()}` : ""}`;
 }
 
 /** "Name: Bin bags, SKU: CLN-1". @param {ProductDraft} draft */
 export function describeEdit(draft) {
-  return PRODUCT_FIELDS.filter((f) => f !== "categoryId" && draft.values[f] !== draft.base[f])
+  return PRODUCT_FIELDS.filter((f) => f !== "categoryId" && touched(draft, f))
     .map((f) => `${PRODUCT_LABELS[f]}: ${draft.values[f] || "(empty)"}`)
-    .concat(draft.values.categoryId !== draft.base.categoryId ? [`Category: ${draft.categoryName || "(none)"}`] : [])
+    .concat(touched(draft, "categoryId") ? [`Category: ${draft.categoryName || "(none)"}`] : [])
     .join(", ");
 }
 
@@ -93,27 +110,19 @@ export function describeEdit(draft) {
 const isObject = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 /** @param {unknown} v */
 const str = (v) => (typeof v === "string" ? v : "");
-/** @param {unknown} v */
-const idOrNull = (v) => (typeof v === "string" && v !== "" ? v : null);
 
-/** @param {unknown} raw @returns {RecordDraft | null} */
-export function readRecordDraft(raw) {
-  if (!isObject(raw) || !isObject(raw.form)) return null;
-  const { form } = raw;
-  const kind = RECORD_KINDS.find((k) => k === form.kind);
+/** @param {unknown} raw @returns {RecordForm | null} */
+function readForm(raw) {
+  if (!isObject(raw)) return null;
+  const kind = RECORD_KINDS.find((k) => k === raw.kind);
   if (!kind) return null;
-  const blank = emptyForm(kind);
-  /** @type {RecordForm} */
-  const clean = {
+  return {
     kind,
-    amount: str(form.amount),
-    reason: reasonsFor(kind).find((r) => r === form.reason) ?? blank.reason,
-    direction: form.direction === "add" ? "add" : "remove",
-    note: str(form.note),
+    amount: str(raw.amount),
+    reason: reasonsFor(kind).find((r) => r === raw.reason) ?? emptyForm(kind).reason,
+    direction: raw.direction === "add" ? "add" : "remove",
+    note: str(raw.note),
   };
-  const unanswered = raw.unanswered === true;
-  if (!isRecordTyped(clean) && !unanswered) return null;
-  return { form: clean, requestId: idOrNull(raw.requestId), unanswered, saving: false, problem: null, name: str(raw.name), sku: str(raw.sku) };
 }
 
 /** @param {unknown} raw @returns {ProductValues | null} */
@@ -122,45 +131,78 @@ function readValues(raw) {
   return { name: str(raw.name), sku: str(raw.sku), categoryId: str(raw.categoryId), unit: str(raw.unit), unitCost: str(raw.unitCost), reorderPoint: str(raw.reorderPoint), openingLevel: str(raw.openingLevel) };
 }
 
+/**
+ * @template I
+ * @param {unknown} raw
+ * @param {(raw: unknown) => I | null} readInput
+ * @returns {Operation<I>[]}
+ */
+function readOperations(raw, readInput) {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((o) => {
+    const input = isObject(o) ? readInput(o.input) : null;
+    if (!isObject(o) || input === null || !str(o.id) || !str(o.content)) return [];
+    return [{ id: str(o.id), content: str(o.content), label: str(o.label), input, dataSetId: str(o.dataSetId), refused: o.refused === true }];
+  });
+}
+
+/** @param {unknown} raw @returns {RecordDraft | null} */
+export function readRecordDraft(raw) {
+  const form = isObject(raw) ? readForm(raw.form) : null;
+  if (!isObject(raw) || !form) return null;
+  const unsettled = readOperations(raw.unsettled, readForm);
+  const typed = isRecordTyped(form);
+  if (!typed && unsettled.length === 0) return null;
+  return { form, unsettled, sending: null, problem: null, kept: typed, name: str(raw.name), sku: str(raw.sku) };
+}
+
 /** @param {unknown} raw @returns {ProductDraft | null} */
 export function readProductDraft(raw) {
   if (!isObject(raw)) return null;
   const values = readValues(raw.values);
   const base = readValues(raw.base);
   if (!values || !base || typeof raw.version !== "number") return null;
-  return {
+  const sent = Array.isArray(raw.sent) ? raw.sent.flatMap((s) => readValues(s) ?? []) : [];
+  const draft = {
     values,
     base,
     version: raw.version,
+    sent,
     categoryName: str(raw.categoryName),
     dataSetId: str(raw.dataSetId),
-    requestId: idOrNull(raw.requestId),
-    unanswered: raw.unanswered === true,
-    saving: false,
+    unsettled: readOperations(raw.unsettled, readValues),
+    sending: null,
     problem: null,
+    kept: false,
     name: str(raw.name),
   };
+  return { ...draft, kept: isProductChanged(draft) };
 }
+
+/** @param {unknown} raw */
+const readText = (raw) => (typeof raw === "string" && raw !== "" ? raw : null);
 
 /** @param {unknown} raw @returns {NewCategoryDraft | null} */
 export function readNewCategory(raw) {
-  if (!isObject(raw) || (str(raw.text) === "" && idOrNull(raw.requestId) === null)) return null;
-  return { text: str(raw.text), requestId: idOrNull(raw.requestId) };
+  if (!isObject(raw)) return null;
+  const unsettled = readOperations(raw.unsettled, readText);
+  return str(raw.text) === "" && unsettled.length === 0 ? null : { text: str(raw.text), unsettled, sending: null, problem: null };
 }
 
 /** @param {unknown} raw @returns {CategoryDraft | null} */
 export function readCategoryDraft(raw) {
-  return isObject(raw) && typeof raw.text === "string" && typeof raw.version === "number" ? { text: raw.text, name: str(raw.name), version: raw.version } : null;
+  if (!isObject(raw) || typeof raw.text !== "string" || typeof raw.version !== "number") return null;
+  return { text: raw.text, name: str(raw.name), version: raw.version, unanswered: raw.unanswered === true, sending: null, problem: null };
 }
 
 /**
- * How a draft is written to storage. One still being sent is stored as
- * unanswered: if the page goes away now, nobody hears the answer.
- * @template {object} T
- * @param {T} draft
+ * How a draft is written to storage: without what belongs to this page alone.
+ * One being sent already counts as unsettled, so if the page goes away now, a
+ * retry is still recognised.
+ * @param {object} draft
  */
 export function toStored(draft) {
-  const { saving, problem, ...rest } = /** @type {T & { saving?: boolean, problem?: FormProblem | null }} */ (draft);
+  const { sending, problem, ...rest } = /** @type {{ sending?: string | null, problem?: unknown }} */ (draft);
   void problem;
-  return saving ? { ...rest, unanswered: true } : rest;
+  return sending && "unanswered" in rest ? { ...rest, unanswered: true } : rest;
 }

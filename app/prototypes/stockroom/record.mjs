@@ -105,6 +105,19 @@ export function buildRequest(form, { requestId, version }) {
 }
 
 /**
+ * What this form records, as JSON: equal for the same entry, whatever its
+ * request id or the version it is sent with. Null until it is valid.
+ * @param {RecordForm} form
+ */
+export function contentOf(form) {
+  const built = buildRequest(form, { requestId: "", level: 0, version: 0 });
+  if (!built.ok) return null;
+  const { requestId, version, ...content } = built.body;
+  void [requestId, version];
+  return JSON.stringify(content);
+}
+
+/**
  * The confirmation: "Received 24 × Bin liners 50L. Level 41."
  * @param {Movement} movement
  * @param {{ name: string, level: number, unit: Unit }} product

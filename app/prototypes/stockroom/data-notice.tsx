@@ -19,7 +19,9 @@ export function DataNotice({ dataSetId, onReset }: { dataSetId: string | undefin
     if (resetting) return;
     setResetting(true);
     setError(null);
-    const result = await api.reset(dataSetId ? { dataSetId } : {});
+    // The list may have failed to load: ask which data there is now.
+    const list = dataSetId ? null : await api.list();
+    const result = list && !list.ok ? list : await api.reset({ dataSetId: list?.ok ? list.data.dataSetId : (dataSetId ?? "") });
     setResetting(false);
     if (result.ok) {
       setConfirming(false);

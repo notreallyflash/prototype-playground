@@ -2,7 +2,7 @@
 // Every API operation as a pure function: (store, input, now) → { status, body }.
 // All logic and status codes live here, so they are tested without Next.
 /** @import { CategoryView, Movement, Product, ProductView } from "../types.mjs" */
-/** @import { RequestEntry, Store } from "./store.mjs" */
+/** @import { RecordedRequest, Store } from "./store.mjs" */
 import { HISTORY_DAYS, DAY_MS } from "../data.mjs";
 import { applyQuery, parseQuery } from "../query.mjs";
 import { overviewOf, seriesOf, viewOf } from "../stock.mjs";
@@ -32,6 +32,9 @@ const demoFull = () => fail(503, "demo_full", "Demo data is full; reset it to co
 /** @param {Store} store @param {Product} product @param {number} now */
 const view = (store, product, now) => viewOf(product, store.byProduct.get(product.id) ?? [], now);
 
+/** Only a page from before this rule leaves it out. */
+const noDataSet = () => fail(400, "validation_failed", "This page is out of date. Reload it, then try again.", { fields: { dataSetId: "Say which data this is for: send the dataSetId you were given." } });
+
 /**
  * Every write names the data it was made for. After a reset (or a restart)
  * product ids and versions are used again, so without this a change typed for
@@ -43,28 +46,46 @@ const view = (store, product, now) => viewOf(product, store.byProduct.get(produc
 function forThisData(store, body) {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return { ok: true, body };
   const { dataSetId, ...rest } = /** @type {Record<string, unknown>} */ (body);
-  if (typeof dataSetId !== "string" || dataSetId === "") return { ok: false, result: invalid({ dataSetId: "Say which data this is for: send the dataSetId you were given." }) };
+  if (typeof dataSetId !== "string" || dataSetId === "") return { ok: false, result: noDataSet() };
   if (dataSetId !== store.dataSetId) return { ok: false, result: fail(409, "data_reset", "The demo data was reset, so this wasn't saved.") };
   return { ok: true, body: rest };
 }
 
 /**
- * Whether this request id was used before: for the same content it is a retry;
- * for anything else the caller must be told, not guessed for.
+ * What is already known about a request that creates something. "same" is a
+ * retry of something recorded. "recorded" means it must not be: its id was used
+ * for other content, or a request it replaces turns out to have been recorded.
+ * "replaced" is an original arriving after the request that took its place.
  * @param {Store} store
- * @param {string} requestId
- * @param {RequestEntry["kind"]} kind
+ * @param {{ requestId: string, replaces: readonly string[] }} request
+ * @param {RecordedRequest["kind"]} kind
  * @param {unknown} content
- * @returns {{ seen: "no" } | { seen: "same" | "different", entry: RequestEntry }}
+ * @returns {{ seen: "no" } | { seen: "replaced" } | { seen: "same" | "recorded", entry: RecordedRequest }}
  */
-function earlierUse(store, requestId, kind, content) {
-  const entry = store.requests.get(requestId);
-  if (!entry) return { seen: "no" };
-  return { seen: entry.kind === kind && entry.content === JSON.stringify(content) ? "same" : "different", entry };
+function earlierUse(store, { requestId, replaces }, kind, content) {
+  const own = store.requests.get(requestId);
+  if (own && own.kind !== "replaced") return { seen: own.kind === kind && own.content === JSON.stringify(content) ? "same" : "recorded", entry: own };
+  for (const id of replaces) {
+    const entry = store.requests.get(id);
+    if (entry && entry.kind !== "replaced") return { seen: "recorded", entry };
+  }
+  return { seen: own ? "replaced" : "no" };
+}
+
+/**
+ * Remembers what a request recorded, and that the ones it replaced never may.
+ * @param {Store} store
+ * @param {{ requestId: string, replaces: readonly string[] }} request
+ * @param {RecordedRequest} entry
+ */
+function remember(store, { requestId, replaces }, entry) {
+  store.requests.set(requestId, entry);
+  for (const id of replaces) if (!store.requests.has(id)) store.requests.set(id, { kind: "replaced" });
 }
 
 /** @param {string} what @param {Record<string, unknown>} [extra] */
-const alreadyRecorded = (what, extra) => fail(409, "already_recorded", `${what}, before you changed it.`, extra);
+const alreadyRecorded = (what, extra) => fail(409, "already_recorded", `${what}.`, extra);
+const replacedSince = () => fail(409, "replaced", "A later entry took the place of this one, so it wasn't saved.");
 
 /** @param {string} a @param {string} b */
 const sameText = (a, b) => a.localeCompare(b, "en-GB", { sensitivity: "base" }) === 0;
@@ -127,12 +148,14 @@ export function createProduct(store, { body }, now) {
   if (!data.ok) return data.result;
   const checked = validateNewProduct(data.body);
   if (!checked.ok) return invalid(checked.fields);
-  const { openingLevel, requestId, ...fields } = checked.value;
+  const { openingLevel, requestId, replaces, ...fields } = checked.value;
+  const request = { requestId, replaces };
   const content = { ...fields, openingLevel };
-  const earlier = earlierUse(store, requestId, "product", content);
+  const earlier = earlierUse(store, request, "product", content);
+  if (earlier.seen === "replaced") return replacedSince();
   if (earlier.seen !== "no") {
-    const made = store.products.get(earlier.entry.resultId);
-    if (earlier.seen === "same" && made) return ok(200, view(store, made, now));
+    const made = earlier.entry.kind === "product" ? store.products.get(earlier.entry.resultId) : undefined;
+    if (earlier.seen === "same" && made) return ok(200, { ...view(store, made, now), replayed: true });
     return alreadyRecorded(`${made?.name ?? "This"} was already added`);
   }
   if (!store.categories.has(fields.categoryId)) return fail(404, "category_not_found", "That category doesn't exist.", { fields: { categoryId: "Choose a category." } });
@@ -148,7 +171,7 @@ export function createProduct(store, { body }, now) {
   if (openingLevel > 0) {
     appendMovement(store, { id: nextId(store, "movement"), productId: product.id, type: "received", quantity: openingLevel, reason: "delivery", note: "Opening stock", at });
   }
-  store.requests.set(requestId, { kind: "product", resultId: product.id, content: JSON.stringify(content) });
+  remember(store, request, { kind: "product", resultId: product.id, content: JSON.stringify(content) });
   return ok(201, view(store, product, now));
 }
 
@@ -206,12 +229,15 @@ export function recordMovement(store, { id, body }, now) {
   const input = checked.value;
 
   // The version isn't part of what was meant: a count retried after Review is the same count.
-  const { requestId, version: _version, ...content } = input;
+  const { requestId, replaces, version: _version, ...content } = input;
   void _version;
-  const earlier = earlierUse(store, requestId, "movement", content);
+  const request = { requestId, replaces };
+  const earlier = earlierUse(store, request, "movement", content);
+  if (earlier.seen === "replaced") return replacedSince();
   if (earlier.seen !== "no") {
-    if (earlier.entry.productId !== id) return invalid({ requestId: "This request id was already used for something else." });
-    const movement = (store.byProduct.get(id) ?? []).find((m) => m.id === earlier.entry.resultId);
+    const { entry } = earlier;
+    if (entry.kind !== "movement" || entry.productId !== id) return invalid({ requestId: "This request id was already used for something else." });
+    const movement = (store.byProduct.get(id) ?? []).find((m) => m.id === entry.resultId);
     const current = view(store, product, now);
     if (earlier.seen === "same") return ok(200, { movement, product: current, replayed: true });
     return alreadyRecorded("Your earlier entry was recorded", { movement, current });
@@ -238,7 +264,7 @@ export function recordMovement(store, { id, body }, now) {
   appendMovement(store, movement);
   const updated = { ...product, version: product.version + 1 };
   store.products.set(id, updated);
-  store.requests.set(requestId, { kind: "movement", productId: id, resultId: movement.id, content: JSON.stringify(content) });
+  remember(store, request, { kind: "movement", productId: id, resultId: movement.id, content: JSON.stringify(content) });
   return ok(201, { movement, product: view(store, updated, now) });
 }
 
@@ -278,18 +304,21 @@ export function createCategory(store, { body }) {
   if (!data.ok) return data.result;
   const checked = validateCategory(data.body, { edit: false });
   if (!checked.ok) return invalid(checked.fields);
-  const { name, requestId } = checked.value;
-  const earlier = earlierUse(store, requestId, "category", { name });
+  const { name, requestId, replaces } = checked.value;
+  const request = { requestId, replaces };
+  const earlier = earlierUse(store, request, "category", { name });
+  if (earlier.seen === "replaced") return replacedSince();
   if (earlier.seen !== "no") {
-    const made = categoryViews(store).find((c) => c.id === earlier.entry.resultId);
-    if (earlier.seen === "same" && made) return ok(200, made);
+    const { entry } = earlier;
+    const made = entry.kind === "category" ? categoryViews(store).find((c) => c.id === entry.resultId) : undefined;
+    if (earlier.seen === "same" && made) return ok(200, { ...made, replayed: true });
     return alreadyRecorded(`${made?.name ?? "This"} was already added`);
   }
   if (categoryNamed(store, name)) return fail(409, "duplicate_category", "That category already exists.", { fields: { name: "A category with this name already exists." } });
   if (store.categories.size >= MAX_CATEGORIES) return demoFull();
   const category = { id: nextId(store, "category"), name, version: 1 };
   store.categories.set(category.id, category);
-  store.requests.set(requestId, { kind: "category", resultId: category.id, content: JSON.stringify({ name }) });
+  remember(store, request, { kind: "category", resultId: category.id, content: JSON.stringify({ name }) });
   return ok(201, { ...category, productCount: 0 });
 }
 
@@ -316,8 +345,9 @@ export function updateCategory(store, { id, body }) {
 }
 
 /**
- * POST /reset: back to the demo data. With the dataSetId it was meant for, a
- * retry (or a second person's press) doesn't wipe what was done since.
+ * POST /reset: back to the demo data. It names the data it is meant for, as
+ * every write does, so a retry (or a second person's press) doesn't wipe what
+ * was done since.
  * @param {Store} store
  * @param {{ body?: unknown }} input
  * @param {number} now
@@ -325,7 +355,8 @@ export function updateCategory(store, { id, body }) {
  */
 export function resetDemo(store, { body }, now) {
   const meant = typeof body === "object" && body !== null && "dataSetId" in body ? body.dataSetId : undefined;
-  const reset = meant === undefined || meant === store.dataSetId;
+  if (typeof meant !== "string" || meant === "") return noDataSet();
+  const reset = meant === store.dataSetId;
   if (reset) resetStore(store, now);
   return ok(200, { reset, resetAt: store.seededAt, dataSetId: store.dataSetId });
 }

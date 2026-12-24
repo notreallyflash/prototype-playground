@@ -1,12 +1,11 @@
 "use client";
 
 import { PlusIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { CategoriesSheet } from "./categories-sheet";
 import { DataNotice } from "./data-notice";
-import { writeDraft } from "./draft-store";
 import { NEW_PRODUCT_KEY } from "./drafts.mjs";
 import { formatNumber } from "./format.mjs";
 import { Overview } from "./overview";
@@ -56,6 +55,10 @@ function StockroomList() {
   const [managing, setManaging] = useState(false);
   const [asked, setQuery] = useListQuery();
   const query = stock.data ? knownCategory(asked, stock.data.categories) : asked;
+  // Out of the address too, or a category made later could match it.
+  useEffect(() => {
+    if (query !== asked) setQuery(query);
+  }, [query, asked, setQuery]);
   // The search box updates at once; the list follows inside the transition.
   const [search, setSearch] = useState(query.q);
   const { open, openProduct, closeProduct } = useOpenProduct();
@@ -91,13 +94,7 @@ function StockroomList() {
 
   return (
     <div className="flex flex-col gap-6">
-      <DataNotice
-        dataSetId={stock.data?.dataSetId}
-        onReset={() => {
-          closeProduct();
-          void stock.reload();
-        }}
-      />
+      <DataNotice dataSetId={stock.data?.dataSetId} onReset={() => void stock.reload()} />
 
       <Overview
         overview={stock.data?.overview ?? null}
@@ -171,6 +168,8 @@ function StockroomList() {
 
       <ProductSheet
         productId={open}
+        dataSetId={stock.data?.dataSetId}
+        isCurrent={stock.isCurrent}
         categories={stock.data?.categories ?? []}
         returnFocus={opener}
         onClose={closeProduct}
@@ -185,17 +184,13 @@ function StockroomList() {
             categories={stock.data.categories}
             dataSetId={stock.data.dataSetId}
             draftKey={NEW_PRODUCT_KEY}
-            onStale={async () => {
-              await stock.reload();
-              return null;
-            }}
-            onCancel={() => {
-              writeDraft(NEW_PRODUCT_KEY, null);
-              setAdding(false);
-            }}
-            onSaved={(product) => {
-              setAdding(false);
-              toast(`Added ${product.name}.`);
+            onStale={async () => ((await stock.reload()) ? { product: null } : null)}
+            onClose={() => setAdding(false)}
+            onSaved={(product, { mine, replayed, dataSetId }) => {
+              // A form begun since the one that was sent stays open.
+              if (mine) setAdding(false);
+              const late = !stock.isCurrent(dataSetId) ? ", but the demo data has been reset since" : mine ? "" : " before you cancelled";
+              toast(`${replayed ? "Already added" : "Added"} ${product.name}${late}.`);
               void stock.reload();
             }}
           />
@@ -207,6 +202,7 @@ function StockroomList() {
           open={managing}
           categories={stock.data.categories}
           dataSetId={stock.data.dataSetId}
+          isCurrent={stock.isCurrent}
           onClose={() => setManaging(false)}
           onChanged={() => void stock.reload()}
         />

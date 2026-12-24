@@ -1,12 +1,12 @@
 "use client";
 
-import { useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import type { ProductDetail } from "./api-client";
-import { peekDraft, writeDraft } from "./draft-store";
+import { peekDraft } from "./draft-store";
 import { editKey, isProductChanged, readProductDraft } from "./drafts.mjs";
-import { reveal, SignInLink } from "./form-problem";
+import { mayMoveFocus, reveal, SignInLink } from "./form-problem";
 import { formatMoney, formatQuantity, unitLabel } from "./format.mjs";
 import { History } from "./history";
 import { LeftoverEntries } from "./leftover-entries";
@@ -22,6 +22,8 @@ import { useProduct } from "./use-product";
 
 type ProductSheetProps = {
   productId: string | null;
+  /** The list's data set: when it changes, what is open is loaded again. */
+  dataSetId: string | undefined;
   categories: CategoryView[];
   /** Where focus returns when the sheet closes, however it closes (Back included). */
   returnFocus: RefObject<HTMLElement | null>;
@@ -30,6 +32,7 @@ type ProductSheetProps = {
   onChanged: () => void;
   /** After every load, so the list can catch up with someone else's change. */
   onLoaded: (detail: ProductDetail) => void;
+  isCurrent: (dataSetId: string) => boolean;
 };
 
 /**
@@ -37,7 +40,7 @@ type ProductSheetProps = {
  * W7, W8). A side panel from lg: up, a bottom sheet below (as the control
  * panel). Its URL (?product=…) can be shared, and Back closes it.
  */
-export function ProductSheet({ productId, categories, returnFocus, onClose, onChanged, onLoaded }: ProductSheetProps) {
+export function ProductSheet({ productId, dataSetId, categories, returnFocus, onClose, onChanged, onLoaded, isCurrent }: ProductSheetProps) {
   const toast = useToast();
   // Editing replaces the record form and history in the same sheet (W6).
   // Null until the product loads: one with an unsaved edit opens on it.
@@ -63,12 +66,20 @@ export function ProductSheet({ productId, categories, returnFocus, onClose, onCh
   const draft = edits ? peekDraft(edits, readProductDraft) : null;
   if (editing === null && detail) setEditing(!!draft && isProductChanged(draft));
 
-  /** Back to the record form, with focus on Edit, if this product's edit is what's open. */
-  const stopEditing = (id: string) => {
-    if (editSection.current?.dataset.product !== id) return;
+  /** Back to the record form, with focus on Edit, if this very edit is what's open. */
+  const stopEditing = (key: string) => {
+    if (editSection.current?.dataset.edit !== key) return;
+    const focus = mayMoveFocus(editSection.current);
     flushSync(() => setEditing(false));
-    editRef.current?.focus();
+    if (focus) editRef.current?.focus();
   };
+
+  // Someone reset the data: show what this id is now. What was typed is kept
+  // under the old data set, and shown as such.
+  const shownDataSet = detail?.dataSetId;
+  useEffect(() => {
+    if (productId && dataSetId && shownDataSet && dataSetId !== shownDataSet) void reload(productId);
+  }, [productId, dataSetId, shownDataSet, reload]);
 
   const category = product ? categories.find((c) => c.id === product.categoryId)?.name : undefined;
 
@@ -147,7 +158,7 @@ export function ProductSheet({ productId, categories, returnFocus, onClose, onCh
           </section>
 
           {editing && edits ? (
-            <section ref={editSection} data-product={product.id} aria-labelledby="edit-heading" className="flex flex-col gap-4">
+            <section ref={editSection} data-edit={edits} aria-labelledby="edit-heading" className="flex flex-col gap-4">
               <h3 id="edit-heading" className="font-display text-lg leading-none font-[650]">
                 Edit product
               </h3>
@@ -157,15 +168,16 @@ export function ProductSheet({ productId, categories, returnFocus, onClose, onCh
                 categories={categories}
                 dataSetId={detail.dataSetId}
                 draftKey={edits}
-                onStale={() => reload(product.id)}
-                onCancel={() => {
-                  writeDraft(edits, null);
-                  stopEditing(product.id);
+                onStale={async () => {
+                  const latest = await reload(product.id);
+                  return latest && { product: latest };
                 }}
-                onSaved={(saved) => {
-                  show(saved);
-                  stopEditing(saved.id);
-                  toast(`Saved ${saved.name}.`);
+                onClose={() => stopEditing(edits)}
+                onSaved={(saved, { mine, dataSetId: savedIn }) => {
+                  show(saved, savedIn);
+                  if (mine) stopEditing(editKey(savedIn, saved.id));
+                  toast(`Saved ${saved.name}${!isCurrent(savedIn) ? ", but the demo data has been reset since" : mine ? "" : " before you cancelled"}.`);
+                  void reload(saved.id);
                   onChanged();
                 }}
               />
@@ -177,8 +189,9 @@ export function ProductSheet({ productId, categories, returnFocus, onClose, onCh
                 product={product}
                 dataSetId={detail.dataSetId}
                 onStale={() => reload(product.id)}
-                onRecorded={(result) => {
-                  show(result.product);
+                isCurrent={isCurrent}
+                onRecorded={(result, recordedIn) => {
+                  show(result.product, recordedIn);
                   void reload(result.product.id);
                   onChanged();
                 }}

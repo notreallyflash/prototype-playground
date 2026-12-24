@@ -31,12 +31,15 @@ function client(url, session) {
 
 const noStore = (r) => /private/.test(r.cache) && /no-store/.test(r.cache);
 
+/** Resets as the page does: naming the data it means. */
+const resetAll = async (call) => call(`${API}/reset`, { method: "POST", body: { dataSetId: (await call(`${API}/products`)).json?.data?.dataSetId } });
+
 async function apiChecks(url, session, check) {
   const call = client(url, session);
   const port = new URL(url).port;
   const write = { method: "POST", body: { name: "Check category" } };
 
-  const start = await call(`${API}/reset`, { method: "POST", body: {} });
+  const start = await resetAll(call);
   check("stockroom api: reset before the checks", start.status === 200);
   const dataSetId = start.json?.data?.dataSetId;
 
@@ -89,8 +92,10 @@ async function apiChecks(url, session, check) {
   const kinds = history.json?.data?.movements?.map((m) => m.reason);
   check("stockroom api: history is newest first", JSON.stringify(kinds) === JSON.stringify(["stocktake", "delivery", "delivery"]), JSON.stringify(kinds));
   check("stockroom api: a write response is no-store", noStore(counted), counted.cache);
-  const reset = await call(`${API}/reset`, { method: "POST", body: {} });
+  const reset = await resetAll(call);
   const after = await call(`${API}/products`);
+  const unnamed = await call(`${API}/reset`, { method: "POST", body: {} });
+  check("stockroom api: a reset that doesn't name its data is refused", unnamed.status === 400, String(unnamed.status));
   check("stockroom api: reset restores the seed", reset.status === 200 && after.json?.data?.products?.length === 60, String(after.json?.data?.products?.length));
 
   const old = await call(`${API}/products/p_001/movements`, { method: "POST", body: { ...receipt, requestId: "chk-request-0005" } });
@@ -378,7 +383,7 @@ async function transitionChecks(browser, url, { check, withPage }) {
 export async function stockroomChecks(browser, url, { check, withPage, session }) {
   const call = client(url, session);
   const reset = async () => {
-    await call(`${API}/reset`, { method: "POST", body: {} });
+    await resetAll(call);
   };
   await apiChecks(url, session, check);
   for (const [size, viewport] of LAYOUTS) {

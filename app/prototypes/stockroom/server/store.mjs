@@ -14,10 +14,12 @@ export const MAX_PRODUCTS = 1_000;
 export const MAX_CATEGORIES = 100;
 
 /**
- * What a request id was used for. Every id is remembered until the data is
- * reset, so a retry is recognised however late it comes; the limits above
- * bound how many there can be.
- * @typedef {{ kind: "movement" | "product" | "category", productId?: string, resultId: string, content: string }} RequestEntry
+ * What a request id was used for: what it recorded, or "replaced" when a later
+ * request took its place, so it is refused if it still arrives. Every id is
+ * remembered until the data is reset, so a retry is recognised however late it
+ * comes; the limits above bound how many there can be.
+ * @typedef {{ kind: "movement" | "product" | "category", productId?: string, resultId: string, content: string }} RecordedRequest
+ * @typedef {RecordedRequest | { kind: "replaced" }} RequestEntry
  */
 
 /**
