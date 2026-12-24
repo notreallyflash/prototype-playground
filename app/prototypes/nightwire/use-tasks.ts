@@ -1,18 +1,21 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { usePersistentState } from "@/components/control-panel/use-persistent-state";
-import { TASKS_KEY, UNDO_MS, sampleTasks } from "./data";
-import { sanitizeTasks, upsert } from "./tasks.mjs";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useIsSaved, usePersistentState } from "@/components/control-panel/use-persistent-state";
 import type { Task } from "@/components/nightwire/types.mjs";
+import { applyEdit, undoChanges } from "./changes.mjs";
+import type { Change } from "./changes.mjs";
+import { TASKS_KEY, sampleTasks } from "./data";
+import { sanitizeTasks } from "./tasks.mjs";
 
-export type Undo = { message: string; before: Task[] };
+export type Undo = { message: string; changes: Change[] };
 
 /** The task list, saved in this browser, and the last change that can be undone. */
 export function useTasks(today: string) {
   const [stored, setStored] = usePersistentState<Task[] | null>(TASKS_KEY, null, sanitizeTasks);
+  const saved = useIsSaved(TASKS_KEY);
   const tasks = useMemo(() => stored ?? sampleTasks(today), [stored, today]);
-  const [undo, setUndo] = useState<Undo | null>(null);
+  const [last, setLast] = useState<Undo | null>(null);
 
   // A view transition applies its change a frame late. Two quick presses must
   // build on each other, not on the list as it was when they were pressed.
@@ -21,29 +24,34 @@ export function useTasks(today: string) {
     latest.current = tasks;
   }, [tasks]);
 
-  useEffect(() => {
-    if (!undo) return;
-    const timer = window.setTimeout(() => setUndo(null), UNDO_MS);
-    return () => window.clearTimeout(timer);
-  }, [undo]);
-
-  const write = (next: Task[], nextUndo: Undo | null) => {
+  /** Without a new undo the last one stays: it takes back only its own change. */
+  const write = (next: Task[], undo?: Undo) => {
     latest.current = next;
     setStored(next);
-    setUndo(nextUndo);
+    if (undo) setLast(undo);
   };
 
   return {
     tasks,
-    undo,
-    save: (task: Task, message?: string) => {
-      const before = latest.current.filter(({ id }) => id === task.id);
-      write(upsert(latest.current, [task]), message ? { message, before } : null);
+    /** false when the browser refused to store the last change */
+    saved,
+    /** null once there is nothing left to take back */
+    undo: last && undoChanges(tasks, last.changes) !== tasks ? last : null,
+    add: (task: Task) => write([...latest.current, task]),
+    /** Changes only these fields of the task as it is now, and returns the result. */
+    edit: (opened: Task, fields: Partial<Task>, message?: string) => {
+      const { tasks: next, change, task } = applyEdit(latest.current, opened, fields);
+      write(next, message ? { message, changes: [change] } : undefined);
+      return task;
     },
     remove: (ids: string[], message: string) => {
-      const before = latest.current.filter(({ id }) => ids.includes(id));
-      write(latest.current.filter(({ id }) => !ids.includes(id)), { message, before });
+      const gone = latest.current.filter(({ id }) => ids.includes(id));
+      write(latest.current.filter(({ id }) => !ids.includes(id)), { message, changes: gone.map((before) => ({ before, after: null })) });
     },
-    restore: (last: Undo) => write(upsert(latest.current, last.before), null),
+    restore: (undo: Undo) => {
+      write(undoChanges(latest.current, undo.changes));
+      setLast(null);
+    },
+    forgetUndo: () => setLast(null),
   };
 }

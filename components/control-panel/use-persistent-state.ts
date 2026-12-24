@@ -6,13 +6,17 @@ import { useCallback, useMemo, useSyncExternalStore } from "react";
 // - Never read during server render: the server snapshot is always `null`,
 //   so the first paint uses defaults and stored values load on mount.
 // - All storage access is wrapped in try/catch; if storage is unavailable
-//   (private mode, quota) values live in memory for the session.
+//   (private mode, quota) values live in memory for the session, and
+//   useIsSaved says so.
 
 const PREFIX = "trail:";
 const memory = new Map<string, string>();
+/** Keys whose last write was refused: storage may still have an older value. */
+const unsaved = new Set<string>();
 const listeners = new Map<string, Set<() => void>>();
 
 function read(key: string): string | null {
+  if (unsaved.has(key)) return memory.get(key) ?? null;
   try {
     const value = window.localStorage.getItem(key);
     if (value !== null) return value;
@@ -28,8 +32,10 @@ function write(key: string, value: string | null) {
   try {
     if (value === null) window.localStorage.removeItem(key);
     else window.localStorage.setItem(key, value);
+    unsaved.delete(key);
   } catch {
-    // memory copy above is enough
+    // The memory copy stands in, so the older stored value can't replace it.
+    unsaved.add(key);
   }
   listeners.get(key)?.forEach((notify) => notify());
 }
@@ -85,4 +91,14 @@ export function usePersistentState<T>(
   const reset = useCallback(() => write(storageKey, null), [storageKey]);
 
   return [value, setValue, reset];
+}
+
+/** False while the last write to `key` was refused and lives only in this tab. */
+export function useIsSaved(key: string): boolean {
+  const storageKey = PREFIX + key;
+  return useSyncExternalStore(
+    useCallback((notify) => subscribe(storageKey, notify), [storageKey]),
+    () => !unsaved.has(storageKey),
+    () => true,
+  );
 }

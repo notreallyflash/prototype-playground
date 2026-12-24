@@ -34,6 +34,7 @@ Reset ─► back to DEFAULT_LOOK            │
 - **Touch**: components can't be made shorter than 44px, and a checkbox of any size sits in a 44px button.
 - **Preview**: tasks, filters and buttons respond, but nothing there is saved, and Nightwire's own tasks are never touched.
 - **Randomize**: keeps overdue a warm red and the accent and medium priority away from it and from each other. Components with text share one family of shapes. It never changes the typeface.
+- **Undo**: when a preset, Randomize or Reset replaces the look, a button over the preview brings the previous one back, up to 50 steps, until the page is reloaded. Single slider and shape changes are not steps: undoing also drops the ones made since.
 - **Responsive**: controls sit in a side panel from `lg:` up. Below that they use the shared layout's `mobile="drawer"`, an **exception** to the default bottom sheet: a sheet would cover the preview you are tuning.
 - **Headings**: one visually hidden `<h1>`, "Nightwire Tuner". The large "Nightwire" in the preview is plain text.
 - **Public page**: the Open Nightwire link shows only on the signed-in page.
@@ -54,7 +55,7 @@ NightwireTunerPage (page.tsx, server: checks access, passes PrototypeHeader)
 └─ NightwireTunerPrototype (prototype.tsx: page layout, sr-only h1)
    └─ NightwireTuner (client, owns the look)
       └─ ControlPanelLayout (shared)
-         ├─ stage: Preview
+         ├─ stage: Preview, LookUndo
          │  └─ WeekStrip, ProjectFilter, TaskRow, Choice (components/nightwire)
          └─ controls: LookControls
             ├─ PresetPicker
@@ -82,7 +83,7 @@ nightwire-tuner/
 ├─ nightwire-tuner.tsx  state owner
 ├─ preview.tsx, preview.module.css (outline of the chosen component)
 ├─ look-controls.tsx, component-controls.tsx
-├─ preset-picker.tsx, pick-button.tsx
+├─ preset-picker.tsx, pick-button.tsx, look-undo.tsx
 └─ export-look.tsx
 
 components/nightwire/   shared with Nightwire

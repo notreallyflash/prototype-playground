@@ -60,7 +60,7 @@ export function TaskRow({ task, today, glitch, onStatus, onEdit }: TaskRowProps)
             "check",
             "grid place-items-center",
             done
-              ? "text-primary-foreground [--fill:var(--primary)] [--line:var(--edge)]"
+              ? "text-primary-foreground [--fill:var(--primary)] [--line:var(--edge)] [--forced-fill:CanvasText]"
               : "[--fill:var(--card)] [--line:var(--input)] group-hover:[--line:var(--foreground)] group-active:[--fill:var(--muted)] group-active:[--line:var(--foreground)]",
           )}
         >
@@ -68,7 +68,7 @@ export function TaskRow({ task, today, glitch, onStatus, onEdit }: TaskRowProps)
         </span>
       </button>
       {onEdit ? (
-        <button type="button" aria-haspopup="dialog" onClick={() => onEdit(task)} className={cn("group/title rounded-lg", textClass)}>
+        <button id={`edit-${task.id}`} type="button" aria-haspopup="dialog" onClick={() => onEdit(task)} className={cn("group/title rounded-lg", textClass)}>
           {text}
         </button>
       ) : (
