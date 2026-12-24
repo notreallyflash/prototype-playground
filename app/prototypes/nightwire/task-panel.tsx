@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import theme from "@/components/nightwire/theme.module.css";
 import { themed, useLook } from "@/components/nightwire/use-look";
 import { useMediaQuery } from "./use-media-query";
 
@@ -21,7 +22,7 @@ export function TaskPanel({ open, onClose, onClosed, children }: TaskPanelProps)
         side={wide ? "right" : "bottom"}
         showCloseButton={false}
         style={style}
-        className={cn(className, "gap-0 motion-reduce:transition-none", wide ? "w-full sm:max-w-md" : "max-h-[90dvh]")}
+        className={cn(className, theme.raised, "gap-0 motion-reduce:transition-none", wide ? "w-full sm:max-w-md" : "max-h-[90dvh]")}
       >
         <div className="flex shrink-0 items-center justify-between border-b py-2 pr-2 pl-4">
           <SheetTitle className="font-(family-name:--nw-font) text-lg font-bold">Edit task</SheetTitle>

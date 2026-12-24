@@ -2,6 +2,7 @@ import { CheckIcon, PauseIcon, PlayIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { dueLabel, isOverdue } from "./dates.mjs";
+import { part } from "./part";
 import { PriorityMark } from "./priority-mark";
 import theme from "./theme.module.css";
 import type { Status, Task } from "./types.mjs";
@@ -23,7 +24,7 @@ export function TaskRow({ task, today, glitch, onStatus, onEdit }: TaskRowProps)
   const late = isOverdue(task, today);
   const checkId = `check-${task.id}`;
   const startId = `start-${task.id}`;
-  const textClass = cn("flex min-w-0 flex-1 flex-col justify-center gap-1 px-1 py-1.5 text-left", theme.row);
+  const textClass = "flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-1 self-stretch px-1 py-1.5 text-left";
   const text = (
     <>
       <span
@@ -44,7 +45,7 @@ export function TaskRow({ task, today, glitch, onStatus, onEdit }: TaskRowProps)
   );
 
   return (
-    <li className={cn("flex items-center px-1 py-1", theme.cut)} style={{ viewTransitionName: `nightwire-${task.id}` }}>
+    <li {...part("row", "flex items-center py-1 [--fill:var(--card)] [--line:var(--card)]")} style={{ viewTransitionName: `nightwire-${task.id}` }}>
       <button
         id={checkId}
         type="button"
@@ -55,14 +56,15 @@ export function TaskRow({ task, today, glitch, onStatus, onEdit }: TaskRowProps)
         className="group grid size-11 shrink-0 place-items-center"
       >
         <span
-          className={cn(
-            "grid size-5 place-items-center rounded-sm border-2 transition-colors duration-200",
+          {...part(
+            "check",
+            "grid place-items-center",
             done
-              ? "border-(--edge) bg-primary text-primary-foreground"
-              : "border-input group-hover:border-foreground group-active:border-foreground group-active:bg-muted",
+              ? "text-primary-foreground [--fill:var(--primary)] [--line:var(--edge)]"
+              : "[--fill:var(--card)] [--line:var(--input)] group-hover:[--line:var(--foreground)] group-active:[--fill:var(--muted)] group-active:[--line:var(--foreground)]",
           )}
         >
-          {done && <CheckIcon aria-hidden className="size-4" strokeWidth={3} />}
+          {done && <CheckIcon aria-hidden strokeWidth={3} />}
         </span>
       </button>
       {onEdit ? (

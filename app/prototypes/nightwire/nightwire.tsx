@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { KitButton } from "@/components/nightwire/kit-button";
 import { NO_FILTER } from "./data";
 import { isOverdue, longDay } from "@/components/nightwire/dates.mjs";
 import { ProjectFilter } from "@/components/nightwire/project-filter";
@@ -116,7 +116,7 @@ function Board({ today }: { today: string }) {
                 : `Nothing${filter.project ? ` in #${filter.project}` : ""}${filter.day ? ` due ${longDay(filter.day)}` : ""}.`}
             </p>
             {tasks.length > 0 && (
-              <Button variant="outline" className="h-11 px-4" onClick={() => change(() => setChosen(NO_FILTER))}>Show all tasks</Button>
+              <KitButton tone="outline" onClick={() => change(() => setChosen(NO_FILTER))}>Show all tasks</KitButton>
             )}
           </div>
         )}

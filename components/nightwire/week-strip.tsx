@@ -1,13 +1,14 @@
 import { cn } from "@/lib/utils";
 import { dayOfMonth, isOverdue, longDay, shortWeekday } from "./dates.mjs";
+import { part } from "./part";
 import theme from "./theme.module.css";
 import type { DayLoad, Priority } from "./types.mjs";
 
 const MAX_BLOCKS = 5;
 const BLOCK: Record<Priority, string> = {
-  high: "border-(--edge) bg-primary",
-  medium: "border-(--ion) bg-(--ion)",
-  low: "border-muted-foreground bg-transparent",
+  high: "[--fill:var(--primary)] [--line:var(--edge)]",
+  medium: "[--fill:var(--ion)] [--line:var(--ion)]",
+  low: "[--fill:var(--background)] [--line:var(--muted-foreground)]",
 };
 
 type WeekStripProps = { week: DayLoad[]; today: string; selected: string | null; onSelect: (day: string | null) => void };
@@ -33,13 +34,13 @@ export function WeekStrip({ week, today, selected, onSelect }: WeekStripProps) {
                 : "hover:bg-card active:bg-card",
             )}
           >
-            <span aria-hidden className="flex h-24 flex-col justify-end gap-1 border-b border-input pb-1">
+            <span aria-hidden className={cn(theme.stack, "flex flex-col justify-end gap-1 border-b border-input pb-1")}>
               {tasks.slice(0, MAX_BLOCKS).reverse().map((task) => (
                 <span
                   key={task.id}
-                  className={cn(
-                    "h-3.5 rounded-sm border",
-                    isOverdue(task, today) ? "border-destructive bg-destructive" : BLOCK[task.priority],
+                  {...part(
+                    "block",
+                    isOverdue(task, today) ? "[--fill:var(--destructive)] [--line:var(--destructive)]" : BLOCK[task.priority],
                     !isOverdue(task, today) && task.priority === "high" && theme.lit,
                   )}
                 />

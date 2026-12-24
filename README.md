@@ -25,7 +25,7 @@ Trail was built to a brief titled "Designers, you need a prototype playground". 
 | 001 | [Motion Tuner](app/prototypes/motion-tuner/HOW_IT_WORKS.md) | Tune a cubic-bezier easing and a duration, and watch one object replay it. Client-only; settings are kept in the browser. |
 | 002 | [Stockroom](app/prototypes/stockroom/HOW_IT_WORKS.md) | Inventory for a small team: what needs reordering, deliveries, shipments, stocktakes and the catalogue, behind its own API. |
 | 003 | [Nightwire](app/prototypes/nightwire/HOW_IT_WORKS.md) | A task manager with a cyber look: one-line entry with day, priority and project, and the week's load as signal blocks. |
-| 004 | [Nightwire Tuner](app/prototypes/nightwire-tuner/HOW_IT_WORKS.md) | Edits Nightwire's design system on its real components: colours, corners, glow, grid and typeface. Nightwire follows live. |
+| 004 | [Nightwire Tuner](app/prototypes/nightwire-tuner/HOW_IT_WORKS.md) | Edits Nightwire's design system on its real components: colours, glow, typeface, and each component's shape and size. Nightwire follows live. |
 
 ![Motion Tuner: an easing curve, the object on its track, and the control panel](docs/readme/motion-tuner-dark.webp)
 

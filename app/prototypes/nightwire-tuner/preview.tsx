@@ -5,8 +5,10 @@ import { useState } from "react";
 import { ArrowUpRightIcon, PlusIcon } from "lucide-react";
 import { Choice } from "@/components/nightwire/choice";
 import { addDays, isOverdue } from "@/components/nightwire/dates.mjs";
+import { KitButton } from "@/components/nightwire/kit-button";
+import { KitField } from "@/components/nightwire/kit-field";
 import { PRIORITY_LABELS } from "@/components/nightwire/labels";
-import type { Look } from "@/components/nightwire/look.mjs";
+import type { Look, PartId } from "@/components/nightwire/look.mjs";
 import { ProjectFilter } from "@/components/nightwire/project-filter";
 import { TaskRow } from "@/components/nightwire/task-row";
 import theme from "@/components/nightwire/theme.module.css";
@@ -14,17 +16,33 @@ import type { Priority, Task } from "@/components/nightwire/types.mjs";
 import { themed } from "@/components/nightwire/use-look";
 import { useToday } from "@/components/nightwire/use-today";
 import { WeekStrip } from "@/components/nightwire/week-strip";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { previewTasks } from "./data";
+import { PART_LABELS, previewTasks } from "./data";
+import styles from "./preview.module.css";
 
-/** Nightwire's own components in the current look. Everything responds, nothing is saved. */
-export function Preview({ look, linked }: { look: Look; linked: boolean }) {
+type PreviewProps = {
+  look: Look;
+  linked: boolean;
+  /** outlined in the preview, once one has been chosen */
+  marked: PartId | null;
+  onPick: (part: PartId) => void;
+};
+
+/** Nightwire's own components in the current look. Everything responds, nothing is saved. Pressing a component also chooses it for editing. */
+export function Preview({ look, linked, marked, onPick }: PreviewProps) {
   const today = useToday();
   const { className, style } = themed(look);
   return (
-    <div className={cn(className, "min-h-0 flex-1 overflow-y-auto bg-background")} style={style}>
+    <div
+      className={cn(className, styles.stage, "min-h-0 flex-1 overflow-y-auto bg-background")}
+      style={style}
+      data-marked={marked ?? undefined}
+      // An extra for the pointer: the panel's component list does the same from the keyboard.
+      onClick={(event) => {
+        const id = (event.target as Element).closest<HTMLElement>("[data-part]")?.dataset.part;
+        if (id && id in PART_LABELS) onPick(id as PartId);
+      }}
+    >
       <div className={cn(theme.ground, "min-h-full")}>
         <div className="mx-auto w-full max-w-2xl px-4 pt-6 pb-10" aria-busy={today === null || undefined}>
           {today && <Specimen today={today} linked={linked} />}
@@ -64,11 +82,11 @@ function Specimen({ today, linked }: { today: string; linked: boolean }) {
       </div>
       <WeekStrip week={week} today={today} selected={day} onSelect={setDay} />
       <div className="flex gap-2">
-        <Input aria-label="Text field" placeholder="Patch the router fri !high #infra" autoComplete="off" className="h-12 px-3 md:text-base" />
-        <Button className="h-12 min-w-12 gap-2 px-3 text-base font-bold sm:px-5">
+        <KitField aria-label="Text field" placeholder="Patch the router fri !high #infra" autoComplete="off" />
+        <KitButton className="[--pad:0.75rem] sm:[--pad:1.25rem]">
           <PlusIcon aria-hidden />
           <span className="sr-only sm:not-sr-only">Add</span>
-        </Button>
+        </KitButton>
       </div>
       <ProjectFilter projects={["infra", "security"]} selected={project} onSelect={setProject} />
       <ul className="flex flex-col gap-1.5">
@@ -87,10 +105,10 @@ function Specimen({ today, linked }: { today: string; linked: boolean }) {
       </ul>
       <Choice legend="Priority" name="preview-priority" options={["high", "medium", "low"]} labels={PRIORITY_LABELS} value={priority} onChange={setPriority} />
       <div className="flex flex-wrap gap-2">
-        <Button className="h-12 px-6 text-base font-bold">Save</Button>
-        <Button variant="destructive" className="h-12 px-5 text-base">Delete</Button>
-        <Button variant="outline" className="h-12 px-5 text-base">Show all</Button>
-        <Button disabled className="h-12 px-5 text-base">Disabled</Button>
+        <KitButton>Save</KitButton>
+        <KitButton tone="danger">Delete</KitButton>
+        <KitButton tone="outline">Show all</KitButton>
+        <KitButton disabled>Disabled</KitButton>
       </div>
     </div>
   );

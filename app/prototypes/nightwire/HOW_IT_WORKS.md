@@ -31,7 +31,7 @@ UndoToast (undo) ────────┘   transition)             (localSto
 - **Focus**: a row that changes section is a new element, so focus moves to the same button in its new place, or to the list if the row is gone.
 - **Responsive**: one column at every width. Editing opens a side panel from `lg:` up and a bottom sheet below. Add is icon-only below `sm:`. Tap targets are at least 44px.
 - **Theme**: `components/nightwire/theme.module.css` redefines Trail's colour tokens inside the prototype only. The accent, yellow as shipped, is always a fill under dark text; lines and focus turn to dark violet in light mode, where yellow would be too faint.
-- **Look**: Nightwire Tuner can change the theme's values. The saved look (`trail:nightwire:look`) is read on mount, so a changed look replaces the shipped one just after the page appears.
+- **Look**: Nightwire Tuner can change the theme's values and each component's shape and size. The saved look (`trail:nightwire:look`) is read on mount, so a changed look replaces the shipped one just after the page appears.
 - **Control panel**: none here; the design values are tuned in Nightwire Tuner.
 
 ## API
@@ -89,5 +89,5 @@ nightwire/
 └─ undo-toast.tsx
 
 components/nightwire/   shared with Nightwire Tuner: theme, look, fonts, types,
-                        dates, week strip, project filter, task row, choice
+                        dates, week strip, project filter, task row, choice, button, text field
 ```

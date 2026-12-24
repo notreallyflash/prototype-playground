@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { KitButton } from "@/components/nightwire/kit-button";
+import { KitField } from "@/components/nightwire/kit-field";
 import { Label } from "@/components/ui/label";
 import { Choice } from "@/components/nightwire/choice";
 import { PRIORITY_LABELS, STATUS_LABELS } from "@/components/nightwire/labels";
@@ -39,14 +39,13 @@ export function TaskForm({ task, projects, onSave, onDelete }: TaskFormProps) {
     <form onSubmit={submit} className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <Label htmlFor="nightwire-title" className="font-bold">Title</Label>
-        <Input
+        <KitField
           id="nightwire-title"
           value={title}
           maxLength={TITLE_MAX}
           onChange={(event) => setTitle(event.target.value)}
           aria-invalid={!title.trim() || undefined}
           aria-describedby={title.trim() ? undefined : "nightwire-title-error"}
-          className="h-11 px-3"
         />
         {!title.trim() && <p id="nightwire-title-error" className="text-sm text-destructive">Give the task a title to save it.</p>}
       </div>
@@ -55,11 +54,11 @@ export function TaskForm({ task, projects, onSave, onDelete }: TaskFormProps) {
       <div className="grid grid-cols-2 gap-3">
         <div className="flex min-w-0 flex-col gap-2">
           <Label htmlFor="nightwire-due" className="font-bold">Due</Label>
-          <Input id="nightwire-due" type="date" value={due} onChange={(event) => setDue(event.target.value)} className="h-11 px-3" />
+          <KitField id="nightwire-due" type="date" value={due} onChange={(event) => setDue(event.target.value)} />
         </div>
         <div className="flex min-w-0 flex-col gap-2">
           <Label htmlFor="nightwire-project" className="font-bold">Project</Label>
-          <Input
+          <KitField
             id="nightwire-project"
             value={project}
             maxLength={25}
@@ -67,8 +66,7 @@ export function TaskForm({ task, projects, onSave, onDelete }: TaskFormProps) {
             autoCapitalize="none"
             autoComplete="off"
             onChange={(event) => setProject(event.target.value)}
-            className="h-11 px-3"
-          />
+            />
           <datalist id="nightwire-projects">
             {projects.map((name) => <option key={name} value={name} />)}
           </datalist>
@@ -85,8 +83,8 @@ export function TaskForm({ task, projects, onSave, onDelete }: TaskFormProps) {
         />
       </div>
       <div className="flex gap-2">
-        <Button type="submit" disabled={!title.trim()} className="h-12 flex-1 text-base font-bold">Save</Button>
-        <Button variant="destructive" className="h-12 px-5 text-base" onClick={onDelete}>Delete</Button>
+        <KitButton type="submit" disabled={!title.trim()} className="flex-1">Save</KitButton>
+        <KitButton tone="danger" onClick={onDelete}>Delete</KitButton>
       </div>
     </form>
   );

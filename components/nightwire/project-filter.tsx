@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils";
+import { part } from "./part";
 
 type ProjectFilterProps = { projects: string[]; selected: string | null; onSelect: (project: string | null) => void };
 
@@ -12,11 +12,12 @@ export function ProjectFilter({ projects, selected, onSelect }: ProjectFilterPro
           type="button"
           aria-pressed={selected === project}
           onClick={() => onSelect(project)}
-          className={cn(
-            "min-h-11 min-w-11 max-w-full truncate rounded-lg border px-3 text-sm transition-colors duration-200",
+          {...part(
+            "chip",
+            "min-w-11 max-w-full truncate text-sm transition-colors duration-200 [--fill:var(--surface)]",
             selected === project
-              ? "border-signal shadow-[inset_0_0_0_1px_var(--signal)]"
-              : "text-muted-foreground hover:bg-card hover:text-foreground active:bg-card active:text-foreground",
+              ? "[--line-width:2px] [--line:var(--signal)]"
+              : "text-muted-foreground [--line:var(--border)] hover:text-foreground hover:[--fill:var(--card)] active:text-foreground active:[--fill:var(--card)]",
           )}
         >
           {project === null ? "All" : `#${project}`}
