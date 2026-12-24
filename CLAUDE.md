@@ -364,3 +364,4 @@ Add these only when a prototype needs them, installed at the repo root:
 - Two new prototypes on one branch each lack a number until finished. A command that refuses to number one while another is unnumbered deadlocks; `npm run finish` numbers its own and reports the other.
 - `clip-path` on a control also clips its focus outline. Draw the shape on a layer behind the content instead (`.part` in `components/nightwire/theme.module.css`), and give a sloping outline more inset than a straight one, or it looks too thin.
 - A check that expects one gallery card for a search breaks when a new prototype also matches ("tune" found Motion Tuner and Nightwire Tuner). Check which card was found, by its address, not how many.
+- Changing a pull request's base doesn't rerun CI: the workflow starts on new commits only. After a stacked PR is pointed at `main`, its green check is from before; push a commit, or close and reopen the PR, and wait for the new run.

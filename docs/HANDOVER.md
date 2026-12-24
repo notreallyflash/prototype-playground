@@ -6,14 +6,14 @@ The state of Trail on **23 December 2026**, on `main` after PR #19 (the final co
 
 ## 1. What Trail is now
 
-A local Next.js app that holds small, self-contained prototypes, built by coding agents under [CLAUDE.md](../CLAUDE.md) and shown in a gallery. Four prototypes are on `main`. The last two were added on 24 December 2026, after the state this document describes (PRs #25 and #26), so the verification results and limits below don't cover them:
+A local Next.js app that holds small, self-contained prototypes, built by coding agents under [CLAUDE.md](../CLAUDE.md) and shown in a gallery. Four prototypes are on `main`. The last two were added on 24 December 2026 (PRs #25 and #26) and Nightwire was then reworked (PR #27: tasks, edits and looks are no longer lost; PR #28: the daily flow; C-21, C-22). All of that came after the state this document describes, so the verification results and limits below don't cover them:
 
 | № | Prototype | What it shows | Docs |
 |---|---|---|---|
 | 001 | **Motion Tuner** | A client-only tool with a shared control panel (presets, sliders, Reset, Randomize, saved settings) | [HOW_IT_WORKS](../app/prototypes/motion-tuner/HOW_IT_WORKS.md) |
 | 002 | **Stockroom** | An API-backed operations app: products, movements, stocktakes, conflicts, catalogue, on shared demo data | [HOW_IT_WORKS](../app/prototypes/stockroom/HOW_IT_WORKS.md) |
-| 003 | **Nightwire** | A task manager with its own scoped look, saved in the browser: one-line entry, a seven-day load strip, undo | [HOW_IT_WORKS](../app/prototypes/nightwire/HOW_IT_WORKS.md) |
-| 004 | **Nightwire Tuner** | An editor for Nightwire's design system, on its real components: colours, typeface, and each component's shape and size (C-20) | [HOW_IT_WORKS](../app/prototypes/nightwire-tuner/HOW_IT_WORKS.md) |
+| 003 | **Nightwire** | A task manager with its own scoped look, saved in the browser: one-line entry that applies clear dates and offers doubtful ones, late tasks first with quick rescheduling, search, a seven-day load strip, undo | [HOW_IT_WORKS](../app/prototypes/nightwire/HOW_IT_WORKS.md) |
+| 004 | **Nightwire Tuner** | An editor for Nightwire's design system, on its real components: colours, typeface, and each component's shape and size, with undo for whole looks (C-20) | [HOW_IT_WORKS](../app/prototypes/nightwire-tuner/HOW_IT_WORKS.md) |
 
 All are private. Nothing is public (`/p/…`) and nothing is hosted.
 
