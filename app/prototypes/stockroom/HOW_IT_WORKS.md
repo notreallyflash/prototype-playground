@@ -17,9 +17,11 @@ The data is a **shared demo**: one in-memory data set on the server, the same fo
    │  applyQuery (query.mjs)                             │
    │                                                     ▼
    ├─ Overview, Toolbar, ProductTable/Cards        app/api/stockroom/**/route.ts
-   ├─ ProductSheet ─ RecordForm (record.mjs)         apiAccessDenied() / apiWriteDenied(request)
-   │               └ ProductForm                         │
-   ├─ CategoriesSheet                                    ▼
+   ├─ ProductSheet ── useProduct()                   apiAccessDenied() / apiWriteDenied(request)
+   │   ├ RecordForm (record.mjs)                         │
+   │   └ ProductForm                                     ▼
+   ├─ CategoriesSheet
+   │    └─ the forms ⇄ draft-store.ts ⇄ sessionStorage
    └─ DataNotice (reset)                           server/index.ts (server-only)
                                                      JSON only (415), ≤ 16 KB (413), 400 on bad JSON,
    ToastProvider (role="status")                     private, no-store; 500 → "internal"
@@ -31,7 +33,8 @@ The data is a **shared demo**: one in-memory data set on the server, the same fo
                                                          ▼
                                                    server/store.mjs: one store on globalThis
                                                      products, categories, movements,
-                                                     versions, remembered request ids
+                                                     versions, the data set's id,
+                                                     remembered request ids
 
  Server only: stock.mjs (level = Σ movements; usage, days left, status, suggested
  reorder, 30-day series, overview) and seed.mjs (the deterministic demo data).
@@ -41,7 +44,7 @@ The data is a **shared demo**: one in-memory data set on the server, the same fo
 ```
 
 ## Frontend
-- **Data**: `useStock()` loads `GET /api/stockroom/products` (products with their derived figures, categories with counts, the overview) and reloads after every change. A product's sheet loads `GET /products/:id` (90 days of movements, newest first, and the 30-day series).
+- **Data**: `useStock()` loads `GET /api/stockroom/products` (products with their derived figures, categories with counts, the overview) and reloads after every change. A product's sheet loads `GET /products/:id` (90 days of movements, newest first, and the 30-day series) through `useProduct()`, which keeps only the newest answer for the product that is open now: a late one never shows under another product. If a refresh fails, what was loaded stays, marked as possibly out of date. A product found newer than the list reloads the list.
 - **Rules**: everything about stock lives in plain JavaScript modules with checked JSDoc, unit-tested on Node 20.11. The server computes every figure (`stock.mjs`) and sends it with each product; the browser filters and sorts with `query.mjs`, formats with `format.mjs` and builds record requests with `record.mjs`.
   - The level is the sum of a product's movements; nobody types a level in. A stocktake records the difference between the count and the level.
   - Daily usage is the last 30 days of shipments (orders and internal use), divided by 30. Days left is the level divided by that.
@@ -59,10 +62,19 @@ The data is a **shared demo**: one in-memory data set on the server, the same fo
   - Shows the level and status, days left, the suggested reorder, the reorder point, unit cost and value, a 30-day sparkline (SVG in ink, described in words for screen readers), the Record form and the history.
 - **Record form**:
   - Received / Shipped / Adjusted / Counted, with the reasons that fit each, a quantity, an optional note and a live result line ("Level 17 → 41", "Counted 14: −3 (stocktake)").
-  - One request id per attempt, so a double tap or a retry after a network error is recorded once.
+  - One request id per intended entry (see Retries).
   - A count carries the product's version. If stock moved since the sheet opened, the count is refused; Review reloads the product and keeps the number typed.
   - Shipping more than is on hand is refused on the field ("Only 9 on hand.").
   - New history rows open their height.
+- **Retries**: when no answer comes (or none within 15 seconds) the change may or may not have been saved, and the browser can't tell.
+  - The form says so and keeps the request id until an answer settles it, even if the entry is edited, the sheet closed or the page reloaded in between.
+  - Pressing Record again is then safe. If the first one was saved, the server returns it. If the entry has changed since, nothing more is recorded: the form says what was, and offers "Record this too" or "Discard it".
+  - Adding a product or a category works the same way. An edit that is already in place succeeds instead of conflicting with itself.
+- **Unsaved input**: what is typed is a draft in `draft-store.ts`, outside the forms, mirrored to `sessionStorage` (this tab only).
+  - Escape, Back, Close, the backdrop, a failed refresh, a reload and signing in again all keep it. Reopening shows it as "Kept from earlier"; Cancel, Clear and Discard are the ways to drop it.
+  - Fields are read-only while saving. If the sheet was closed meanwhile, a toast reports a failure.
+- **After a reset**: product ids start again, so an id can become another product. Every write names the data set it was made for and is refused if that is gone. The entry stays on screen; the current product then shows it as typed before the reset, with "Use it here" only if the SKU is the same.
+- **Focus**: stays on Record after recording, moves to Name on Edit and back to Edit after Save or Cancel, and the same for renaming a category.
 - **Catalogue (W6)**:
   - Add product (in the toolbar, icon-only below `sm:`, and in the empty state) and Edit (in the sheet) share `ProductForm`.
   - Pounds and pence are parsed to integer pence. An optional opening level is recorded as a delivery. The server's duplicate-SKU message appears on the SKU field.
@@ -70,28 +82,31 @@ The data is a **shared demo**: one in-memory data set on the server, the same fo
   - Categories open from "Manage categories…" at the foot of the category select: product counts, rename in place (version-checked) and add. Nothing can be deleted in v1.
 - **Reset (W9)**: "Reset demo data", beside the data notice, opens an inline confirm that animates its height. Reset restores the seed for everyone.
 - **Feedback**:
-  - A toast in a polite live region confirms each change (`toast.tsx`, `role="status"`, about 40 lines, no dependency).
+  - A toast in a polite live region confirms each change (`toast.tsx`, `role="status"`, about 40 lines, no dependency). It sits above the bottom sheet on a phone and bottom left from `lg:`, and never takes a press, so it can't cover a button.
+  - A failure message scrolls into view.
   - Validation errors are inline with `aria-invalid` and `aria-describedby`, and the first invalid field takes focus.
   - Buttons say Saving… and can't send twice.
 - **Responsive**: `max-w-5xl`, no horizontal scrolling at 375px, every target at least 44px, both themes through tokens. With reduced motion, view transitions, sheet transitions and height animations are off.
 
 ## API
 Everything is under `/api/stockroom`, in JSON, with `Cache-Control: private, no-store`.
-- Success is `{ "data": … }`. Failure is `{ "error": { "code", "message", "fields"?, "current"?, "level"? } }`.
+- Success is `{ "data": … }`. Failure is `{ "error": { "code", "message", "fields"?, "current"?, "level"?, "movement"? } }`.
 - Every handler checks access itself: reads start with `apiAccessDenied()`, writes with `apiWriteDenied(request)` (the exact `TRAIL_ORIGIN`, then the session; D-21).
+- Every write except a reset needs the `dataSetId` that the reads return: 400 without it, 409 `data_reset` once the data has been reset.
+- `requestId` (8–64 letters, digits or hyphens) identifies one intended operation. The same id and content again returns the first result with 200; the same id with other content is 409 `already_recorded`. A count's `version` isn't part of its content.
 - Writes must be `application/json` (415 otherwise) and at most 16 KB (413).
 
 | Method and path | Body | Success | Errors |
 |---|---|---|---|
-| `GET /products` | – | `{ products, categories, overview, seededAt }` | 401 |
-| `POST /products` | `{ sku, name, categoryId, unit, unitCost, reorderPoint, openingLevel? }` | 201 product | 400 `validation_failed`, 404 `category_not_found`, 409 `duplicate_sku`, 503 `demo_full` |
-| `GET /products/:id` | – | `{ product, movements, series }` | 404 |
-| `PATCH /products/:id` | any product fields + `version` | 200 product | 400, 404, 409 `version_conflict` (with `current`), 409 `duplicate_sku` |
-| `POST /products/:id/movements` | `{ requestId, type, reason, quantity?, countedLevel?, version?, note? }` | 201 `{ movement, product }`; 200 with `replayed: true` for a request id already recorded | 400, 404, 409 `insufficient_stock` (with `level`), 409 `version_conflict` (stocktake), 503 `demo_full` |
+| `GET /products` | – | `{ products, categories, overview, seededAt, dataSetId }` | 401 |
+| `POST /products` | `{ dataSetId, requestId, sku, name, categoryId, unit, unitCost, reorderPoint, openingLevel? }` | 201 product | 400 `validation_failed`, 404 `category_not_found`, 409 `duplicate_sku` / `already_recorded` / `data_reset`, 503 `demo_full` |
+| `GET /products/:id` | – | `{ product, movements, series, dataSetId }` | 404 |
+| `PATCH /products/:id` | any product fields + `version`, `dataSetId` | 200 product | 400, 404, 409 `version_conflict` (with `current`), 409 `duplicate_sku` / `data_reset` |
+| `POST /products/:id/movements` | `{ dataSetId, requestId, type, reason, quantity?, countedLevel?, version?, note? }` | 201 `{ movement, product }`; 200 with `replayed: true` for a request id already recorded | 400, 404, 409 `insufficient_stock` (with `level`), 409 `version_conflict` (stocktake), 409 `already_recorded` (with `movement`, `current`), 409 `data_reset`, 503 `demo_full` |
 | `GET /categories` | – | categories with product counts | 401 |
-| `POST /categories` | `{ name }` | 201 category | 400, 409 `duplicate_category` |
-| `PATCH /categories/:id` | `{ name, version }` | 200 category | 400, 404, 409 `version_conflict` / `duplicate_category` |
-| `POST /reset` | `{}` | `{ resetAt }` | – |
+| `POST /categories` | `{ dataSetId, requestId, name }` | 201 category | 400, 409 `duplicate_category` / `already_recorded` / `data_reset`, 503 `demo_full` |
+| `PATCH /categories/:id` | `{ dataSetId, name, version }` | 200 category | 400, 404, 409 `version_conflict` / `duplicate_category` / `data_reset` |
+| `POST /reset` | `{ dataSetId? }` | `{ reset, resetAt, dataSetId }`; `reset` is false if that data was already reset | – |
 
 Units and quantities:
 - Units are `each`, `box`, `pack`, `kg`, `litre` or `metre`; money is integer pence.
@@ -99,7 +114,7 @@ Units and quantities:
 - Adjusted takes a signed quantity: damaged and lost remove, found adds, a correction goes either way.
 - A stocktake sends `countedLevel` and `version` instead of a quantity.
 
-The store holds at most 20,000 movements, then answers `demo_full` until a reset. It remembers the last 500 request ids.
+The store holds at most 20,000 movements, 1,000 products and 100 categories, then answers `demo_full` until a reset. It remembers every request id until then. A restart is also a reset: it can't tell whether an unanswered entry from before was saved, but that data is gone either way.
 
 ## AI Usage
 None.
@@ -107,7 +122,7 @@ None.
 ## Key Dependencies
 - Next.js route handlers and `server-only`. No database and no new packages.
 - Shared: `components/ui/button`, `input`, `label`, `sheet`; `lib/access/server.ts` (`apiAccessDenied`, `apiWriteDenied`).
-- Browser APIs: View Transitions (with a fallback), `matchMedia`, the History API.
+- Browser APIs: View Transitions (with a fallback), `matchMedia`, the History API, `sessionStorage`.
 
 ## Component Tree
 ```
@@ -122,6 +137,7 @@ StockroomPage (page.tsx, server: checks access, passes PrototypeHeader)
             ├─ LoadError | SignedOut | ListSkeleton | EmptyState | ProductTable (md:) + ProductCards
             │  └─ StatusMark
             ├─ ProductSheet (Panel)
+            │  ├─ LeftoverEntries (typed before a reset)
             │  ├─ StatusMark, Sparkline
             │  ├─ RecordForm | ProductForm (Edit)
             │  └─ History
@@ -130,12 +146,12 @@ StockroomPage (page.tsx, server: checks access, passes PrototypeHeader)
 ```
 
 ## Error Handling
-- **Signed out** (401 from any call): the list shows a Sign in link to `/login?next=/prototypes/stockroom`; the record and product forms show the same link and keep what was typed.
+- **Signed out** (401 from any call): the list and the forms show a Sign in link that returns to the same filters and product; what was typed is still there.
 - **Load errors**: the list shows "Couldn't load stock." with Try again. The sheet shows the error with Try again, or "That product doesn't exist" after a reset.
 - **Conflicts** (409 `version_conflict`): the form says what changed and offers Review; nothing is overwritten unseen.
 - **Insufficient stock**: shown inline on the quantity, with the level on hand.
 - **Interrupted view transitions**: fast typing starts a new transition before the last one ends, and the browser skips the older one. That rejection (`AbortError`, or `InvalidStateError` for a hidden tab) is ignored. The list update itself always runs, and any other error still surfaces.
-- **Network failures**: reported in the form ("Couldn't reach Trail…"). The same request id is reused on retry, so nothing is recorded twice.
+- **Network failures**: reported in the form ("Couldn't reach Trail…"). The same request id is reused on retry, so nothing is recorded twice (see Retries).
 - **Plain-HTTP LAN addresses** (`npm run start:lan`, a phone on a trusted network): the browser treats the page as an insecure context and leaves out `crypto.randomUUID`. `request-id.mjs` then builds the same kind of id, a version-4 UUID, from `crypto.getRandomValues`, which works everywhere. It never uses `Math.random`: an id that repeats would replay someone else's movement.
 - **Server**: every handler runs inside `server/index.ts`, which turns an unexpected exception into 500 `internal` without details. Validation returns field messages, which the forms show as they are.
 
@@ -146,6 +162,7 @@ StockroomPage (page.tsx, server: checks access, passes PrototypeHeader)
   - W1–W9 at 375 and 1280 in both themes;
   - the status display and its contrast;
   - the loading, error, empty, signed-out and saving states, forced with `page.route()`.
+- `scripts/lib/stockroom-reliability-checks.mjs`, also part of `check:ui`: lost answers and retries, late answers when switching products, resets, kept input, focus by keyboard, and the toast at 320, 375 and 1280.
 - `npm run check:ui` also runs `scripts/lib/lan-checks.mjs`: Stockroom on a non-loopback HTTP address (a second server on this computer; the browser resolves a private address to it), where `crypto.randomUUID` is missing. A delivery whose answer is lost is retried with the same id and counts once; a shipment and a stocktake are recorded.
 
 ## File Structure
@@ -161,16 +178,20 @@ stockroom/
 ├─ query.mjs              list query: parse, URL, filter, sort
 ├─ format.mjs             en-GB money, dates, quantities; pounds → pence
 ├─ record.mjs             the record form's rules: reasons, preview, request, confirmation
-├─ request-id.mjs         a random UUID per attempt, with or without crypto.randomUUID
+├─ drafts.mjs, .d.mts     unsaved input as plain data: reading back, comparing, describing
+├─ request-id.mjs         a random UUID per intended operation, with or without crypto.randomUUID
 ├─ *.test.mjs             unit tests for the above
 ├─ api-client.ts          typed fetch wrapper: { ok, data } | { ok: false, error }
 ├─ use-stock.ts           loads the list
+├─ use-product.ts         loads the open product, ignoring late answers
+├─ draft-store.ts         holds the drafts, mirrored to sessionStorage
 ├─ use-list-query.ts      list state ⇄ URL; opens and closes the product sheet
 ├─ use-media-query.ts
 ├─ stockroom.tsx          state owner and layout
 ├─ overview.tsx, toolbar.tsx, product-table.tsx, status.tsx, states.tsx
 ├─ panel.tsx              side panel from lg:, bottom sheet below
 ├─ product-sheet.tsx, record-form.tsx, history.tsx, sparkline.tsx
+├─ form-problem.tsx, leftover-entries.tsx
 ├─ product-form.tsx, categories-sheet.tsx, data-notice.tsx, toast.tsx
 └─ server/                imported only by app/api/stockroom/** (an ESLint rule enforces it)
    ├─ index.ts            server-only entry: request checks, JSON, no-store, 500s

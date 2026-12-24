@@ -3,7 +3,7 @@
 // what each choice sends, the live preview line, and the confirmation.
 /** @import { AdjustedReason, Movement, Reason, ReceivedReason, ShippedReason, Unit } from "./types.mjs" */
 import { LIMITS, REASONS } from "./data.mjs";
-import { formatNumber, formatQuantity } from "./format.mjs";
+import { formatNumber, formatQuantity, parseWhole } from "./format.mjs";
 
 /** @typedef {"received" | "shipped" | "adjusted" | "counted"} RecordKind */
 /**
@@ -36,11 +36,8 @@ export function emptyForm(kind = "received") {
  * @param {RecordForm} form
  */
 export function amountOf(form) {
-  const text = form.amount.trim();
-  if (!/^\d{1,6}$/.test(text)) return null;
-  const n = Number(text);
-  if (n > LIMITS.maxQuantity || (form.kind !== "counted" && n === 0)) return null;
-  return n;
+  const n = parseWhole(form.amount, form.kind === "counted" ? LIMITS.maxCount : LIMITS.maxQuantity);
+  return form.kind !== "counted" && n === 0 ? null : n;
 }
 
 /**

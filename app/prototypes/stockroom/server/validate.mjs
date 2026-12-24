@@ -30,6 +30,17 @@ function refuseUnknown(body, allowed, fields) {
  */
 const isIntegerIn = (value, min, max) => typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
 
+/**
+ * The id a client gives one intended operation, so a retry is recognised.
+ * @param {unknown} value
+ * @param {Fields} fields
+ */
+function requestIdOf(value, fields) {
+  if (typeof value === "string" && /^[A-Za-z0-9-]{8,64}$/.test(value)) return value;
+  fields.requestId = "A request id is required.";
+  return "";
+}
+
 /** @param {unknown} value */
 const isVersion = (value) => isIntegerIn(value, 1, Number.MAX_SAFE_INTEGER);
 
@@ -96,13 +107,14 @@ function productFields(body, fields, partial) {
 /**
  * POST /products
  * @param {unknown} body
- * @returns {Result<ProductFields & { openingLevel: number }>}
+ * @returns {Result<ProductFields & { openingLevel: number, requestId: string }>}
  */
 export function validateNewProduct(body) {
   if (!isObject(body)) return { ok: false, fields: { body: "Send a JSON object." } };
   /** @type {Fields} */
   const fields = {};
-  refuseUnknown(body, [...PRODUCT_KEYS, "openingLevel"], fields);
+  refuseUnknown(body, [...PRODUCT_KEYS, "openingLevel", "requestId"], fields);
+  const requestId = requestIdOf(body.requestId, fields);
   const value = productFields(body, fields, false);
   let openingLevel = 0;
   if (body.openingLevel !== undefined) {
@@ -110,7 +122,7 @@ export function validateNewProduct(body) {
     else openingLevel = /** @type {number} */ (body.openingLevel);
   }
   if (Object.keys(fields).length > 0) return { ok: false, fields };
-  return { ok: true, value: { .../** @type {ProductFields} */ (value), openingLevel } };
+  return { ok: true, value: { .../** @type {ProductFields} */ (value), openingLevel, requestId } };
 }
 
 /**
@@ -148,8 +160,7 @@ export function validateMovement(body) {
   const fields = {};
   const stocktake = body.reason === "stocktake";
   refuseUnknown(body, stocktake ? ["requestId", "type", "reason", "countedLevel", "note", "version"] : ["requestId", "type", "reason", "quantity", "note", "version"], fields);
-  const requestId = typeof body.requestId === "string" && /^[A-Za-z0-9-]{8,64}$/.test(body.requestId) ? body.requestId : "";
-  if (!requestId) fields.requestId = "A request id is required.";
+  const requestId = requestIdOf(body.requestId, fields);
   const type = /** @type {MovementType | undefined} */ (["received", "shipped", "adjusted"].find((t) => t === body.type));
   if (!type) fields.type = "Choose received, shipped or adjusted.";
   const reason = type ? /** @type {readonly Reason[]} */ (REASONS[type]).find((r) => r === body.reason) : undefined;
@@ -158,7 +169,7 @@ export function validateMovement(body) {
   /** @type {number | undefined} */
   let countedLevel;
   if (stocktake) {
-    if (!isIntegerIn(body.countedLevel, 0, LIMITS.maxQuantity)) fields.countedLevel = "Enter the number counted.";
+    if (!isIntegerIn(body.countedLevel, 0, LIMITS.maxCount)) fields.countedLevel = "Enter the number counted.";
     else countedLevel = /** @type {number} */ (body.countedLevel);
     if (!isVersion(body.version)) fields.version = "A stocktake needs the version it was counted against.";
   } else if (type === "adjusted") {
@@ -191,18 +202,19 @@ export function validateMovement(body) {
 }
 
 /**
- * POST /categories (partial: false) and PATCH /categories/{id} (with version).
+ * POST /categories (with a request id) and PATCH /categories/{id} (with version).
  * @param {unknown} body
  * @param {{ edit: boolean }} options
- * @returns {Result<{ name: string, version?: number }>}
+ * @returns {Result<{ name: string, version: number, requestId: string }>}
  */
 export function validateCategory(body, { edit }) {
   if (!isObject(body)) return { ok: false, fields: { body: "Send a JSON object." } };
   /** @type {Fields} */
   const fields = {};
-  refuseUnknown(body, edit ? ["name", "version"] : ["name"], fields);
+  refuseUnknown(body, edit ? ["name", "version"] : ["name", "requestId"], fields);
   const name = text(body.name, "Name", LIMITS.categoryNameLength, fields, "name");
+  const requestId = edit ? "" : requestIdOf(body.requestId, fields);
   if (edit && !isVersion(body.version)) fields.version = "Version is required.";
   if (Object.keys(fields).length > 0) return { ok: false, fields };
-  return { ok: true, value: edit ? { name, version: /** @type {number} */ (body.version) } : { name } };
+  return { ok: true, value: { name, version: edit ? /** @type {number} */ (body.version) : 0, requestId } };
 }

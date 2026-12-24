@@ -1,0 +1,610 @@
+// Stockroom's reliability checks for check:ui: answers that never arrive,
+// arrive late or arrive after a reset, and input that must survive them.
+// Each group starts from a reset. scripts/lib/stockroom-checks.mjs runs them.
+//
+// A "lost answer" lets the server save the change and then drops its reply,
+// which is the case a retry can get wrong: the browser can't tell it from a
+// request that never arrived.
+const API = "/api/stockroom";
+const MOBILE = { width: 375, height: 740 };
+const DESKTOP = { width: 1280, height: 800 };
+
+const settles = (promise) => promise.then(() => true, () => false);
+
+/** Sends `method` requests for `path` to the server and drops the next `times` answers. */
+async function loseAnswers(page, path, { method = "POST", times = 1, arrive = true } = {}) {
+  const seen = { saved: 0, ids: [] };
+  const handler = async (route) => {
+    if (route.request().method() !== method || seen.ids.length >= times) return route.fallback();
+    seen.ids.push(route.request().postDataJSON()?.requestId ?? null);
+    if (arrive && (await route.fetch()).ok()) seen.saved++;
+    await route.abort("failed");
+  };
+  await page.route(`**${API}${path}`, handler);
+  return seen;
+}
+
+/** Holds requests for `path` until released. */
+async function hold(page, path, method) {
+  let release;
+  let arrived;
+  const gate = new Promise((r) => (release = r));
+  const started = new Promise((r) => (arrived = r));
+  const handler = async (route) => {
+    if (route.request().method() !== method) return route.fallback();
+    arrived();
+    // The answer is the server's from now; only its delivery is late.
+    const response = await route.fetch();
+    await gate;
+    await route.fulfill({ response }).catch(() => {});
+  };
+  await page.route(`**${API}${path}`, handler);
+  return { started, release: async () => (release(), page.unroute(`**${API}${path}`, handler)) };
+}
+
+/** What the checks do on a page, by accessible name. */
+function driver(page, url) {
+  const sheet = page.getByRole("dialog");
+  const active = () => page.evaluate(() => (document.activeElement?.getAttribute("aria-label") || document.activeElement?.labels?.[0]?.textContent || document.activeElement?.textContent || document.activeElement?.tagName || "").trim().slice(0, 40));
+  return {
+    sheet,
+    active,
+    button: (name) => sheet.getByRole("button", { name, exact: true }),
+    alert: (text) => sheet.getByRole("alert").filter({ hasText: text }),
+    note: (text) => sheet.getByRole("note").filter({ hasText: text }),
+    amount: (label = "Quantity received") => sheet.getByLabel(label),
+    level: async () => Number((await sheet.locator(".text-4xl").innerText()).replace(/\D/g, "")),
+    levelIs: (n) => settles(sheet.locator(".text-4xl", { hasText: new RegExp(`^${n.toLocaleString("en-GB")}\\b`) }).waitFor({ timeout: 5000 })),
+    toast: (text) => settles(page.locator("[data-toast]", { hasText: text }).waitFor({ timeout: 5000 })),
+    /** By its address: a new page, as from a link. */
+    visit: async (id) => {
+      await page.goto(`${url}/prototypes/stockroom${id ? `?product=${id}` : ""}`);
+      await page.locator("main p[aria-live]").first().waitFor();
+      if (id) await sheet.getByRole("heading", { name: "History" }).or(sheet.getByRole("heading", { name: "Edit product" })).waitFor();
+    },
+    /** From the list, so closing returns to it. */
+    pick: async (id) => {
+      await page.locator(`main a[href*="product=${id}"]`).filter({ visible: true }).first().click();
+      await sheet.waitFor();
+    },
+    loaded: () => sheet.locator(".text-4xl").waitFor(),
+    close: async (how = "Escape") => {
+      if (how === "Escape") await page.keyboard.press("Escape");
+      else if (how === "Back") await page.goBack();
+      else if (how === "Close") await sheet.getByRole("button", { name: "Close" }).click();
+      else await page.mouse.click(100, 20); // the backdrop, above the bottom sheet
+      await sheet.waitFor({ state: "hidden" });
+    },
+    focusBecomes: (name) =>
+      settles(page.waitForFunction((n) => (document.activeElement?.getAttribute("aria-label") || document.activeElement?.labels?.[0]?.textContent || document.activeElement?.textContent || "").trim() === n, name, { timeout: 3000 })),
+  };
+}
+
+/** Someone else, using the API directly. */
+function someoneElse(call) {
+  const data = async () => (await call(`${API}/products`)).json.data;
+  const post = async (path, body) => call(`${API}${path}`, { method: "POST", body: { dataSetId: (await data()).dataSetId, requestId: crypto.randomUUID(), ...body } });
+  return {
+    reset: () => call(`${API}/reset`, { method: "POST", body: {} }),
+    data,
+    product: async (id) => (await call(`${API}/products/${id}`)).json.data,
+    receive: (id, quantity) => post(`/products/${id}/movements`, { type: "received", reason: "delivery", quantity }),
+    ship: (id, quantity) => post(`/products/${id}/movements`, { type: "shipped", reason: "order", quantity }),
+    add: async (name, sku, openingLevel = 10) => (await post("/products", { name, sku, categoryId: "c_01", unit: "each", unitCost: 100, reorderPoint: 1, openingLevel })).json.data,
+    edit: async (id, changes) => call(`${API}/products/${id}`, { method: "PATCH", body: { dataSetId: (await data()).dataSetId, version: (await call(`${API}/products/${id}`)).json.data.product.version, ...changes } }),
+  };
+}
+
+/** A change saved by the server whose answer is lost is never saved twice. */
+async function lostAnswerChecks(open, other, check) {
+  const say = (text) => `stockroom retry: ${text}`;
+  await open(MOBILE, async (page, d) => {
+    await d.visit("p_001");
+    const start = await d.level();
+    const lost = await loseAnswers(page, "/products/p_001/movements");
+    await d.amount().fill("24");
+    await d.button("Record").click();
+    const told = await settles(d.alert("It may have been recorded").waitFor({ timeout: 5000 }));
+    check(say("a lost answer says it may have been recorded"), told && lost.saved === 1);
+    const seen = await d.alert("It may have been recorded").evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) && r.bottom <= innerHeight;
+    });
+    check(say("on a phone, the message is in view"), seen);
+    await d.sheet.getByLabel("Note").fill("PO-4117");
+    await d.button("Record").click();
+    const already = d.alert("Already recorded: Received 24");
+    check(say("the entry edited before the retry is not recorded again, and the page says so"), (await settles(already.waitFor({ timeout: 5000 }))) && (await d.levelIs(start + 24)) && (await other.product("p_001")).product.level === start + 24, `${start} → ${(await other.product("p_001")).product.level}`);
+    check(say("what was typed is still there"), (await d.amount().inputValue()) === "24" && (await d.sheet.getByLabel("Note").inputValue()) === "PO-4117");
+    await d.button("Record this too").click();
+    check(say("Record this too records the edited entry, once"), (await d.toast("Received 24")) && (await d.levelIs(start + 48)) && (await other.product("p_001")).product.level === start + 48);
+  });
+
+  await open(MOBILE, async (page, d) => {
+    for (const [id, how] of [["p_002", "closed and reopened"], ["p_003", "page reloaded"], ["p_004", "cleared and typed again"]]) {
+      await d.visit();
+      await d.pick(id);
+      await d.loaded();
+      const start = await d.level();
+      const lost = await loseAnswers(page, `/products/${id}/movements`);
+      await d.amount().fill("7");
+      await d.button("Record").click();
+      await d.alert("It may have been recorded").waitFor();
+      if (how === "closed and reopened") {
+        await d.close();
+        await d.pick(id);
+        await d.loaded();
+      } else if (how === "page reloaded") {
+        await page.reload();
+        await d.loaded();
+      } else {
+        await d.close();
+        await d.pick(id);
+        await d.note("Kept from earlier").waitFor();
+        await d.button("Clear").click();
+        await d.amount().fill("7");
+      }
+      const kept = await d.amount().inputValue();
+      await d.button("Record").click();
+      const ok = (await d.toast("Received 7")) && (await d.levelIs(start + 7));
+      const now = (await other.product(id)).product.level;
+      check(say(`${how}, then retried, a delivery counts once`), lost.saved === 1 && kept === "7" && ok && now === start + 7, `${start} → ${now}, kept "${kept}"`);
+    }
+  });
+
+  await open(MOBILE, async (page, d) => {
+    await d.visit("p_008");
+    const start = await d.level();
+    await loseAnswers(page, "/products/p_008/movements");
+    await d.amount().fill("7");
+    await d.button("Record").click();
+    await d.alert("It may have been recorded").waitFor();
+    let signedOut = true;
+    await page.route(`**${API}/products/p_008/movements`, (route) => (signedOut ? route.fulfill({ status: 401, contentType: "application/json", body: "{}" }) : route.fallback()));
+    await d.button("Record").click();
+    await d.alert("signed out").waitFor();
+    signedOut = false;
+    await d.visit("p_008");
+    await d.button("Clear").click();
+    await d.amount().fill("7");
+    await d.button("Record").click();
+    check(say("signed out on the retry, then signed in, it still counts once"), (await d.toast("Received 7")) && (await other.product("p_008")).product.level === start + 7);
+  });
+
+  await open(MOBILE, async (page, d) => {
+    await d.visit("p_005");
+    const start = await d.level();
+    const lost = await loseAnswers(page, "/products/p_005/movements", { arrive: false });
+    await d.amount().fill("5");
+    await d.button("Record").click();
+    await d.alert("It may have been recorded").waitFor();
+    await d.amount().fill("6");
+    await d.button("Record").click();
+    check(say("a request that never arrived is recorded on the retry, as edited"), lost.saved === 0 && (await d.toast("Received 6")) && (await other.product("p_005")).product.level === start + 6);
+  });
+
+  await open(MOBILE, async (page, d) => {
+    await page.clock.install();
+    await d.visit("p_006");
+    await page.route(`**${API}/products/p_006/movements`, () => {});
+    await d.amount().fill("2");
+    await d.button("Record").click();
+    await d.button("Saving…").waitFor();
+    await page.clock.runFor(16_000);
+    check(say("an answer that never comes stops waiting and says so"), await settles(d.alert("took too long").waitFor({ timeout: 5000 })));
+  });
+
+  await open(MOBILE, async (page, d) => {
+    await d.visit();
+    await page.getByRole("button", { name: "Add product" }).first().click();
+    const lost = await loseAnswers(page, "/products");
+    for (const [label, text] of [["Name", "Retry tape"], ["SKU", "RTY-1"], ["Unit cost (£)", "1.10"], ["Reorder point", "2"], ["Opening level", "8"]]) await d.sheet.getByLabel(label).fill(text);
+    await d.button("Add product").click();
+    await d.alert("It may have been saved").waitFor();
+    await d.button("Add product").click();
+    const added = await d.toast("Added Retry tape");
+    const same = (await other.data()).products.filter((p) => p.sku === "RTY-1");
+    check(say("a product is added once, and the retry isn't told its own SKU is taken"), lost.saved === 1 && added && same.length === 1 && same[0].level === 8, JSON.stringify(same.map((p) => p.level)));
+
+    await page.getByLabel("Category", { exact: true }).selectOption("__manage");
+    const lostCategory = await loseAnswers(page, "/categories");
+    await d.sheet.getByLabel("New category").fill("Garden");
+    await d.button("Add").click();
+    await d.sheet.getByText("It may have been added").waitFor();
+    await d.button("Add").click();
+    check(say("a category is added once"), lostCategory.saved === 1 && (await d.toast("Added Garden")) && (await other.data()).categories.filter((c) => c.name === "Garden").length === 1);
+    await d.close();
+
+    await d.pick("p_007");
+    await d.loaded();
+    await d.button("Edit").click();
+    const lostEdit = await loseAnswers(page, "/products/p_007", { method: "PATCH" });
+    await d.sheet.getByLabel("Name").fill("Renamed once");
+    await d.button("Save changes").click();
+    await d.alert("It may have been saved").waitFor();
+    await d.button("Save changes").click();
+    check(say("an edit isn't a conflict with itself"), lostEdit.saved === 1 && (await d.toast("Saved Renamed once")));
+  });
+}
+
+/** Answers for one product never show under another. */
+async function switchingChecks(open, other, check) {
+  const say = (text) => `stockroom switching: ${text}`;
+  const names = Object.fromEntries((await other.data()).products.map((p) => [p.id, p]));
+  const shows = async (page, d, id) => {
+    // Long enough for a late answer to land and be drawn.
+    await page.waitForTimeout(300);
+    const title = await d.sheet.getByRole("heading").first().innerText();
+    return title === names[id].name && (await d.level()) === names[id].level && (await d.sheet.locator("[aria-busy=true]").count()) === 0;
+  };
+
+  await open(DESKTOP, async (page, d) => {
+    await d.visit();
+    const slow = await hold(page, "/products/p_011", "GET");
+    await d.pick("p_011");
+    await slow.started;
+    await d.close();
+    await d.pick("p_012");
+    await d.loaded();
+    await slow.release();
+    check(say("a slow first load doesn't replace the next product"), await shows(page, d, "p_012"));
+  });
+
+  await open(DESKTOP, async (page, d) => {
+    await d.visit();
+    await d.pick("p_011");
+    await d.loaded();
+    const slow = await hold(page, "/products/p_011", "GET");
+    await d.amount().fill("3");
+    await d.button("Record").click();
+    await slow.started;
+    await d.close();
+    await d.pick("p_012");
+    await d.loaded();
+    await slow.release();
+    check(say("a slow refresh after recording doesn't replace the next product"), await shows(page, d, "p_012"));
+  });
+
+  await open(DESKTOP, async (page, d) => {
+    await d.visit();
+    await d.pick("p_013");
+    await d.loaded();
+    const slow = await hold(page, "/products/p_013/movements", "POST");
+    await d.amount().fill("3");
+    await d.button("Record").click();
+    await slow.started;
+    await d.close();
+    await d.pick("p_012");
+    await d.loaded();
+    await d.amount().fill("41");
+    await slow.release();
+    const told = await d.toast("Received 3");
+    check(say("a slow save reports its own product and leaves the next one alone"), told && (await shows(page, d, "p_012")) && (await d.amount().inputValue()) === "41");
+    await d.close();
+    await d.pick("p_013");
+    await d.loaded();
+    check(say("the saved entry isn't left in its form"), (await d.amount().inputValue()) === "" && (await d.level()) === names.p_013.level + 3);
+  });
+}
+
+/** After a reset, an id can be another product: nothing typed before lands on it. */
+async function resetChecks(open, other, check) {
+  const say = (text) => `stockroom reset: ${text}`;
+  await open(MOBILE, async (page, d) => {
+    const mine = await other.add("Mine", "MINE-1");
+    await d.visit(mine.id);
+    await d.amount().fill("50");
+    await other.reset();
+    const theirs = await other.add("Theirs", "THEIRS-1");
+    check(say("the new product has the old one's id and version (the case under test)"), theirs.id === mine.id && theirs.version === mine.version);
+    await d.button("Record").click();
+    const refused = await settles(d.alert("demo data was reset").waitFor({ timeout: 5000 }));
+    check(say("a delivery typed for the old product is refused, and kept"), refused && (await d.amount().inputValue()) === "50" && (await other.product(theirs.id)).product.level === 10);
+    await d.button("Show the current data").click();
+    await d.sheet.getByRole("heading", { name: "Theirs" }).waitFor();
+    const note = d.note("Typed for Mine before the demo data was reset: Received 50");
+    check(say("the current product shows, with the old entry named but not applied"), (await settles(note.waitFor({ timeout: 3000 }))) && (await d.amount().inputValue()) === "" && (await d.button("Use it here").count()) === 0);
+    check(say("focus moves to the form"), await d.focusBecomes("Quantity received"), await d.active());
+    await d.button("Discard").click();
+    check(say("Discard clears it"), await settles(note.waitFor({ state: "hidden", timeout: 3000 })));
+  });
+
+  await open(MOBILE, async (page, d) => {
+    await other.reset();
+    const mine = await other.add("Mine", "MINE-2");
+    await d.visit(mine.id);
+    await d.button("Edit").click();
+    await d.sheet.getByLabel("Name").fill("My new name");
+    await other.reset();
+    const theirs = await other.add("Theirs", "THEIRS-2");
+    await d.button("Save changes").click();
+    await d.alert("demo data was reset").waitFor();
+    await d.button("Review").click();
+    const note = await settles(d.note("for Mine: Name: My new name.").waitFor({ timeout: 5000 }));
+    check(say("an edit typed for the old product isn't applied, and is still shown"), note && (await d.sheet.getByLabel("Name").inputValue()) === "Theirs" && (await other.product(theirs.id)).product.name === "Theirs");
+  });
+
+  await open(MOBILE, async (page, d) => {
+    await d.visit("p_021");
+    const start = await d.level();
+    const lost = await loseAnswers(page, "/products/p_021/movements");
+    await d.amount().fill("9");
+    await d.button("Record").click();
+    await d.alert("It may have been recorded").waitFor();
+    await other.reset();
+    await d.button("Record").click();
+    await d.alert("demo data was reset").waitFor();
+    check(say("a retry from before the reset isn't recorded after it"), lost.saved === 1 && (await other.product("p_021")).product.level === start);
+    await d.button("Show the current data").click();
+    await d.button("Use it here").click();
+    check(say("for the same product, the entry can be used again"), (await d.amount().inputValue()) === "9");
+    await d.button("Record").click();
+    check(say("and is recorded once"), (await d.toast("Received 9")) && (await other.product("p_021")).product.level === start + 9);
+  });
+
+  await open(MOBILE, async (page, d) => {
+    await d.visit();
+    await other.reset();
+    await other.receive("p_022", 1);
+    const { version } = (await other.product("p_022")).product;
+    await page.getByRole("button", { name: "Reset demo data" }).click();
+    await page.getByRole("button", { name: "Reset", exact: true }).click();
+    check(say("pressed on an old page, it doesn't wipe what was done since"), (await d.toast("already been reset")) && (await other.product("p_022")).product.version === version);
+  });
+}
+
+/** Nothing typed is lost without the user choosing to. */
+async function inputChecks(open, other, check) {
+  const say = (text) => `stockroom input: ${text}`;
+  await open(MOBILE, async (page, d) => {
+    await d.visit();
+    for (const [i, how] of ["Escape", "Back", "Close", "the backdrop"].entries()) {
+      await d.pick("p_031");
+      await d.loaded();
+      const already = await d.amount().inputValue();
+      await d.amount().fill(`${i + 4}`);
+      await d.close(how);
+      check(say(`${how} keeps a typed quantity`), already === (i === 0 ? "" : `${i + 3}`), already);
+    }
+    await d.pick("p_032");
+    await d.loaded();
+    check(say("it belongs to its own product"), (await d.amount().inputValue()) === "");
+    await d.close();
+
+    await d.pick("p_033");
+    await d.loaded();
+    await d.button("Edit").click();
+    await d.sheet.getByLabel("Name").fill("Half typed");
+    await d.close();
+    await other.receive("p_033", 1);
+    await d.pick("p_033");
+    const back = await settles(d.note("Kept from earlier, not saved yet").waitFor({ timeout: 5000 }));
+    check(say("Escape keeps an edit, and the product opens on it"), back && (await d.sheet.getByLabel("Name").inputValue()) === "Half typed");
+    await d.button("Save changes").click();
+    check(say("someone's delivery meanwhile is no conflict with the edit"), await d.toast("Saved Half typed"));
+    await d.close();
+
+    await page.getByRole("button", { name: "Add product" }).first().click();
+    await d.sheet.getByLabel("Name").fill("New thing");
+    await d.close();
+    await page.getByRole("button", { name: "Add product" }).first().click();
+    check(say("Escape keeps a new product"), (await d.sheet.getByLabel("Name").inputValue()) === "New thing");
+    await d.button("Cancel").click();
+    await d.sheet.waitFor({ state: "hidden" });
+    await page.getByRole("button", { name: "Add product" }).first().click();
+    check(say("Cancel discards it"), (await d.sheet.getByLabel("Name").inputValue()) === "");
+    await d.close();
+
+    const manage = () => page.getByLabel("Category", { exact: true }).selectOption("__manage");
+    await manage();
+    await d.button("Rename Cleaning").click();
+    await d.sheet.getByLabel("New name for Cleaning").fill("Janitorial");
+    await d.sheet.getByLabel("New category").fill("Garden");
+    await d.close();
+    await manage();
+    check(say("Escape keeps category names"), (await d.sheet.getByLabel("New name for Cleaning").inputValue()) === "Janitorial" && (await d.sheet.getByLabel("New category").inputValue()) === "Garden");
+  });
+
+  await open(MOBILE, async (page, d) => {
+    await d.visit("p_034");
+    await d.sheet.getByText("Counted", { exact: true }).click();
+    await d.amount("Counted level").fill("3");
+    await other.receive("p_034", 1);
+    await d.button("Record").click();
+    await d.alert("changed since you opened").waitFor();
+    await page.route(`**${API}/products/p_034`, (route) => route.abort("failed"));
+    await d.button("Review").click();
+    const told = await settles(d.alert("Couldn't refresh").waitFor({ timeout: 5000 }));
+    check(say("a failed refresh keeps the count, and says what is shown may be old"), told && (await d.amount("Counted level").inputValue()) === "3");
+    await page.unroute(`**${API}/products/p_034`);
+    await d.button("Try again").click();
+    await d.alert("Couldn't refresh").waitFor({ state: "hidden" });
+    await d.button("Review").click();
+    await d.alert("changed since you opened").waitFor({ state: "hidden" });
+    await d.button("Record").click();
+    check(say("and the count can then be recorded"), await d.toast("Counted 3"));
+
+    await d.visit("p_035");
+    const slow = await hold(page, "/products/p_035/movements", "POST");
+    await d.amount().fill("2");
+    await d.button("Record").click();
+    await slow.started;
+    await d.sheet.getByLabel("Note").focus();
+    await page.keyboard.type("late");
+    const during = await d.sheet.getByLabel("Note").inputValue();
+    const locked = await d.sheet.getByLabel("Note").evaluate((el) => el.readOnly);
+    await slow.release();
+    await d.toast("Received 2");
+    check(say("while saving, fields can't take input that would be lost"), locked && during === "" && (await other.product("p_035")).movements[0].note === undefined, during);
+
+    await d.visit();
+    await d.pick("p_036");
+    await d.loaded();
+    let fail;
+    const held = new Promise((r) => (fail = r));
+    await page.route(`**${API}/products/p_036/movements`, async (route) => (await held, route.abort("failed")));
+    await d.amount().fill("6");
+    await d.button("Record").click();
+    await d.close();
+    fail();
+    const heard = await d.toast("Your entry is kept");
+    await d.pick("p_036");
+    await d.loaded();
+    check(say("closed while saving, a failure is still reported and the entry kept"), heard && (await d.amount().inputValue()) === "6");
+  });
+
+  await open(MOBILE, async (page, d) => {
+    await d.visit("p_037");
+    await d.button("Edit").click();
+    await d.sheet.getByLabel("Name").fill("My name");
+    await other.edit("p_037", { reorderPoint: 77, name: "Their name" });
+    await d.button("Save changes").click();
+    await d.alert("changed").waitFor();
+    await d.button("Review").click();
+    await d.alert("changed").waitFor({ state: "hidden" });
+    check(say("Review takes in others' changes and keeps the user's"), (await d.sheet.getByLabel("Name").inputValue()) === "My name" && (await d.sheet.getByLabel("Reorder point").inputValue()) === "77");
+    await d.button("Save changes").click();
+    check(say("and saving then succeeds"), await d.toast("Saved My name"));
+  });
+}
+
+/** Where focus is after each action, by keyboard alone. */
+async function focusChecks(open, other, check) {
+  const say = (text) => `stockroom focus: ${text}`;
+  await open(DESKTOP, async (page, d) => {
+    await d.visit();
+    await page.locator('main a[href*="product=p_041"]').filter({ visible: true }).first().focus();
+    await page.keyboard.press("Enter");
+    await d.loaded();
+    await d.amount().focus();
+    await page.keyboard.type("3");
+    await d.button("Record").focus();
+    await page.keyboard.press("Enter");
+    await d.toast("Received 3");
+    await d.button("Record").waitFor();
+    check(say("recording leaves it on Record"), await d.focusBecomes("Record"), await d.active());
+    await d.button("Edit").focus();
+    await page.keyboard.press("Enter");
+    check(say("Edit moves it to the first field"), await d.focusBecomes("Name"), await d.active());
+    await d.button("Cancel").focus();
+    await page.keyboard.press("Enter");
+    check(say("Cancel returns it to Edit"), await d.focusBecomes("Edit"), await d.active());
+    await page.keyboard.press("Enter");
+    await d.focusBecomes("Name");
+    await page.keyboard.press("End");
+    await page.keyboard.type(" x");
+    await page.keyboard.press("Enter");
+    await d.toast("Saved");
+    check(say("saving returns it to Edit"), await d.focusBecomes("Edit"), await d.active());
+    await d.close();
+
+    await page.getByLabel("Category", { exact: true }).selectOption("__manage");
+    await d.button("Rename Office").focus();
+    await page.keyboard.press("Enter");
+    check(say("Rename moves it to the name"), await d.focusBecomes("New name for Office"), await d.active());
+    await d.button("Cancel").focus();
+    await page.keyboard.press("Enter");
+    check(say("cancelling a rename returns it to Rename"), await d.focusBecomes("Rename Office"), await d.active());
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("End");
+    await page.keyboard.type("s");
+    await page.keyboard.press("Enter");
+    check(say("saving a rename returns it to Rename"), (await d.toast("Renamed to Offices")) && (await d.focusBecomes("Rename Offices")), await d.active());
+    await d.sheet.getByLabel("New category").focus();
+    await page.keyboard.type("Garden");
+    await page.keyboard.press("Enter");
+    check(say("adding a category stays on its field"), (await d.toast("Added Garden")) && (await d.focusBecomes("New category")), await d.active());
+  });
+}
+
+/** The toast covers no control, and the rest of what is shown matches the data. */
+async function displayChecks(open, other, check) {
+  const say = (text) => `stockroom display: ${text}`;
+  for (const [size, viewport] of [["mobile", MOBILE], ["tall", { width: 375, height: 844 }], ["narrow", { width: 320, height: 640 }], ["desktop", DESKTOP]]) {
+    await open(viewport, async (page, d) => {
+      const long = await other.add(`Extra long product name ${size} that goes on for quite a while, 500 mm`, `LONG-${size}`.toUpperCase());
+      await d.visit(long.id);
+      const press = async () => {
+        await d.amount().fill("1");
+        await d.button("Record").click({ timeout: 2000 });
+        return d.toast("Received 1");
+      };
+      await press();
+      // Where the toast used to cover it: Record at the sheet's bottom edge.
+      await d.button("Record").evaluate((el) => el.scrollIntoView({ block: "end" }));
+      const covered = await page.evaluate(() => {
+        const t = document.querySelector("[data-toast]").getBoundingClientRect();
+        const hits = [...document.querySelectorAll("[role=dialog] button, [role=dialog] input, [role=dialog] select")].filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.width > 1 && r.left < t.right && r.right > t.left && r.top < t.bottom && r.bottom > t.top;
+        });
+        return { hits: hits.map((el) => el.textContent.trim() || el.tagName), fits: t.left >= 0 && t.right <= innerWidth && t.top >= 0 && t.bottom <= innerHeight };
+      });
+      check(say(`${size}: the toast is on screen and covers no control`), covered.hits.length === 0 && covered.fits, JSON.stringify(covered));
+      const onTop = await d.button("Record").evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      });
+      check(say(`${size}: Record can be pressed again at once`), onTop && (await press()) && (await d.levelIs(12)));
+    });
+  }
+
+  await open(MOBILE, async (page, d) => {
+    await d.visit("p_051");
+    const { level } = (await other.product("p_051")).product;
+    await other.ship("p_051", level - 1);
+    await d.sheet.getByText("Shipped", { exact: true }).click();
+    await d.amount("Quantity shipped").fill("2");
+    await d.button("Record").click();
+    check(say('after "Only 1 on hand" the sheet and the list show 1'), (await d.levelIs(1)) && (await d.amount("Quantity shipped").inputValue()) === "2" && (await settles(page.locator("main li").filter({ has: page.locator('a[href*="product=p_051"]') }).locator(".annotation").first().filter({ hasText: /^1\b/ }).waitFor())));
+    await d.sheet.getByText("Received", { exact: true }).click();
+    await d.amount().fill("1,000");
+    await d.button("Record").click();
+    check(say("1,000 is read as a thousand"), (await d.toast("Received 1,000")) && (await d.levelIs(1001)));
+  });
+
+  await open(MOBILE, async (page, d) => {
+    const wide = await other.add("W".repeat(80), "WIDE-1");
+    await d.visit(wide.id);
+    const fits = await page.evaluate(() => {
+      const title = document.querySelector("[role=dialog] h2");
+      const range = document.createRange();
+      range.selectNodeContents(title);
+      const close = [...document.querySelectorAll("[role=dialog] button")].find((b) => b.textContent.trim() === "Close").getBoundingClientRect();
+      return range.getBoundingClientRect().right <= close.left;
+    });
+    check(say("an unbroken name wraps clear of Close"), fits);
+    await page.goto(`${page.url().split("?")[0]}?category=c_99`);
+    const all = await settles(page.getByText(/^\d+ products$/).first().waitFor({ timeout: 5000 }));
+    check(say("a category that doesn't exist shows every product, as its filter says"), all && (await page.getByLabel("Category", { exact: true }).inputValue()) === "");
+  });
+
+  await open(MOBILE, async (page, d) => {
+    await d.visit("p_052");
+    await page.route(`**${API}/products/p_052/movements`, (route) => route.fulfill({ status: 401, contentType: "application/json", body: "{}" }));
+    await d.amount().fill("4");
+    await d.button("Record").click();
+    const href = await d.sheet.getByRole("link", { name: "Sign in" }).getAttribute("href");
+    await d.visit("p_052");
+    check(say("signed out while recording: signing in returns to the product, entry kept"), decodeURIComponent(href ?? "").endsWith("/prototypes/stockroom?product=p_052") && (await d.amount().inputValue()) === "4", href);
+  });
+}
+
+export const RELIABILITY_GROUPS = { lostAnswerChecks, switchingChecks, resetChecks, inputChecks, focusChecks, displayChecks };
+
+/** @param {{ call: Function, check: Function, withPage: Function }} tools */
+export async function stockroomReliabilityChecks(browser, url, { check, withPage, call }, groups = Object.values(RELIABILITY_GROUPS)) {
+  const other = someoneElse(call);
+  for (const group of groups) {
+    await other.reset();
+    const open = (viewport, fn) =>
+      withPage(browser, { viewport, hasTouch: viewport.width < 768, reducedMotion: "reduce" }, async (page, errors) => {
+        page.setDefaultTimeout(10_000);
+        await fn(page, driver(page, url));
+        // Dropped answers and the API's own refusals are logged as failed loads; anything else is an error.
+        const unexpected = errors.filter((e) => !/net::ERR_|status of (401|409)/.test(e));
+        if (unexpected.length > 0) check(`stockroom ${group.name}: no console errors`, false, unexpected.join(" | "));
+      });
+    await group(open, other, check);
+  }
+}

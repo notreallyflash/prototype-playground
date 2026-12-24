@@ -32,6 +32,19 @@ export function parsePounds(text) {
 }
 
 /**
+ * A whole number as typed ("1200", "1,200"), or null.
+ * @param {string} text
+ * @param {number} max
+ * @returns {number | null}
+ */
+export function parseWhole(text, max) {
+  const typed = text.trim();
+  if (!/^(\d+|\d{1,3}(,\d{3})+)$/.test(typed)) return null;
+  const n = Number(typed.replaceAll(",", ""));
+  return n <= max ? n : null;
+}
+
+/**
  * Pence as an editable amount: 235 → "2.35".
  * @param {number} pence
  */

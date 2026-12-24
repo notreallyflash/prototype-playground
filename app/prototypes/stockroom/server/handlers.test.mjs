@@ -4,23 +4,22 @@ import assert from "node:assert/strict";
 import { beforeEach, describe, test } from "node:test";
 import { newRequestId } from "../request-id.mjs";
 import { levelOf } from "../stock.mjs";
-import {
-  createCategory,
-  createProduct,
-  getProduct,
-  listCategories,
-  listProducts,
-  recordMovement,
-  resetDemo,
-  updateCategory,
-  updateProduct,
-} from "./handlers.mjs";
-import { createStore, getStore, MAX_MOVEMENTS, REMEMBERED_REQUESTS } from "./store.mjs";
+import * as api from "./handlers.mjs";
+import { createStore, getStore, MAX_CATEGORIES, MAX_MOVEMENTS, MAX_PRODUCTS } from "./store.mjs";
+
+const { getProduct, listCategories, listProducts, resetDemo } = api;
 
 const NOW = Date.UTC(2026, 11, 22, 9);
 let store;
 let seq = 0;
 const rid = () => `req-${String(++seq).padStart(8, "0")}`;
+/** A body as the page sends it: naming the data it is for, unless a test says otherwise. */
+const sent = (body, extra) => (body && typeof body === "object" && !Array.isArray(body) ? { dataSetId: store.dataSetId, ...extra, ...body } : body);
+const createProduct = (s, { body }, now) => api.createProduct(s, { body: sent(body, { requestId: rid() }) }, now);
+const updateProduct = (s, { id, body }, now) => api.updateProduct(s, { id, body: sent(body) }, now);
+const recordMovement = (s, { id, body }, now) => api.recordMovement(s, { id, body: sent(body) }, now);
+const createCategory = (s, { body }) => api.createCategory(s, { body: sent(body, { requestId: rid() }) });
+const updateCategory = (s, { id, body }) => api.updateCategory(s, { id, body: sent(body) });
 beforeEach(() => {
   store = createStore(NOW);
 });
@@ -187,8 +186,40 @@ describe("POST /products/{id}/movements", () => {
     assert.equal(again.body.data.movement.id, first.body.data.movement.id);
     assert.equal(again.body.data.product.level, first.body.data.product.level);
     assert.equal(recordMovement(store, { id: "p_002", body }, NOW).status, 400, "not reusable for another product");
-    for (let i = 0; i < REMEMBERED_REQUESTS + 5; i++) recordMovement(store, { id: "p_002", body: { requestId: rid(), type: "received", reason: "delivery", quantity: 1 } }, NOW);
-    assert.equal(store.requests.size, REMEMBERED_REQUESTS);
+    for (let i = 0; i < 600; i++) recordMovement(store, { id: "p_002", body: { requestId: rid(), type: "received", reason: "delivery", quantity: 1 } }, NOW);
+    assert.equal(recordMovement(store, { id: "p_001", body }, NOW).body.data.replayed, true, "however many came since");
+  });
+
+  test("a repeated request id with different content is refused, with what was recorded", () => {
+    const requestId = rid();
+    const { level } = product();
+    const body = { requestId, type: "received", reason: "delivery", quantity: 24 };
+    const first = recordMovement(store, { id: "p_001", body }, NOW);
+    for (const change of [{ note: "PO-4117" }, { quantity: 25 }, { type: "shipped", reason: "order" }]) {
+      const edited = recordMovement(store, { id: "p_001", body: { ...body, ...change } }, NOW);
+      assert.equal(edited.status, 409, JSON.stringify(change));
+      assert.equal(edited.body.error.code, "already_recorded");
+      assert.equal(edited.body.error.movement.id, first.body.data.movement.id);
+      assert.equal(edited.body.error.current.level, level + 24);
+    }
+    assert.equal(product().level, level + 24, "recorded once");
+  });
+
+  test("a count retried after a lost answer is the same count, whichever version it now carries", () => {
+    const { level, version } = product();
+    const body = { requestId: rid(), type: "adjusted", reason: "stocktake", countedLevel: level - 3, version };
+    assert.equal(recordMovement(store, { id: "p_001", body }, NOW).status, 201);
+    for (const v of [version, version + 1]) {
+      const again = recordMovement(store, { id: "p_001", body: { ...body, version: v } }, NOW);
+      assert.deepEqual([again.status, again.body.data?.replayed], [200, true]);
+    }
+  });
+
+  test("any level that can be reached can be counted", () => {
+    for (let i = 0; i < 2; i++) recordMovement(store, { id: "p_001", body: { requestId: rid(), type: "received", reason: "delivery", quantity: 100_000 } }, NOW);
+    const { version } = product();
+    const counted = recordMovement(store, { id: "p_001", body: { requestId: rid(), type: "adjusted", reason: "stocktake", countedLevel: 150_000, version } }, NOW);
+    assert.deepEqual([counted.status, counted.body.data?.product.level], [201, 150_000]);
   });
 
   test("400 for type and reason mismatches, bad amounts and unknown keys; 404", () => {
@@ -248,6 +279,97 @@ describe("categories", () => {
     assert.equal(updateCategory(store, { id: "c_99", body: { name: "x", version: 1 } }).status, 404);
     for (const body of [{ name: "" }, { name: "x".repeat(41) }, { name: "ok", extra: 1 }]) assert.equal(createCategory(store, { body }).status, 400);
     assert.equal(updateCategory(store, { id, body: { name: "x" } }).status, 400, "version required");
+  });
+});
+
+describe("retrying a create or an edit whose answer was lost", () => {
+  test("a product is added once; the same id for other content is refused", () => {
+    const body = { ...NEW, requestId: rid(), openingLevel: 12 };
+    const first = createProduct(store, { body }, NOW);
+    const again = createProduct(store, { body }, NOW);
+    assert.deepEqual([first.status, again.status, again.body.data?.id], [201, 200, first.body.data.id]);
+    assert.equal(again.body.data.level, 12, "one opening movement");
+    assert.equal(store.products.size, 61);
+    const edited = createProduct(store, { body: { ...body, name: "Other" } }, NOW);
+    assert.deepEqual([edited.status, edited.body.error.code], [409, "already_recorded"]);
+    assert.match(edited.body.error.message, /Test widget was already added/);
+    assert.equal(createProduct(store, { body: { ...NEW, sku: "TST-009", requestId: undefined } }, NOW).body.error.fields.requestId, "A request id is required.");
+  });
+
+  test("a category is added once; an id belongs to one kind of request", () => {
+    const requestId = rid();
+    const first = createCategory(store, { body: { name: "Garden", requestId } });
+    const again = createCategory(store, { body: { name: "Garden", requestId } });
+    assert.deepEqual([first.status, again.status, again.body.data?.id], [201, 200, first.body.data.id]);
+    assert.equal(createCategory(store, { body: { name: "Yard", requestId } }).body.error.code, "already_recorded");
+    assert.equal(createProduct(store, { body: { ...NEW, requestId } }, NOW).body.error.code, "already_recorded");
+    assert.equal(recordMovement(store, { id: "p_001", body: { requestId, type: "received", reason: "delivery", quantity: 1 } }, NOW).status, 400);
+  });
+
+  test("an edit already in place isn't a conflict with itself, and isn't applied twice", () => {
+    const { version } = product();
+    const body = { version, name: "Small box", reorderPoint: 70 };
+    updateProduct(store, { id: "p_001", body }, NOW);
+    const again = updateProduct(store, { id: "p_001", body }, NOW);
+    assert.deepEqual([again.status, again.body.data?.version], [200, version + 1]);
+    assert.equal(updateProduct(store, { id: "p_001", body: { ...body, name: "Other" } }, NOW).status, 409);
+    const renamed = { name: "Packing", version: 1 };
+    updateCategory(store, { id: "c_01", body: renamed });
+    assert.equal(updateCategory(store, { id: "c_01", body: renamed }).status, 200);
+  });
+
+  test("products and categories have a limit too", () => {
+    for (let i = 0; store.products.size < MAX_PRODUCTS; i++) store.products.set(`x${i}`, store.products.get("p_001"));
+    assert.equal(createProduct(store, { body: NEW }, NOW).body.error.code, "demo_full");
+    for (let i = 0; store.categories.size < MAX_CATEGORIES; i++) store.categories.set(`x${i}`, { id: `x${i}`, name: `x${i}`, version: 1 });
+    assert.equal(createCategory(store, { body: { name: "Garden" } }).body.error.code, "demo_full");
+  });
+});
+
+describe("a reset", () => {
+  test("refuses every write made for the data before it, though ids and versions repeat", () => {
+    const old = store.dataSetId;
+    const mine = createProduct(store, { body: NEW }, NOW).body.data;
+    resetDemo(store, { body: { dataSetId: old } }, NOW);
+    assert.notEqual(store.dataSetId, old);
+    assert.equal(listProducts(store, {}, NOW).body.data.dataSetId, store.dataSetId);
+    assert.equal(getProduct(store, { id: "p_001" }, NOW).body.data.dataSetId, store.dataSetId);
+    const theirs = createProduct(store, { body: { ...NEW, sku: "THEIRS", name: "Someone else's" } }, NOW).body.data;
+    assert.deepEqual([theirs.id, theirs.version], [mine.id, mine.version], "the case under test: same id, same version");
+
+    const movement = { requestId: rid(), type: "received", reason: "delivery", quantity: 50 };
+    const writes = [
+      recordMovement(store, { id: mine.id, body: { ...movement, dataSetId: old } }, NOW),
+      recordMovement(store, { id: mine.id, body: { requestId: rid(), type: "adjusted", reason: "stocktake", countedLevel: 9, version: mine.version, dataSetId: old } }, NOW),
+      updateProduct(store, { id: mine.id, body: { version: mine.version, name: "Mine", dataSetId: old } }, NOW),
+      createProduct(store, { body: { ...NEW, dataSetId: old } }, NOW),
+      createCategory(store, { body: { name: "Garden", dataSetId: old } }),
+      updateCategory(store, { id: "c_01", body: { name: "Mine", version: 1, dataSetId: old } }),
+    ];
+    for (const { status, body } of writes) assert.deepEqual([status, body.error?.code], [409, "data_reset"]);
+    const after = getProduct(store, { id: theirs.id }, NOW).body.data.product;
+    assert.deepEqual([after.level, after.name, after.version], [0, "Someone else's", 1], "untouched");
+    assert.deepEqual([store.products.size, store.categories.size], [61, 6]);
+  });
+
+  test("every write must say which data it is for", () => {
+    const missing = { dataSetId: undefined };
+    const writes = [
+      recordMovement(store, { id: "p_001", body: { requestId: rid(), type: "received", reason: "delivery", quantity: 1, ...missing } }, NOW),
+      updateProduct(store, { id: "p_001", body: { version: 1, name: "x", ...missing } }, NOW),
+      createProduct(store, { body: { ...NEW, ...missing } }, NOW),
+      createCategory(store, { body: { name: "Garden", ...missing } }),
+      updateCategory(store, { id: "c_01", body: { name: "x", version: 1, ...missing } }),
+    ];
+    for (const { status, body } of writes) assert.ok(status === 400 && body.error.fields.dataSetId, JSON.stringify(body));
+  });
+
+  test("retried, or pressed for data already reset, doesn't wipe what was done since", () => {
+    const old = store.dataSetId;
+    assert.equal(resetDemo(store, { body: { dataSetId: old } }, NOW).body.data.reset, true);
+    createProduct(store, { body: NEW }, NOW);
+    assert.equal(resetDemo(store, { body: { dataSetId: old } }, NOW).body.data.reset, false);
+    assert.equal(store.products.size, 61);
   });
 });
 

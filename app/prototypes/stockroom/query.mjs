@@ -45,6 +45,17 @@ export function queryToParams(query) {
   return params;
 }
 
+/**
+ * Without a category filter that no longer exists (an old link, or a reset), so
+ * the list always matches what the filter says.
+ * @param {Query} query
+ * @param {readonly { id: string }[]} categories
+ * @returns {Query}
+ */
+export function knownCategory(query, categories) {
+  return query.category !== null && !categories.some((c) => c.id === query.category) ? { ...query, category: null } : query;
+}
+
 /** @param {Query} query */
 export function isFiltered(query) {
   return query.q.trim() !== "" || query.category !== null || query.status.length > 0;

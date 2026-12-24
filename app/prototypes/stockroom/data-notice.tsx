@@ -9,20 +9,21 @@ import { useToast } from "./toast";
  * What the data is, and Reset demo data (W9) with an inline confirm that
  * opens its height, so nothing jumps.
  */
-export function DataNotice({ onReset }: { onReset: () => void }) {
+export function DataNotice({ dataSetId, onReset }: { dataSetId: string | undefined; onReset: () => void }) {
   const [confirming, setConfirming] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
 
   async function reset() {
+    if (resetting) return;
     setResetting(true);
     setError(null);
-    const result = await api.reset();
+    const result = await api.reset(dataSetId ? { dataSetId } : {});
     setResetting(false);
     if (result.ok) {
       setConfirming(false);
-      toast("Demo data reset.");
+      toast(result.data.reset ? "Demo data reset." : "The demo data had already been reset. This is the latest.");
       onReset();
     } else setError(result.error.status === 401 ? "You've been signed out. Sign in again to reset." : result.error.message);
   }
@@ -53,7 +54,7 @@ export function DataNotice({ onReset }: { onReset: () => void }) {
               <Button variant="ghost" className="h-11 rounded-xl" onClick={() => setConfirming(false)}>
                 Cancel
               </Button>
-              <Button className="h-11 rounded-xl" onClick={() => void reset()} disabled={resetting}>
+              <Button className="h-11 rounded-xl" onClick={() => void reset()} disabled={resetting} focusableWhenDisabled>
                 {resetting ? "Resetting…" : "Reset"}
               </Button>
             </div>

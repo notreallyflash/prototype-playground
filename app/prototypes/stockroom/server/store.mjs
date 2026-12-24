@@ -9,8 +9,16 @@ import { startOfDay } from "../stock.mjs";
 
 /** Writes are refused past this many movements, so memory stays bounded. */
 export const MAX_MOVEMENTS = 20_000;
-/** How many request ids are remembered, so a retried request isn't recorded twice. */
-export const REMEMBERED_REQUESTS = 500;
+/** The same for the catalogue. */
+export const MAX_PRODUCTS = 1_000;
+export const MAX_CATEGORIES = 100;
+
+/**
+ * What a request id was used for. Every id is remembered until the data is
+ * reset, so a retry is recognised however late it comes; the limits above
+ * bound how many there can be.
+ * @typedef {{ kind: "movement" | "product" | "category", productId?: string, resultId: string, content: string }} RequestEntry
+ */
 
 /**
  * @typedef {{
@@ -19,9 +27,10 @@ export const REMEMBERED_REQUESTS = 500;
  *   movements: Movement[],
  *   byProduct: Map<string, Movement[]>,
  *   levels: Map<string, number>,
- *   requests: Map<string, { productId: string, movementId: string }>,
+ *   requests: Map<string, RequestEntry>,
  *   counters: { product: number, category: number, movement: number },
  *   seededAt: string,
+ *   dataSetId: string,
  * }} Store
  */
 
@@ -53,13 +62,16 @@ export function createStore(now) {
     requests: new Map(),
     counters: { product: 0, category: 0, movement: 0 },
     seededAt: "",
+    dataSetId: "",
   };
   resetStore(store, now);
   return store;
 }
 
 /**
- * Back to the seed, dated from today.
+ * Back to the seed, dated from today. Product ids and versions start again, so
+ * the data gets a new id of its own: a write made for the old data is refused
+ * instead of landing on whatever now has the same product id.
  * @param {Store} store
  * @param {number} now
  */
@@ -75,6 +87,7 @@ export function resetStore(store, now) {
   for (const m of seed.movements) appendMovement(store, m);
   store.counters.movement = seed.movements.length;
   store.seededAt = new Date(now).toISOString();
+  store.dataSetId = globalThis.crypto.randomUUID();
 }
 
 /**
@@ -86,19 +99,6 @@ export function appendMovement(store, movement) {
   store.movements.push(movement);
   store.byProduct.get(movement.productId)?.push(movement);
   store.levels.set(movement.productId, (store.levels.get(movement.productId) ?? 0) + movement.quantity);
-}
-
-/**
- * @param {Store} store
- * @param {string} requestId
- * @param {{ productId: string, movementId: string }} entry
- */
-export function rememberRequest(store, requestId, entry) {
-  store.requests.set(requestId, entry);
-  if (store.requests.size > REMEMBERED_REQUESTS) {
-    const oldest = store.requests.keys().next().value;
-    if (oldest !== undefined) store.requests.delete(oldest);
-  }
 }
 
 /** @param {"product" | "category" | "movement"} kind @param {Store} store */

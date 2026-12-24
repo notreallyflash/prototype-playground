@@ -2,11 +2,11 @@
 // Every API operation as a pure function: (store, input, now) → { status, body }.
 // All logic and status codes live here, so they are tested without Next.
 /** @import { CategoryView, Movement, Product, ProductView } from "../types.mjs" */
-/** @import { Store } from "./store.mjs" */
+/** @import { RequestEntry, Store } from "./store.mjs" */
 import { HISTORY_DAYS, DAY_MS } from "../data.mjs";
 import { applyQuery, parseQuery } from "../query.mjs";
 import { overviewOf, seriesOf, viewOf } from "../stock.mjs";
-import { appendMovement, MAX_MOVEMENTS, nextId, rememberRequest, resetStore } from "./store.mjs";
+import { appendMovement, MAX_CATEGORIES, MAX_MOVEMENTS, MAX_PRODUCTS, nextId, resetStore } from "./store.mjs";
 import { validateCategory, validateMovement, validateNewProduct, validateProductEdit } from "./validate.mjs";
 
 /** @typedef {{ status: number, body: unknown }} Result */
@@ -32,6 +32,40 @@ const demoFull = () => fail(503, "demo_full", "Demo data is full; reset it to co
 /** @param {Store} store @param {Product} product @param {number} now */
 const view = (store, product, now) => viewOf(product, store.byProduct.get(product.id) ?? [], now);
 
+/**
+ * Every write names the data it was made for. After a reset (or a restart)
+ * product ids and versions are used again, so without this a change typed for
+ * one product could be recorded on another.
+ * @param {Store} store
+ * @param {unknown} body
+ * @returns {{ ok: true, body: unknown } | { ok: false, result: Result }}
+ */
+function forThisData(store, body) {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return { ok: true, body };
+  const { dataSetId, ...rest } = /** @type {Record<string, unknown>} */ (body);
+  if (typeof dataSetId !== "string" || dataSetId === "") return { ok: false, result: invalid({ dataSetId: "Say which data this is for: send the dataSetId you were given." }) };
+  if (dataSetId !== store.dataSetId) return { ok: false, result: fail(409, "data_reset", "The demo data was reset, so this wasn't saved.") };
+  return { ok: true, body: rest };
+}
+
+/**
+ * Whether this request id was used before: for the same content it is a retry;
+ * for anything else the caller must be told, not guessed for.
+ * @param {Store} store
+ * @param {string} requestId
+ * @param {RequestEntry["kind"]} kind
+ * @param {unknown} content
+ * @returns {{ seen: "no" } | { seen: "same" | "different", entry: RequestEntry }}
+ */
+function earlierUse(store, requestId, kind, content) {
+  const entry = store.requests.get(requestId);
+  if (!entry) return { seen: "no" };
+  return { seen: entry.kind === kind && entry.content === JSON.stringify(content) ? "same" : "different", entry };
+}
+
+/** @param {string} what @param {Record<string, unknown>} [extra] */
+const alreadyRecorded = (what, extra) => fail(409, "already_recorded", `${what}, before you changed it.`, extra);
+
 /** @param {string} a @param {string} b */
 const sameText = (a, b) => a.localeCompare(b, "en-GB", { sensitivity: "base" }) === 0;
 
@@ -50,6 +84,7 @@ export function listProducts(store, input, now) {
     categories: categoryViews(store),
     overview: overviewOf(views, store.movements, now),
     seededAt: store.seededAt,
+    dataSetId: store.dataSetId,
   });
 }
 
@@ -66,7 +101,7 @@ export function getProduct(store, { id }, now) {
   const all = store.byProduct.get(id) ?? [];
   const since = now - HISTORY_DAYS * DAY_MS;
   const movements = all.filter((m) => Date.parse(m.at) > since).reverse();
-  return ok(200, { product: view(store, product, now), movements, series: seriesOf(all, now) });
+  return ok(200, { product: view(store, product, now), movements, series: seriesOf(all, now), dataSetId: store.dataSetId });
 }
 
 /**
@@ -80,20 +115,30 @@ function skuOwner(store, sku, except) {
 }
 
 /**
- * POST /products. An opening level becomes the product's first movement.
+ * POST /products. An opening level becomes the product's first movement. A
+ * repeated requestId returns the product already created (200).
  * @param {Store} store
  * @param {{ body: unknown }} input
  * @param {number} now
  * @returns {Result}
  */
 export function createProduct(store, { body }, now) {
-  const checked = validateNewProduct(body);
+  const data = forThisData(store, body);
+  if (!data.ok) return data.result;
+  const checked = validateNewProduct(data.body);
   if (!checked.ok) return invalid(checked.fields);
-  const { openingLevel, ...fields } = checked.value;
+  const { openingLevel, requestId, ...fields } = checked.value;
+  const content = { ...fields, openingLevel };
+  const earlier = earlierUse(store, requestId, "product", content);
+  if (earlier.seen !== "no") {
+    const made = store.products.get(earlier.entry.resultId);
+    if (earlier.seen === "same" && made) return ok(200, view(store, made, now));
+    return alreadyRecorded(`${made?.name ?? "This"} was already added`);
+  }
   if (!store.categories.has(fields.categoryId)) return fail(404, "category_not_found", "That category doesn't exist.", { fields: { categoryId: "Choose a category." } });
   const owner = skuOwner(store, fields.sku);
   if (owner) return fail(409, "duplicate_sku", "That SKU is already used.", { fields: { sku: `SKU is already used by ${owner.name}.` } });
-  if (openingLevel > 0 && store.movements.length >= MAX_MOVEMENTS) return demoFull();
+  if (store.products.size >= MAX_PRODUCTS || (openingLevel > 0 && store.movements.length >= MAX_MOVEMENTS)) return demoFull();
   const at = new Date(now).toISOString();
   /** @type {Product} */
   const product = { id: nextId(store, "product"), ...fields, createdAt: at, version: 1 };
@@ -103,23 +148,30 @@ export function createProduct(store, { body }, now) {
   if (openingLevel > 0) {
     appendMovement(store, { id: nextId(store, "movement"), productId: product.id, type: "received", quantity: openingLevel, reason: "delivery", note: "Opening stock", at });
   }
+  store.requests.set(requestId, { kind: "product", resultId: product.id, content: JSON.stringify(content) });
   return ok(201, view(store, product, now));
 }
 
 /**
- * PATCH /products/{id}. The level can't be edited: it only changes through movements.
+ * PATCH /products/{id}. The level can't be edited: it only changes through
+ * movements. An edit that is already in place succeeds whatever its version, so
+ * retrying one whose answer was lost isn't a conflict with itself.
  * @param {Store} store
  * @param {{ id: string, body: unknown }} input
  * @param {number} now
  * @returns {Result}
  */
 export function updateProduct(store, { id, body }, now) {
+  const data = forThisData(store, body);
+  if (!data.ok) return data.result;
   const product = store.products.get(id);
   if (!product) return notFound();
-  const checked = validateProductEdit(body);
+  const checked = validateProductEdit(data.body);
   if (!checked.ok) return invalid(checked.fields);
   const { version, ...changes } = checked.value;
   if (version !== product.version) {
+    const existing = /** @type {Record<string, unknown>} */ (product);
+    if (Object.entries(changes).every(([key, value]) => existing[key] === value)) return ok(200, view(store, product, now));
     return fail(409, "version_conflict", "This product changed since you opened it.", { current: view(store, product, now) });
   }
   if (changes.categoryId !== undefined && !store.categories.has(changes.categoryId)) {
@@ -137,24 +189,32 @@ export function updateProduct(store, { id, body }, now) {
 /**
  * POST /products/{id}/movements: received, shipped, adjusted, or a stocktake
  * ("counted 17"), which records the difference. A repeated requestId returns
- * the original movement (200) instead of recording it twice.
+ * the original movement (200) instead of recording it twice; one repeated with
+ * different content is refused (409 already_recorded, with the original).
  * @param {Store} store
  * @param {{ id: string, body: unknown }} input
  * @param {number} now
  * @returns {Result}
  */
 export function recordMovement(store, { id, body }, now) {
+  const data = forThisData(store, body);
+  if (!data.ok) return data.result;
   const product = store.products.get(id);
   if (!product) return notFound();
-  const checked = validateMovement(body);
+  const checked = validateMovement(data.body);
   if (!checked.ok) return invalid(checked.fields);
   const input = checked.value;
 
-  const earlier = store.requests.get(input.requestId);
-  if (earlier) {
-    if (earlier.productId !== id) return invalid({ requestId: "This request id was already used for another product." });
-    const movement = (store.byProduct.get(id) ?? []).find((m) => m.id === earlier.movementId);
-    if (movement) return ok(200, { movement, product: view(store, product, now), replayed: true });
+  // The version isn't part of what was meant: a count retried after Review is the same count.
+  const { requestId, version: _version, ...content } = input;
+  void _version;
+  const earlier = earlierUse(store, requestId, "movement", content);
+  if (earlier.seen !== "no") {
+    if (earlier.entry.productId !== id) return invalid({ requestId: "This request id was already used for something else." });
+    const movement = (store.byProduct.get(id) ?? []).find((m) => m.id === earlier.entry.resultId);
+    const current = view(store, product, now);
+    if (earlier.seen === "same") return ok(200, { movement, product: current, replayed: true });
+    return alreadyRecorded("Your earlier entry was recorded", { movement, current });
   }
 
   if (input.version !== undefined && input.version !== product.version) {
@@ -178,7 +238,7 @@ export function recordMovement(store, { id, body }, now) {
   appendMovement(store, movement);
   const updated = { ...product, version: product.version + 1 };
   store.products.set(id, updated);
-  rememberRequest(store, input.requestId, { productId: id, movementId: movement.id });
+  store.requests.set(requestId, { kind: "movement", productId: id, resultId: movement.id, content: JSON.stringify(content) });
   return ok(201, { movement, product: view(store, updated, now) });
 }
 
@@ -208,32 +268,46 @@ export function listCategories(store) {
 const categoryNamed = (store, name, except) => [...store.categories.values()].find((c) => c.id !== except && sameText(c.name, name));
 
 /**
- * POST /categories
+ * POST /categories. A repeated requestId returns the category already created (200).
  * @param {Store} store
  * @param {{ body: unknown }} input
  * @returns {Result}
  */
 export function createCategory(store, { body }) {
-  const checked = validateCategory(body, { edit: false });
+  const data = forThisData(store, body);
+  if (!data.ok) return data.result;
+  const checked = validateCategory(data.body, { edit: false });
   if (!checked.ok) return invalid(checked.fields);
-  if (categoryNamed(store, checked.value.name)) return fail(409, "duplicate_category", "That category already exists.", { fields: { name: "A category with this name already exists." } });
-  const category = { id: nextId(store, "category"), name: checked.value.name, version: 1 };
+  const { name, requestId } = checked.value;
+  const earlier = earlierUse(store, requestId, "category", { name });
+  if (earlier.seen !== "no") {
+    const made = categoryViews(store).find((c) => c.id === earlier.entry.resultId);
+    if (earlier.seen === "same" && made) return ok(200, made);
+    return alreadyRecorded(`${made?.name ?? "This"} was already added`);
+  }
+  if (categoryNamed(store, name)) return fail(409, "duplicate_category", "That category already exists.", { fields: { name: "A category with this name already exists." } });
+  if (store.categories.size >= MAX_CATEGORIES) return demoFull();
+  const category = { id: nextId(store, "category"), name, version: 1 };
   store.categories.set(category.id, category);
+  store.requests.set(requestId, { kind: "category", resultId: category.id, content: JSON.stringify({ name }) });
   return ok(201, { ...category, productCount: 0 });
 }
 
 /**
- * PATCH /categories/{id}: rename.
+ * PATCH /categories/{id}: rename. One that is already in place succeeds, as for products.
  * @param {Store} store
  * @param {{ id: string, body: unknown }} input
  * @returns {Result}
  */
 export function updateCategory(store, { id, body }) {
+  const data = forThisData(store, body);
+  if (!data.ok) return data.result;
   const category = store.categories.get(id);
   if (!category) return fail(404, "not_found", "That category doesn't exist. It may have been reset.");
-  const checked = validateCategory(body, { edit: true });
+  const checked = validateCategory(data.body, { edit: true });
   if (!checked.ok) return invalid(checked.fields);
   const current = categoryViews(store).find((c) => c.id === id);
+  if (checked.value.version !== category.version && checked.value.name === category.name) return ok(200, current);
   if (checked.value.version !== category.version) return fail(409, "version_conflict", "This category changed since you opened it.", { current });
   if (categoryNamed(store, checked.value.name, id)) return fail(409, "duplicate_category", "That category already exists.", { fields: { name: "A category with this name already exists." } });
   const updated = { ...category, name: checked.value.name, version: category.version + 1 };
@@ -242,16 +316,19 @@ export function updateCategory(store, { id, body }) {
 }
 
 /**
- * POST /reset: back to the demo data.
+ * POST /reset: back to the demo data. With the dataSetId it was meant for, a
+ * retry (or a second person's press) doesn't wipe what was done since.
  * @param {Store} store
- * @param {unknown} _input
+ * @param {{ body?: unknown }} input
  * @param {number} now
  * @returns {Result}
  */
-export function resetDemo(store, _input, now) {
-  resetStore(store, now);
-  return ok(200, { resetAt: store.seededAt });
+export function resetDemo(store, { body }, now) {
+  const meant = typeof body === "object" && body !== null && "dataSetId" in body ? body.dataSetId : undefined;
+  const reset = meant === undefined || meant === store.dataSetId;
+  if (reset) resetStore(store, now);
+  return ok(200, { reset, resetAt: store.seededAt, dataSetId: store.dataSetId });
 }
 
 /** Kept for the client's types: what GET /products returns. */
-/** @typedef {{ products: ProductView[], categories: CategoryView[], overview: import("../types.mjs").Overview, seededAt: string }} ProductList */
+/** @typedef {{ products: ProductView[], categories: CategoryView[], overview: import("../types.mjs").Overview, seededAt: string, dataSetId: string }} ProductList */

@@ -6,13 +6,15 @@ import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { CategoriesSheet } from "./categories-sheet";
 import { DataNotice } from "./data-notice";
+import { writeDraft } from "./draft-store";
+import { NEW_PRODUCT_KEY } from "./drafts.mjs";
 import { formatNumber } from "./format.mjs";
 import { Overview } from "./overview";
 import { Panel } from "./panel";
 import { ProductForm } from "./product-form";
 import { ProductSheet } from "./product-sheet";
 import { ProductCards, ProductTable } from "./product-table";
-import { applyQuery, DEFAULT_DIR, DEFAULT_QUERY, isFiltered } from "./query.mjs";
+import { applyQuery, DEFAULT_DIR, DEFAULT_QUERY, isFiltered, knownCategory } from "./query.mjs";
 import { EmptyState, ListSkeleton, LoadError, SignedOut } from "./states";
 import { ToastProvider, useToast } from "./toast";
 import { Toolbar } from "./toolbar";
@@ -52,7 +54,8 @@ function StockroomList() {
   const toast = useToast();
   const [adding, setAdding] = useState(false);
   const [managing, setManaging] = useState(false);
-  const [query, setQuery] = useListQuery();
+  const [asked, setQuery] = useListQuery();
+  const query = stock.data ? knownCategory(asked, stock.data.categories) : asked;
   // The search box updates at once; the list follows inside the transition.
   const [search, setSearch] = useState(query.q);
   const { open, openProduct, closeProduct } = useOpenProduct();
@@ -89,6 +92,7 @@ function StockroomList() {
   return (
     <div className="flex flex-col gap-6">
       <DataNotice
+        dataSetId={stock.data?.dataSetId}
         onReset={() => {
           closeProduct();
           void stock.reload();
@@ -171,6 +175,7 @@ function StockroomList() {
         returnFocus={opener}
         onClose={closeProduct}
         onChanged={() => void stock.reload()}
+        onLoaded={stock.catchUp}
       />
 
       <Panel open={adding} onClose={() => setAdding(false)} title="Add product">
@@ -178,7 +183,16 @@ function StockroomList() {
           <ProductForm
             product={null}
             categories={stock.data.categories}
-            onCancel={() => setAdding(false)}
+            dataSetId={stock.data.dataSetId}
+            draftKey={NEW_PRODUCT_KEY}
+            onStale={async () => {
+              await stock.reload();
+              return null;
+            }}
+            onCancel={() => {
+              writeDraft(NEW_PRODUCT_KEY, null);
+              setAdding(false);
+            }}
             onSaved={(product) => {
               setAdding(false);
               toast(`Added ${product.name}.`);
@@ -188,7 +202,15 @@ function StockroomList() {
         )}
       </Panel>
 
-      <CategoriesSheet open={managing} categories={stock.data?.categories ?? []} onClose={() => setManaging(false)} onChanged={() => void stock.reload()} />
+      {stock.data && (
+        <CategoriesSheet
+          open={managing}
+          categories={stock.data.categories}
+          dataSetId={stock.data.dataSetId}
+          onClose={() => setManaging(false)}
+          onChanged={() => void stock.reload()}
+        />
+      )}
     </div>
   );
 }

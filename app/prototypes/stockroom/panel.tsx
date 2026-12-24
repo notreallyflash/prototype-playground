@@ -34,7 +34,7 @@ export function Panel({ open, onClose, title, description, returnFocus, busy, ch
       >
         <div className="flex items-start justify-between gap-2 border-b py-2 pr-2 pl-4">
           <div className="flex min-w-0 flex-col gap-1 py-2">
-            <SheetTitle className="font-display text-xl leading-tight font-[650]">{title}</SheetTitle>
+            <SheetTitle className="font-display text-xl leading-tight font-[650] [overflow-wrap:anywhere]">{title}</SheetTitle>
             {description !== undefined && <SheetDescription className="annotation">{description}</SheetDescription>}
           </div>
           <SheetClose render={<Button variant="ghost" size="icon" className="size-11 shrink-0" />}>

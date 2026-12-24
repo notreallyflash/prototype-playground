@@ -5,6 +5,7 @@
 //
 // They share the server with the other checks, so they start and end by
 // resetting the demo data.
+import { stockroomReliabilityChecks } from "./stockroom-reliability-checks.mjs";
 import { installHelpers, TOKENS } from "./identity-checks.mjs";
 import { typeThroughTransitions } from "./view-transition-checks.mjs";
 
@@ -35,7 +36,9 @@ async function apiChecks(url, session, check) {
   const port = new URL(url).port;
   const write = { method: "POST", body: { name: "Check category" } };
 
-  check("stockroom api: reset before the checks", (await call(`${API}/reset`, { method: "POST", body: {} })).status === 200);
+  const start = await call(`${API}/reset`, { method: "POST", body: {} });
+  check("stockroom api: reset before the checks", start.status === 200);
+  const dataSetId = start.json?.data?.dataSetId;
 
   const signedOut = await call(`${API}/products`, { signedOut: true });
   check("stockroom api: signed out, GET products is 401", signedOut.status === 401, String(signedOut.status));
@@ -65,22 +68,22 @@ async function apiChecks(url, session, check) {
   const tally = (s) => seeded.filter((p) => p.status === s).length;
   check("stockroom api: the seed has 60 products, 7 low and 3 out", seeded.length === 60 && tally("low") === 7 && tally("out") === 3 && list.json.data.overview?.attention === 10, `${seeded.length} ${tally("low")} ${tally("out")}`);
   const categoryId = list.json?.data?.categories?.[0]?.id;
-  const created = await call(`${API}/products`, { method: "POST", body: { sku: "CHK-001", name: "Check product", categoryId, unit: "each", unitCost: 250, reorderPoint: 4, openingLevel: 10 } });
+  const created = await call(`${API}/products`, { method: "POST", body: { dataSetId, requestId: "chk-product-0001", sku: "CHK-001", name: "Check product", categoryId, unit: "each", unitCost: 250, reorderPoint: 4, openingLevel: 10 } });
   check("stockroom api: create a product is 201", created.status === 201 && created.json?.data?.level === 10, `${created.status} ${JSON.stringify(created.json)}`);
   const id = created.json?.data?.id;
-  const dup = await call(`${API}/products`, { method: "POST", body: { sku: "chk-001", name: "Again", categoryId, unit: "each", unitCost: 1, reorderPoint: 0 } });
+  const dup = await call(`${API}/products`, { method: "POST", body: { dataSetId, requestId: "chk-product-0002", sku: "chk-001", name: "Again", categoryId, unit: "each", unitCost: 1, reorderPoint: 0 } });
   check("stockroom api: a duplicate SKU is 409 on the field", dup.status === 409 && !!dup.json?.error?.fields?.sku, String(dup.status));
-  const receipt = { requestId: "chk-request-0001", type: "received", reason: "delivery", quantity: 5 };
+  const receipt = { dataSetId, requestId: "chk-request-0001", type: "received", reason: "delivery", quantity: 5 };
   const first = await call(`${API}/products/${id}/movements`, { method: "POST", body: receipt });
   const again = await call(`${API}/products/${id}/movements`, { method: "POST", body: receipt });
   check("stockroom api: record a delivery is 201", first.status === 201 && first.json?.data?.product?.level === 15, String(first.status));
   check("stockroom api: the same request again is recorded once", again.status === 200 && again.json?.data?.replayed === true && again.json.data.product.level === 15, `${again.status} ${JSON.stringify(again.json?.data?.product?.level)}`);
-  const over = await call(`${API}/products/${id}/movements`, { method: "POST", body: { requestId: "chk-request-0002", type: "shipped", reason: "order", quantity: 16 } });
+  const over = await call(`${API}/products/${id}/movements`, { method: "POST", body: { dataSetId, requestId: "chk-request-0002", type: "shipped", reason: "order", quantity: 16 } });
   check("stockroom api: shipping more than is on hand is 409", over.status === 409 && over.json?.error?.code === "insufficient_stock" && over.json.error.level === 15, JSON.stringify(over.json));
-  const stale = await call(`${API}/products/${id}/movements`, { method: "POST", body: { requestId: "chk-request-0003", type: "adjusted", reason: "stocktake", countedLevel: 12, version: created.json?.data?.version } });
+  const stale = await call(`${API}/products/${id}/movements`, { method: "POST", body: { dataSetId, requestId: "chk-request-0003", type: "adjusted", reason: "stocktake", countedLevel: 12, version: created.json?.data?.version } });
   check("stockroom api: a count from an old version is 409 with the current product", stale.status === 409 && stale.json?.error?.code === "version_conflict" && stale.json.error.current?.level === 15, JSON.stringify(stale.json));
   const detail = await call(`${API}/products/${id}`);
-  const counted = await call(`${API}/products/${id}/movements`, { method: "POST", body: { requestId: "chk-request-0004", type: "adjusted", reason: "stocktake", countedLevel: 12, version: detail.json?.data?.product?.version } });
+  const counted = await call(`${API}/products/${id}/movements`, { method: "POST", body: { dataSetId, requestId: "chk-request-0004", type: "adjusted", reason: "stocktake", countedLevel: 12, version: detail.json?.data?.product?.version } });
   check("stockroom api: a current count records the difference", counted.status === 201 && counted.json?.data?.movement?.quantity === -3 && counted.json.data.product.level === 12, JSON.stringify(counted.json?.data?.movement));
   const history = await call(`${API}/products/${id}`);
   const kinds = history.json?.data?.movements?.map((m) => m.reason);
@@ -89,6 +92,9 @@ async function apiChecks(url, session, check) {
   const reset = await call(`${API}/reset`, { method: "POST", body: {} });
   const after = await call(`${API}/products`);
   check("stockroom api: reset restores the seed", reset.status === 200 && after.json?.data?.products?.length === 60, String(after.json?.data?.products?.length));
+
+  const old = await call(`${API}/products/p_001/movements`, { method: "POST", body: { ...receipt, requestId: "chk-request-0005" } });
+  check("stockroom api: a write for the data before a reset is 409", old.status === 409 && old.json?.error?.code === "data_reset", JSON.stringify(old.json));
 
   const pub = await fetch(`${url}/p/stockroom`, { headers: { cookie: `${session.name}=${session.value}` }, redirect: "manual" });
   check("stockroom: /p/stockroom is 404 (private)", pub.status === 404, String(pub.status));
@@ -232,7 +238,7 @@ async function workflowChecks(browser, url, { check, withPage, reset }, label, v
     await sheet.getByText("Counted", { exact: true }).click();
     await sheet.getByLabel("Counted level").fill("3");
     const id = params(page).get("product");
-    await page.evaluate(async (path) => fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ requestId: crypto.randomUUID(), type: "received", reason: "delivery", quantity: 1 }) }), `${API}/products/${id}/movements`);
+    await page.evaluate(async (path) => fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ dataSetId: (await (await fetch("/api/stockroom/products")).json()).data.dataSetId, requestId: crypto.randomUUID(), type: "received", reason: "delivery", quantity: 1 }) }), `${API}/products/${id}/movements`);
     await sheet.getByRole("button", { name: "Record" }).click();
     const alert = sheet.getByRole("alert");
     await alert.waitFor();
@@ -380,5 +386,6 @@ export async function stockroomChecks(browser, url, { check, withPage, session }
   }
   await stateChecks(browser, url, { check, withPage });
   await transitionChecks(browser, url, { check, withPage });
+  await stockroomReliabilityChecks(browser, url, { check, withPage, call });
   await reset();
 }

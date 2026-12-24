@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, type ApiError, type ProductList } from "./api-client";
+import { api, type ApiError, type ProductDetail, type ProductList } from "./api-client";
 
 export type StockState = {
   data: ProductList | null;
@@ -14,9 +14,11 @@ export type StockState = {
 export function useStock() {
   const [state, setState] = useState<StockState>({ data: null, loading: true, error: null });
   const latest = useRef(0);
+  const shown = useRef<ProductList | null>(null);
 
   const apply = useCallback((ticket: number, result: Awaited<ReturnType<typeof api.list>>) => {
     if (ticket !== latest.current) return;
+    if (result.ok) shown.current = result.data;
     setState((s) => (result.ok ? { data: result.data, loading: false, error: null } : { data: s.data, loading: false, error: result.error }));
   }, []);
 
@@ -31,5 +33,15 @@ export function useStock() {
     apply(ticket, await api.list());
   }, [apply]);
 
-  return { ...state, reload };
+  /** Loads again if a product just read is newer than the list's, so the two never disagree. */
+  const catchUp = useCallback(
+    ({ product, dataSetId }: ProductDetail) => {
+      const list = shown.current;
+      if (!list) return;
+      if (list.dataSetId !== dataSetId || list.products.find((p) => p.id === product.id)?.version !== product.version) void reload();
+    },
+    [reload],
+  );
+
+  return { ...state, reload, catchUp };
 }

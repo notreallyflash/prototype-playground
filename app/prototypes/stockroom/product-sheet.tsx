@@ -1,10 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState, type RefObject } from "react";
+import { useRef, useState, type RefObject } from "react";
+import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
-import { api, type ApiError, type ProductDetail } from "./api-client";
+import type { ProductDetail } from "./api-client";
+import { peekDraft, writeDraft } from "./draft-store";
+import { editKey, isProductChanged, readProductDraft } from "./drafts.mjs";
+import { reveal, SignInLink } from "./form-problem";
 import { formatMoney, formatQuantity, unitLabel } from "./format.mjs";
 import { History } from "./history";
+import { LeftoverEntries } from "./leftover-entries";
 import { Panel } from "./panel";
 import { ProductForm } from "./product-form";
 import { daysLeftText } from "./product-table";
@@ -13,12 +18,7 @@ import { Sparkline } from "./sparkline";
 import { useToast } from "./toast";
 import { StatusMark } from "./status";
 import type { CategoryView } from "./types.mjs";
-
-type Loaded = {
-  id: string;
-  data: ProductDetail | null;
-  error: ApiError | null;
-};
+import { useProduct } from "./use-product";
 
 type ProductSheetProps = {
   productId: string | null;
@@ -28,6 +28,8 @@ type ProductSheetProps = {
   onClose: () => void;
   /** After any change, so the list and overview catch up. */
   onChanged: () => void;
+  /** After every load, so the list can catch up with someone else's change. */
+  onLoaded: (detail: ProductDetail) => void;
 };
 
 /**
@@ -35,47 +37,39 @@ type ProductSheetProps = {
  * W7, W8). A side panel from lg: up, a bottom sheet below (as the control
  * panel). Its URL (?product=…) can be shared, and Back closes it.
  */
-export function ProductSheet({ productId, categories, returnFocus, onClose, onChanged }: ProductSheetProps) {
+export function ProductSheet({ productId, categories, returnFocus, onClose, onChanged, onLoaded }: ProductSheetProps) {
   const toast = useToast();
   // Editing replaces the record form and history in the same sheet (W6).
-  const [editing, setEditing] = useState<string | null>(null);
+  // Null until the product loads: one with an unsaved edit opens on it.
+  const [editing, setEditing] = useState<boolean | null>(null);
+  const [asked, setAsked] = useState(productId);
   // Keep showing the last product while the sheet animates closed.
   const [shownId, setShownId] = useState(productId);
-  if (productId !== null && productId !== shownId) {
-    setShownId(productId);
-    setEditing(null);
+  if (productId !== asked) {
+    setAsked(productId);
+    if (productId !== null) {
+      setShownId(productId);
+      setEditing(null);
+    }
   }
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
-
-  useEffect(() => {
-    if (!productId) return;
-    let live = true;
-    void api.product(productId).then((r) => {
-      if (live)
-        setLoaded({
-          id: productId,
-          data: r.ok ? r.data : null,
-          error: r.ok ? null : r.error,
-        });
-    });
-    return () => {
-      live = false;
-    };
-  }, [productId]);
-
-  const reload = useCallback(async () => {
-    if (!shownId) return;
-    const r = await api.product(shownId);
-    setLoaded({
-      id: shownId,
-      data: r.ok ? r.data : null,
-      error: r.ok ? null : r.error,
-    });
-  }, [shownId]);
+  const { loaded, reload, show } = useProduct(productId, onLoaded);
+  const editRef = useRef<HTMLButtonElement>(null);
+  const editSection = useRef<HTMLElement>(null);
 
   const current = loaded && loaded.id === shownId ? loaded : null;
   const detail = current?.data ?? null;
   const product = detail?.product;
+  const edits = detail ? editKey(detail.dataSetId, detail.product.id) : null;
+  const draft = edits ? peekDraft(edits, readProductDraft) : null;
+  if (editing === null && detail) setEditing(!!draft && isProductChanged(draft));
+
+  /** Back to the record form, with focus on Edit, if this product's edit is what's open. */
+  const stopEditing = (id: string) => {
+    if (editSection.current?.dataset.product !== id) return;
+    flushSync(() => setEditing(false));
+    editRef.current?.focus();
+  };
+
   const category = product ? categories.find((c) => c.id === product.categoryId)?.name : undefined;
 
   return (
@@ -89,15 +83,27 @@ export function ProductSheet({ productId, categories, returnFocus, onClose, onCh
     >
       {!current && <div aria-hidden className="h-40 animate-pulse rounded-xl bg-muted motion-reduce:animate-none" />}
       {current?.error && (
-        <div role="alert" className="flex flex-col items-start gap-3">
-          <p className="text-sm">{current.error.status === 404 ? "That product doesn't exist. It may have been reset." : current.error.message}</p>
+        <div ref={reveal} role="alert" className="flex flex-col items-start gap-3">
+          <p className="text-sm">{current.error.status === 404 ? (
+              "That product doesn't exist. It may have been reset."
+            ) : current.error.status === 401 ? (
+              <>
+                You&apos;ve been signed out. <SignInLink />
+              </>
+            ) : detail ? (
+              `Couldn't refresh, so this may be out of date. ${current.error.message}`
+            ) : (
+              current.error.message
+            )}
+          </p>
           {current.error.status !== 404 && current.error.status !== 401 && (
-            <Button variant="outline" className="h-11" onClick={() => void reload()}>
+            <Button variant="outline" className="h-11" onClick={() => void reload(current.id)}>
               Try again
             </Button>
           )}
         </div>
       )}
+      {current && shownId && <LeftoverEntries productId={shownId} current={product && detail ? { dataSetId: detail.dataSetId, sku: product.sku, name: product.name } : null} />}
       {product && detail && (
         <>
           <section aria-label="Stock" className="flex flex-col gap-4">
@@ -106,8 +112,8 @@ export function ProductSheet({ productId, categories, returnFocus, onClose, onCh
                 <span className="font-display text-4xl leading-none font-[650] tabular-nums">{formatQuantity(product.level, product.unit)}</span>
                 <StatusMark status={product.status} className="text-sm" />
               </div>
-              {editing !== product.id && (
-                <Button variant="outline" className="h-11 rounded-xl" onClick={() => setEditing(product.id)}>
+              {!editing && (
+                <Button ref={editRef} variant="outline" className="h-11 rounded-xl" onClick={() => setEditing(true)}>
                   Edit
                 </Button>
               )}
@@ -140,18 +146,25 @@ export function ProductSheet({ productId, categories, returnFocus, onClose, onCh
             <Sparkline series={detail.series} unit={product.unit} />
           </section>
 
-          {editing === product.id ? (
-            <section aria-labelledby="edit-heading" className="flex flex-col gap-4">
+          {editing && edits ? (
+            <section ref={editSection} data-product={product.id} aria-labelledby="edit-heading" className="flex flex-col gap-4">
               <h3 id="edit-heading" className="font-display text-lg leading-none font-[650]">
                 Edit product
               </h3>
               <ProductForm
+                key={edits}
                 product={product}
                 categories={categories}
-                onCancel={() => setEditing(null)}
+                dataSetId={detail.dataSetId}
+                draftKey={edits}
+                onStale={() => reload(product.id)}
+                onCancel={() => {
+                  writeDraft(edits, null);
+                  stopEditing(product.id);
+                }}
                 onSaved={(saved) => {
-                  setEditing(null);
-                  setLoaded((l) => (l && l.data ? { ...l, data: { ...l.data, product: saved } } : l));
+                  show(saved);
+                  stopEditing(saved.id);
                   toast(`Saved ${saved.name}.`);
                   onChanged();
                 }}
@@ -162,10 +175,11 @@ export function ProductSheet({ productId, categories, returnFocus, onClose, onCh
               <RecordForm
                 key={product.id}
                 product={product}
-                onReview={reload}
+                dataSetId={detail.dataSetId}
+                onStale={() => reload(product.id)}
                 onRecorded={(result) => {
-                  setLoaded((l) => (l && l.data ? { ...l, data: { ...l.data, product: result.product } } : l));
-                  void reload();
+                  show(result.product);
+                  void reload(result.product.id);
                   onChanged();
                 }}
               />

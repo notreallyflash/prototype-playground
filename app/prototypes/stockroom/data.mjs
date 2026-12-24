@@ -23,6 +23,8 @@ export const LIMITS = {
   maxUnitCost: 10_000_000,
   maxReorderPoint: 100_000,
   maxQuantity: 100_000,
+  /** the most a level can reach (20,000 movements of 100,000), so any level can be counted */
+  maxCount: 2_000_000_000,
 };
 export const SKU_PATTERN = /^[A-Z0-9][A-Z0-9-]{2,19}$/;
 
