@@ -99,7 +99,8 @@ export async function nightwireDailyChecks(browser, url, { check, withPage }) {
     open({}, LATE, async (page) => {
       await button(page, "Reschedule: Oldest").focus();
       await page.keyboard.press("Enter");
-      await page.getByRole("menu").waitFor();
+      // Focus enters the menu a moment after it appears; keys pressed before that go to its button.
+      await page.waitForFunction(() => document.activeElement?.closest("[role=menu]"));
       await page.keyboard.press("End");
       await page.keyboard.press("Enter");
       await page.getByRole("menu").waitFor({ state: "detached" });
