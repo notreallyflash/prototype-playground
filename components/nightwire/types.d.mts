@@ -19,13 +19,6 @@ export type Task = {
 
 export type Filter = { day: string | null; project: string | null };
 
-/** What the quick-add line says. Missing parts are null. */
-export type Draft = {
-  title: string;
-  project: string | null;
-  priority: Priority | null;
-  due: string | null;
-};
 
 export type DayLoad = {
   day: string;

@@ -20,6 +20,7 @@ import { ROOT, discover, failOnDiscoveryErrors, parseArgs } from "./lib/prototyp
 import { identityChecks } from "./lib/identity-checks.mjs";
 import { lanChecks } from "./lib/lan-checks.mjs";
 import { nightwireChecks } from "./lib/nightwire-checks.mjs";
+import { nightwireDailyChecks } from "./lib/nightwire-daily-checks.mjs";
 import { startGatedServer } from "./lib/server.mjs";
 import { stockroomChecks } from "./lib/stockroom-checks.mjs";
 import { typeThroughTransitions } from "./lib/view-transition-checks.mjs";
@@ -429,6 +430,7 @@ async function main() {
     await identityChecks(browser, url, { check, withPage, slugs });
     if (slugs.includes("motion-tuner")) await motionTunerChecks(browser, url);
     if (slugs.includes("nightwire") && slugs.includes("nightwire-tuner")) await nightwireChecks(browser, url, { check, withPage });
+    if (slugs.includes("nightwire")) await nightwireDailyChecks(browser, url, { check, withPage });
     if (slugs.includes("stockroom")) await stockroomChecks(browser, url, { check, withPage, session });
   } finally {
     await browser.close();

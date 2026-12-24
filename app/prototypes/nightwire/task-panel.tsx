@@ -13,6 +13,8 @@ type TaskPanelProps = {
   open: boolean;
   onClose: () => void;
   onClosed: () => void;
+  /** the field to start in; without it, the panel's first control */
+  startIn: string | null;
   /** where focus goes once closed */
   returnFocus: () => HTMLElement | null;
   /** the form can't be used while the footer asks something */
@@ -22,7 +24,7 @@ type TaskPanelProps = {
 };
 
 /** The edit sheet: a side panel from lg: up, a bottom sheet below. It opens outside the page's tree, so it carries the theme itself. */
-export function TaskPanel({ open, onClose, onClosed, returnFocus, asking, footer, children }: TaskPanelProps) {
+export function TaskPanel({ open, onClose, onClosed, startIn, returnFocus, asking, footer, children }: TaskPanelProps) {
   const wide = useMediaQuery("(min-width: 1024px)");
   const [look] = useLook();
   const { className, style } = themed(look);
@@ -31,6 +33,7 @@ export function TaskPanel({ open, onClose, onClosed, returnFocus, asking, footer
       <SheetContent
         side={wide ? "right" : "bottom"}
         showCloseButton={false}
+        initialFocus={() => (startIn && document.getElementById(startIn)) || true}
         finalFocus={returnFocus}
         style={style}
         className={cn(className, theme.raised, "gap-0 motion-reduce:transition-none", wide ? "w-full sm:max-w-md" : "max-h-[90dvh]")}

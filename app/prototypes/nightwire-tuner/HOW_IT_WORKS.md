@@ -31,6 +31,7 @@ Reset ─► back to DEFAULT_LOOK            │
 - **Making a look the default**: Copy look gives the whole look. Put it in place of `DEFAULT_LOOK` in `components/nightwire/look.mjs`.
 - **Readability**: lightness is fixed per token, except the accent's, which has a safe range. Measured across the extremes of every colour control, text keeps at least 4.5:1 contrast, and the focus outline, field borders and priority colours at least 3:1.
 - **Light and dark**: both come from the same values, so check a look in each with Trail's theme selector. The glow shows only in the dark.
+- **Week blocks on a phone**: drawn at half the chosen height (6px at least), here and in Nightwire, to leave room for the list.
 - **Touch**: components can't be made shorter than 44px, and a checkbox of any size sits in a 44px button.
 - **Preview**: tasks, filters and buttons respond, but nothing there is saved, and Nightwire's own tasks are never touched.
 - **Randomize**: keeps overdue a warm red and the accent and medium priority away from it and from each other. Components with text share one family of shapes. It never changes the typeface.
