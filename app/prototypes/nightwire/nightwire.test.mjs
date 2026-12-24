@@ -1,7 +1,7 @@
 // Unit tests for Nightwire's logic, in plain Node. npm run test:units
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { addDays, dayKey, daysBetween, dueLabel, isDay, longDay } from "./dates.mjs";
+import { addDays, dayKey, daysBetween, dueLabel, isDay, longDay } from "../../../components/nightwire/dates.mjs";
 import { normalizeProject, parseDraft } from "./parse.mjs";
 import { groupTasks, newTaskId, sanitizeTasks, upsert, weekLoad } from "./tasks.mjs";
 

@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePersistentState } from "@/components/control-panel/use-persistent-state";
 import { TASKS_KEY, UNDO_MS, sampleTasks } from "./data";
 import { sanitizeTasks, upsert } from "./tasks.mjs";
-import type { Task } from "./types.mjs";
+import type { Task } from "@/components/nightwire/types.mjs";
 
 export type Undo = { message: string; before: Task[] };
 

@@ -1,0 +1,199 @@
+/*
+ * Nightwire's design system, as scoped tokens: Trail's utilities (bg-card,
+ * text-muted-foreground, …) pick these up inside .theme only, so Trail's
+ * header stays Field Notes. Sheets render outside the page's tree, so they
+ * carry .theme too.
+ *
+ * The --nw-* values are the adjustable ones. They are set inline by themed()
+ * (use-look.ts); the shipped values are DEFAULT_LOOK in look.mjs.
+ *
+ * The accent is always a fill under dark text. On the pale theme it can't
+ * draw lines, so --signal and --edge turn to ink there.
+ */
+.theme {
+  --background: oklch(0.95 calc(0.013 * var(--nw-tint)) var(--nw-base));
+  --foreground: oklch(0.21 calc(0.06 * var(--nw-tint)) var(--nw-base));
+  --card: oklch(0.99 calc(0.004 * var(--nw-tint)) var(--nw-base));
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(var(--nw-accent-light) var(--nw-accent-chroma) var(--nw-accent));
+  --primary-foreground: oklch(0.2 calc(0.06 * var(--nw-tint)) var(--nw-base));
+  --muted: oklch(0.905 calc(0.02 * var(--nw-tint)) var(--nw-base));
+  --muted-foreground: oklch(0.45 calc(0.045 * var(--nw-tint)) var(--nw-base));
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --accent: var(--muted);
+  --accent-foreground: var(--foreground);
+  --destructive: oklch(0.43 0.17 var(--nw-alert));
+  --border: oklch(0.8 calc(0.03 * var(--nw-tint)) var(--nw-base));
+  --input: oklch(0.6 calc(0.05 * var(--nw-tint)) var(--nw-base));
+  --signal: oklch(0.42 calc(0.2 * var(--nw-tint)) var(--nw-base));
+  --signal-foreground: oklch(0.99 calc(0.004 * var(--nw-tint)) var(--nw-base));
+  --ring: var(--signal);
+  --radius: var(--nw-radius);
+  /* Outline of an accent block, and the middle priority. */
+  --edge: var(--foreground);
+  --ion: oklch(0.54 0.17 var(--nw-second));
+  /* What an unfilled component sits on. */
+  --surface: var(--background);
+
+  color: var(--foreground);
+  font-family: var(--nw-font), ui-sans-serif, system-ui, sans-serif;
+  font-weight: 500;
+}
+
+:global(.dark) .theme {
+  --background: oklch(0.155 calc(0.04 * var(--nw-tint)) var(--nw-base));
+  --foreground: oklch(0.95 calc(0.018 * var(--nw-tint)) var(--nw-base));
+  --card: oklch(0.205 calc(0.052 * var(--nw-tint)) var(--nw-base));
+  --muted: oklch(0.27 calc(0.06 * var(--nw-tint)) var(--nw-base));
+  --muted-foreground: oklch(0.75 calc(0.045 * var(--nw-tint)) var(--nw-base));
+  --destructive: oklch(0.72 0.19 var(--nw-alert));
+  --border: oklch(0.34 calc(0.07 * var(--nw-tint)) var(--nw-base));
+  --input: oklch(0.52 calc(0.09 * var(--nw-tint)) var(--nw-base));
+  --signal: var(--primary);
+  --signal-foreground: var(--primary-foreground);
+  --edge: var(--primary);
+  --ion: oklch(0.68 0.15 var(--nw-second));
+}
+
+.raised {
+  --surface: var(--card);
+}
+
+/*
+ * Shaped components. The shape is drawn by two layers behind the content,
+ * --line and, inset by the line's width, --fill. So a border follows any
+ * shape, and clip-path never touches the element's own focus outline.
+ */
+.part {
+  position: relative;
+  isolation: isolate;
+  border: 0;
+  border-radius: var(--shape-radius);
+  background: none;
+  box-shadow: none;
+}
+.part::before,
+.part::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: var(--shape-radius);
+  clip-path: var(--shape-clip);
+  background: var(--line);
+  pointer-events: none;
+  transition: background-color 200ms;
+}
+.part::after {
+  inset: calc(var(--line-width, 1px) * var(--inset-y, 1)) calc(var(--line-width, 1px) * var(--inset-x, 1)) var(--line-width, 1px);
+  border-radius: max(0px, var(--shape-radius) - var(--line-width, 1px));
+  background: var(--fill);
+}
+
+.row {
+  --shape-clip: var(--nw-row-clip);
+  --shape-radius: var(--nw-row-radius);
+  min-height: var(--nw-row-size);
+  padding-left: calc(0.25rem + var(--nw-row-left));
+  padding-right: calc(0.25rem + var(--nw-row-right));
+}
+.button {
+  --shape-clip: var(--nw-button-clip);
+  --shape-radius: var(--nw-button-radius);
+  height: var(--nw-button-size);
+  min-width: 3rem;
+  padding-left: calc(var(--pad, 1.25rem) + var(--nw-button-left));
+  padding-right: calc(var(--pad, 1.25rem) + var(--nw-button-right));
+}
+.field {
+  --shape-clip: var(--nw-field-clip);
+  --shape-radius: var(--nw-field-radius);
+}
+.field input {
+  height: var(--nw-field-size);
+  border-radius: var(--nw-field-radius);
+  padding-left: calc(0.75rem + var(--nw-field-left));
+  padding-right: calc(0.75rem + var(--nw-field-right));
+}
+.chip {
+  --shape-clip: var(--nw-chip-clip);
+  --shape-radius: var(--nw-chip-radius);
+  min-height: var(--nw-chip-size);
+  padding-left: calc(0.75rem + var(--nw-chip-left));
+  padding-right: calc(0.75rem + var(--nw-chip-right));
+}
+.option {
+  --shape-clip: var(--nw-option-clip);
+  --shape-radius: var(--nw-option-radius);
+  min-height: var(--nw-option-size);
+  padding-left: calc(0.25rem + var(--nw-option-left));
+  padding-right: calc(0.25rem + var(--nw-option-right));
+}
+.check {
+  --shape-clip: var(--nw-check-clip);
+  --shape-radius: var(--nw-check-radius);
+  --inset-y: var(--nw-check-inset-y);
+  --inset-x: var(--nw-check-inset-x);
+  --line-width: 2px;
+  width: var(--nw-check-size);
+  height: var(--nw-check-size);
+}
+.check svg {
+  width: calc(var(--nw-check-size) * var(--nw-tick));
+  height: calc(var(--nw-check-size) * var(--nw-tick));
+  translate: 0 var(--nw-tick-drop);
+}
+.block {
+  --shape-clip: var(--nw-block-clip);
+  --shape-radius: var(--nw-block-radius);
+  --inset-y: var(--nw-block-inset-y);
+  --inset-x: var(--nw-block-inset-x);
+  height: var(--nw-block-size);
+}
+/* Room for five blocks, their gaps and the line under them. */
+.stack {
+  height: calc(5 * var(--nw-block-size) + 1.625rem);
+}
+
+/* A wire grid behind the title and the week, gone before the list starts. */
+.ground {
+  position: relative;
+  isolation: isolate;
+}
+.ground::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 22rem;
+  z-index: -1;
+  pointer-events: none;
+  opacity: var(--nw-grid);
+  background:
+    linear-gradient(var(--border) 1px, transparent 1px) center top / 2rem 2rem,
+    linear-gradient(90deg, var(--border) 1px, transparent 1px) center top / 2rem 2rem;
+  mask-image: linear-gradient(black, transparent 90%);
+}
+
+/* High-priority blocks glow in the dark; on the pale theme it would only smudge. */
+:global(.dark) .lit {
+  /* drop-shadow follows the block's shape; box-shadow would not. */
+  filter: drop-shadow(0 0 0.5rem color-mix(in oklch, var(--primary) calc(var(--nw-glow) * 100%), transparent));
+}
+
+/* A completed title breaks up for a moment, then settles. */
+.glitch {
+  animation: glitch 360ms steps(1, end) 1;
+}
+@keyframes glitch {
+  0% { transform: translateX(-3px); clip-path: inset(0 0 55% 0); text-shadow: 3px 0 var(--destructive); }
+  25% { transform: translateX(3px); clip-path: inset(40% 0 0 0); text-shadow: -3px 0 var(--ion); }
+  50% { transform: translateX(-2px); clip-path: inset(20% 0 30% 0); text-shadow: 2px 0 var(--destructive); }
+  75% { transform: translateX(1px); clip-path: none; text-shadow: -1px 0 var(--ion); }
+  100% { transform: none; clip-path: none; text-shadow: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glitch { animation: none; }
+}

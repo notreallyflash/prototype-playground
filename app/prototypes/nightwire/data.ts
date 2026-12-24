@@ -1,12 +1,9 @@
-import { addDays } from "./dates.mjs";
-import type { Filter, Priority, Status, Task } from "./types.mjs";
+import { addDays } from "@/components/nightwire/dates.mjs";
+import type { Filter, Priority, Status, Task } from "@/components/nightwire/types.mjs";
 
 export const TASKS_KEY = "nightwire:tasks";
 export const NO_FILTER: Filter = { day: null, project: null };
 export const UNDO_MS = 8000;
-
-export const PRIORITY_LABELS: Record<Priority, string> = { high: "High", medium: "Medium", low: "Low" };
-export const STATUS_LABELS: Record<Status, string> = { todo: "To do", doing: "In progress", done: "Done" };
 
 type Sample = [title: string, project: string | null, priority: Priority, dueIn: number | null, status: Status, notes?: string];
 

@@ -1,0 +1,11 @@
+/* The component being edited, outlined wherever it appears. Focus keeps its own outline. */
+.stage[data-marked="row"] [data-part="row"],
+.stage[data-marked="button"] [data-part="button"]:not(:focus-visible),
+.stage[data-marked="field"] [data-part="field"],
+.stage[data-marked="chip"] [data-part="chip"]:not(:focus-visible),
+.stage[data-marked="option"] [data-part="option"]:not(:has(:focus-visible)),
+.stage[data-marked="check"] [data-part="check"],
+.stage[data-marked="block"] [data-part="block"] {
+  outline: 1px dashed var(--foreground);
+  outline-offset: 2px;
+}

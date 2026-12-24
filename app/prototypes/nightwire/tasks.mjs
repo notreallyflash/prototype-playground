@@ -1,9 +1,9 @@
 // @ts-check
 // Task rules: sorting, grouping, filtering, the week's load, and cleaning up
 // whatever was stored. Pure: today and randomness are passed in.
-import { addDays, isDay } from "./dates.mjs";
+import { addDays, isDay, isOverdue } from "../../../components/nightwire/dates.mjs";
 import { normalizeProject } from "./parse.mjs";
-/** @import { DayLoad, Filter, Priority, Status, Task } from "./types.mjs" */
+/** @import { DayLoad, Filter, Priority, Status, Task } from "../../../components/nightwire/types.mjs" */
 
 /** @type {readonly Priority[]} */
 export const PRIORITIES = ["high", "medium", "low"];
@@ -16,9 +16,6 @@ export const TITLE_MAX = 160;
 export function newTaskId(source = globalThis.crypto) {
   return Array.from(source.getRandomValues(new Uint8Array(8)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
-
-/** @param {Task} task @param {string} today */
-export const isOverdue = (task, today) => task.status !== "done" && task.due !== null && task.due < today;
 
 /** Earliest due first, undated last; then priority; then oldest. @param {Task} a @param {Task} b */
 export function byUrgency(a, b) {

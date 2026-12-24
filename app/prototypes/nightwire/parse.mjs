@@ -2,8 +2,8 @@
 // Reads the quick-add line: "Rotate the API keys fri !high #infra".
 // - #word and !high / !medium / !low (or !1 / !2 / !3) count anywhere.
 // - A day counts only as the last word left, so "Sun shield order" stays a title.
-import { addDays, weekday } from "./dates.mjs";
-/** @import { Draft, Priority } from "./types.mjs" */
+import { addDays, weekday } from "../../../components/nightwire/dates.mjs";
+/** @import { Draft, Priority } from "../../../components/nightwire/types.mjs" */
 
 /** @type {Record<string, Priority>} */
 const PRIORITIES = {

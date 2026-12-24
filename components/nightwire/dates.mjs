@@ -2,6 +2,8 @@
 // Calendar-day arithmetic on "YYYY-MM-DD" keys. All in UTC, so a clock change
 // never makes a day 23 or 25 hours long. Only dayKey() reads local time.
 
+/** @import { Task } from "./types.mjs" */
+
 const DAY_MS = 86_400_000;
 
 /** @param {Date} date @returns {string} the local calendar day */
@@ -53,3 +55,6 @@ export function dueLabel(day, today) {
   if (distance < 0) return distance === -1 ? "1 day late" : `${-distance} days late`;
   return format(day, { weekday: "short", day: "numeric", month: "short" }).replace(",", "");
 }
+
+/** @param {Task} task @param {string} today */
+export const isOverdue = (task, today) => task.status !== "done" && task.due !== null && task.due < today;
