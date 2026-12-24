@@ -44,6 +44,17 @@ export function useTasks(today: string) {
       write(next, message ? { message, changes: [change] } : undefined);
       return task;
     },
+    /** The same change to several tasks, undone together. */
+    editAll: (opened: Task[], fields: Partial<Task>, message: string) => {
+      const changes: Change[] = [];
+      let next = latest.current;
+      for (const task of opened) {
+        const result = applyEdit(next, task, fields);
+        next = result.tasks;
+        changes.push(result.change);
+      }
+      write(next, { message, changes });
+    },
     remove: (ids: string[], message: string) => {
       const gone = latest.current.filter(({ id }) => ids.includes(id));
       write(latest.current.filter(({ id }) => !ids.includes(id)), { message, changes: gone.map((before) => ({ before, after: null })) });

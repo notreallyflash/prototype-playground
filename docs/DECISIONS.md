@@ -411,6 +411,13 @@ The theme decision was accepted with a System option; see D-13.
 - **Alternatives:** Saving while typing: nothing to ask, but no way to back out of an edit without a full history. Locking a task open in another tab: more machinery than one browser's list needs.
 - **Trade-offs:** If two tabs change the same field, the last save wins. The hook change also applies to Motion Tuner and Nightwire Tuner, which now keep a refused change for the session, as the hook always claimed; they don't show a message.
 
+### C-22: Nightwire applies clear dates and only offers doubtful ones
+- **Who:** Claude, 2026-12-24, for Nightwire's daily flow, which the owner asked for with Todoist and TickTick as references.
+- **Context:** Both apps recognise dates while you type and let you cancel one by pressing it or Delete. They apply every guess. The owner's rule is stricter: an ordinary title must never become a date.
+- **Decision:** A day phrase at the end of the line is applied when it is clear, offered when it could be the title's own words, and ignored when the words before it change its meaning (`day-phrase.mjs`). What was understood shows as buttons that switch each part on or off; the typed line never changes. Late tasks have their own first section with a reschedule menu, for one or all, as in Todoist.
+- **Alternatives:** Highlighting inside the field: closer to the references, but a text field can't hold pressable parts, and a drawn copy behind it drifts when long text scrolls. Delete to cancel: without a highlight, a first press that removes nothing looks broken. A date library: more phrases, but built to find dates, not to doubt them.
+- **Trade-offs:** Some real dates need one more press ("Call Sam Friday", "in 3 days"). The word lists are English and can't cover every title, so what was applied is always visible and reversible. Times and repeats aren't read: tasks have no fields for them.
+
 ### C-17: accepted as D-22
 The gallery card naming was accepted by the owner; see D-22.
 

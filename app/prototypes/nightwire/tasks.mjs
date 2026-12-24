@@ -1,9 +1,11 @@
 // @ts-check
 // Task rules: sorting, grouping, filtering, the week's load, and cleaning up
 // whatever was stored. Pure: today and randomness are passed in.
-import { addDays, isDay, isOverdue } from "../../../components/nightwire/dates.mjs";
+import { addDays, dueLabel, isDay, isOverdue } from "../../../components/nightwire/dates.mjs";
+import { nextMonday } from "./day-phrase.mjs";
 import { normalizeProject } from "./parse.mjs";
 /** @import { DayLoad, Filter, Priority, Status, Task } from "../../../components/nightwire/types.mjs" */
+/** @import { Group } from "./tasks.mjs" */
 
 /** @type {readonly Priority[]} */
 export const PRIORITIES = ["high", "medium", "low"];
@@ -38,14 +40,39 @@ export const isOnDay = (task, day, today) => task.due === day || (day === today 
 export const matches = (task, filter, today) =>
   (filter.project === null || task.project === filter.project) && (filter.day === null || isOnDay(task, filter.day, today));
 
-/** @param {readonly Task[]} tasks @param {Filter} filter @param {string} today @returns {Record<Status, Task[]>} */
-export function groupTasks(tasks, filter, today) {
-  const shown = tasks.filter((task) => matches(task, filter, today)).sort(byUrgency);
-  return {
-    doing: shown.filter((task) => task.status === "doing"),
-    todo: shown.filter((task) => task.status === "todo"),
-    done: shown.filter((task) => task.status === "done"),
-  };
+/** Overdue tasks come first, started or not. @param {readonly Task[]} tasks @param {string} today @returns {Record<Group, Task[]>} */
+export function groupTasks(tasks, today) {
+  /** @type {Record<Group, Task[]>} */
+  const groups = { overdue: [], doing: [], todo: [], done: [] };
+  for (const task of [...tasks].sort(byUrgency)) groups[isOverdue(task, today) ? "overdue" : task.status].push(task);
+  return groups;
+}
+
+/** Where a late task can go in one press. On a Sunday, tomorrow is next week. @param {string} today */
+export function rescheduleDays(today) {
+  const tomorrow = addDays(today, 1);
+  const monday = nextMonday(today);
+  return [
+    { day: today, label: "Today" },
+    { day: tomorrow, label: "Tomorrow" },
+    ...(monday === tomorrow ? [] : [{ day: monday, label: "Next week" }]),
+  ];
+}
+
+/** "today", "tomorrow" or "Mon 28 Dec", for use inside a sentence. @param {string} day @param {string} today */
+export const dayInSentence = (day, today) => dueLabel(day, today).replace(/^To/, "to");
+
+/**
+ * The sample tasks still as shipped, apart from ticking or moving them. One
+ * whose words or project were changed is the visitor's own.
+ * @param {readonly Task[]} tasks @param {readonly Task[]} samples
+ */
+export function untouchedSamples(tasks, samples) {
+  const shipped = new Map(samples.map((task) => [task.id, task]));
+  return tasks.filter((task) => {
+    const sample = shipped.get(task.id);
+    return sample && sample.title === task.title && sample.notes === task.notes && sample.project === task.project;
+  });
 }
 
 /** @param {readonly Task[]} tasks @param {string} today @returns {DayLoad[]} */

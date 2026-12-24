@@ -29,13 +29,13 @@ export function WeekStrip({ week, today, selected, onSelect }: WeekStripProps) {
             onClick={() => onSelect(selected === day ? null : day)}
             className={cn(
               theme.day,
-              "flex min-w-0 flex-col items-stretch rounded-lg gap-2 px-1 pt-3 pb-2 transition-colors duration-200 sm:px-2",
+              "flex min-w-0 flex-col items-stretch rounded-lg gap-1 px-1 pt-1.5 pb-1 sm:gap-2 sm:pt-3 sm:pb-2 transition-colors duration-200 sm:px-2",
               selected === day
                 ? "bg-card shadow-[inset_0_0_0_2px_var(--signal)]"
                 : "hover:bg-card active:bg-card",
             )}
           >
-            <span aria-hidden className={cn(theme.stack, "flex flex-col justify-end gap-1 border-b border-input pb-1")}>
+            <span aria-hidden className={cn(theme.stack, "flex flex-col justify-end gap-0.5 border-b border-input pb-1 sm:gap-1")}>
               {tasks.slice(0, MAX_BLOCKS).reverse().map((task) => (
                 <span
                   key={task.id}

@@ -11,7 +11,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const { className, style } = themed(look);
   return (
     <main className={cn(className, theme.ground, "flex-1 bg-background")} style={style}>
-      <div className="mx-auto w-full max-w-2xl px-4 pt-8 pb-24">{children}</div>
+      <div className="mx-auto w-full max-w-2xl px-4 pt-3 pb-24 sm:pt-8">{children}</div>
     </main>
   );
 }

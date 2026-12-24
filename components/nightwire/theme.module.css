@@ -157,6 +157,11 @@
 .stack {
   height: calc(5 * var(--nw-block-size) + 1.625rem);
 }
+/* On a phone the list matters more than the strip: half-height blocks. */
+@media (width < 40rem) {
+  .block { height: max(6px, var(--nw-block-size) * 0.5); }
+  .stack { height: calc(5 * max(6px, var(--nw-block-size) * 0.5) + 1rem); }
+}
 
 /* A wire grid behind the title and the week, gone before the list starts. */
 .ground {

@@ -1,4 +1,5 @@
-import { CheckIcon, PauseIcon, PlayIcon } from "lucide-react";
+import type { ReactNode } from "react";
+import { CheckIcon, PauseIcon, PlayIcon, TextIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { dueLabel, isOverdue } from "./dates.mjs";
@@ -16,9 +17,15 @@ type TaskRowProps = {
   onStatus: (task: Task, status: Status, control: string) => void;
   /** without it the title is plain text */
   onEdit?: (task: Task) => void;
+  /** the title as shown, when some of it is marked */
+  title?: ReactNode;
+  /** a line of the notes */
+  excerpt?: ReactNode;
+  /** one more button, before Start */
+  action?: ReactNode;
 };
 
-export function TaskRow({ task, today, glitch, onStatus, onEdit }: TaskRowProps) {
+export function TaskRow({ task, today, glitch, onStatus, onEdit, title, excerpt, action }: TaskRowProps) {
   const done = task.status === "done";
   const doing = task.status === "doing";
   const late = isOverdue(task, today);
@@ -34,8 +41,15 @@ export function TaskRow({ task, today, glitch, onStatus, onEdit }: TaskRowProps)
           glitch && theme.glitch,
         )}
       >
-        {task.title}
+        <span>{title ?? task.title}</span>
+        {task.notes && (
+          <span className="ml-2 inline-flex align-[-0.15em] text-muted-foreground">
+            <TextIcon aria-hidden className="size-3.5" />
+            <span className="sr-only">Has notes</span>
+          </span>
+        )}
       </span>
+      {excerpt && <span className="text-sm leading-snug wrap-anywhere text-muted-foreground">{excerpt}</span>}
       <span className="annotation flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
         {!done && <PriorityMark priority={task.priority} />}
         {task.due && !done && <span className={cn(late && "text-destructive")}>{dueLabel(task.due, today)}</span>}
@@ -74,6 +88,7 @@ export function TaskRow({ task, today, glitch, onStatus, onEdit }: TaskRowProps)
       ) : (
         <div className={textClass}>{text}</div>
       )}
+      {action}
       {!done && (
         <Button
           id={startId}
