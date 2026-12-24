@@ -12,14 +12,17 @@ export const MAX_MOVEMENTS = 20_000;
 /** The same for the catalogue. */
 export const MAX_PRODUCTS = 1_000;
 export const MAX_CATEGORIES = 100;
+/** And for remembered request ids. Forgetting one could let a refused request in late. */
+export const MAX_REQUESTS = 100_000;
 
 /**
- * What a request id was used for: what it recorded, or "replaced" when a later
- * request took its place, so it is refused if it still arrives. Every id is
+ * What a request id was used for: what it recorded; "replaced" when a later
+ * request took its place; or "refused" when the user was told no. The last two
+ * can never record anything, however late another copy arrives. Every id is
  * remembered until the data is reset, so a retry is recognised however late it
  * comes; the limits above bound how many there can be.
  * @typedef {{ kind: "movement" | "product" | "category", productId?: string, resultId: string, content: string }} RecordedRequest
- * @typedef {RecordedRequest | { kind: "replaced" }} RequestEntry
+ * @typedef {RecordedRequest | { kind: "replaced" | "refused" }} RequestEntry
  */
 
 /**

@@ -9,7 +9,9 @@ export type FormProblem =
   | { kind: "fields"; fields: Record<string, string> }
   | { kind: "conflict" | "clash" | "reset" | "signed-out" | "form"; message: string }
   /** An earlier request was recorded. `again` is its entry, when the form held nothing else. */
-  | { kind: "already"; message: string; again: RecordForm | null };
+  | { kind: "already"; message: string; again: RecordForm | null }
+  /** An unanswered entry turned out never to have been recorded. `again` is that entry. */
+  | { kind: "unrecorded"; message: string; again: RecordForm };
 
 /**
  * Every draft: `sending` is the attempt being answered, if any. An answer

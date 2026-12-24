@@ -1,8 +1,14 @@
 "use client";
 
 import { draftKeys, peekDraft, useDraftChanges, writeDraft } from "./draft-store";
-import { describeEdit, describeEntry, isRecordTyped, parseKey, readProductDraft, readRecordDraft, recordKey } from "./drafts.mjs";
+import { describeEdit, describeEntry, isRecordTyped, parseKey, readProductDraft, readRecordDraft, recordKey, type RecordDraft } from "./drafts.mjs";
 import { focusSheet, Notice, NoticeButton } from "./form-problem";
+
+/**
+ * Nothing in the form would be lost by putting other text in it: nothing typed,
+ * nothing being sent, and nothing it still has to tell the user.
+ */
+const isFree = (draft: RecordDraft | null) => !draft || (!isRecordTyped(draft.form) && !draft.sending && (!draft.problem || draft.problem.kind === "fields"));
 
 /**
  * What was typed for this product id before the demo data was reset. The id
@@ -38,10 +44,14 @@ export function LeftoverEntries({ productId, current }: { productId: string; cur
     const taken = target ? peekDraft(target, readRecordDraft) : null;
     return (
       <Notice key={key} role="note" message={`Typed for ${draft.name} before the demo data was reset: ${describeEntry(draft.form)}.`}>
-        {target && !(taken && isRecordTyped(taken.form)) && (
+        {target && isFree(taken) && (
           <NoticeButton
             onClick={() => {
-              writeDraft(target, { ...draft, unsettled: [], sending: null, problem: null, kept: false });
+              // Only the text moves. What this product still waits to hear about stays, under its own id.
+              const now = peekDraft(target, readRecordDraft);
+              const moved = peekDraft(key, readRecordDraft);
+              if (!moved || !isFree(now)) return;
+              writeDraft(target, { ...moved, unsettled: now?.unsettled ?? [], sending: null, problem: null, kept: false });
               discard(key);
             }}
           >

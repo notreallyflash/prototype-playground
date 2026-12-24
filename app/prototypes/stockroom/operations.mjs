@@ -5,15 +5,15 @@
 // - sent again with the same content, it goes under the same id (a retry);
 // - other content gets an id of its own and names the ones it replaces, so the
 //   server either says what was already saved or makes sure it never will be.
+// A refusal settles it: the server retires a refused id, so no late copy can be
+// saved, and trying again is a new operation.
 import { LIMITS } from "./data.mjs";
 import { isUnanswered } from "./drafts.mjs";
 
 /**
  * @template I
- * @typedef {{ id: string, content: string, label: string, input: I, dataSetId: string, refused: boolean }} Operation
- * content: what is sent, as JSON; label and input: to show it and put it back;
- * refused: a retry was turned down, so it wasn't saved, though the first try
- * could still arrive.
+ * @typedef {{ id: string, content: string, label: string, input: I, dataSetId: string }} Operation
+ * content: what is sent, as JSON; label and input: to show it and put it back
  */
 /**
  * @template I
@@ -32,7 +32,7 @@ export function attemptFor(unsettled, what, newId) {
   // A reset forgets every request, and refuses the ones made before it.
   const open = unsettled.filter((o) => o.dataSetId === what.dataSetId);
   const earlier = open.find((o) => o.content === what.content);
-  const operation = earlier ?? { id: newId(), ...what, refused: false };
+  const operation = earlier ?? { id: newId(), ...what };
   const others = open.filter((o) => o !== earlier);
   return { operation, retry: earlier !== undefined, replaces: others.slice(-LIMITS.maxReplaces).map((o) => o.id), unsettled: [...others, operation] };
 }
@@ -49,10 +49,9 @@ export function settle(unsettled, { operation, retry, replaces }, error) {
   const without = (/** @type {readonly string[]} */ ids) => unsettled.filter((o) => !ids.includes(o.id));
   if (error === null || error.code === "already_recorded" || error.code === "data_reset") return without([operation.id, ...replaces]);
   if (isUnanswered(error)) return [...unsettled];
-  if (!retry || error.code === "replaced") return without([operation.id]);
-  // Signed out, say: the server never looked, so the first try is as unknown as before.
-  if (![400, 404, 409, 503].includes(error.status)) return [...unsettled];
-  return unsettled.map((o) => (o.id === operation.id ? { ...o, refused: true } : o));
+  // Refused before it reached the data (signed out, say): an earlier try is as unknown as it was.
+  if (retry && (error.code === "unknown" || ![400, 404, 409, 503].includes(error.status))) return [...unsettled];
+  return without([operation.id]);
 }
 
 /**
@@ -61,4 +60,13 @@ export function settle(unsettled, { operation, retry, replaces }, error) {
  * @param {readonly Operation<I>[]} unsettled
  * @param {string} dataSetId
  */
-export const unansweredIn = (unsettled, dataSetId) => unsettled.filter((o) => o.dataSetId === dataSetId && !o.refused).at(-1) ?? null;
+export const unansweredIn = (unsettled, dataSetId) => unsettled.filter((o) => o.dataSetId === dataSetId).at(-1) ?? null;
+
+/**
+ * Once an attempt is saved: the unanswered ones it replaced, now known never to
+ * have been. Nobody else can tell the user that.
+ * @template I
+ * @param {Attempt<I>} attempt
+ * @returns {Operation<I>[]}
+ */
+export const unrecordedAfter = ({ unsettled, replaces }) => unsettled.filter((o) => replaces.includes(o.id));

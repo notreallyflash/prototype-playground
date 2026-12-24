@@ -5,7 +5,7 @@ import { beforeEach, describe, test } from "node:test";
 import { newRequestId } from "../request-id.mjs";
 import { levelOf } from "../stock.mjs";
 import * as api from "./handlers.mjs";
-import { createStore, getStore, MAX_CATEGORIES, MAX_MOVEMENTS, MAX_PRODUCTS } from "./store.mjs";
+import { createStore, getStore, MAX_CATEGORIES, MAX_MOVEMENTS, MAX_PRODUCTS, MAX_REQUESTS } from "./store.mjs";
 
 const { getProduct, listCategories, listProducts, resetDemo } = api;
 
@@ -496,11 +496,93 @@ describe("a request that replaces an unanswered one", () => {
     const garden = { name: "Garden", requestId: rid() };
     assert.equal(createCategory(store, { body: { name: "Yard", replaces: [garden.requestId] } }).status, 201);
     refused(createCategory(store, { body: garden }), "replaced");
-    assert.deepEqual([store.products.size, store.categories.size], [61, 7]);
+    const lost = { ...NEW, sku: "TST-003", requestId: rid() };
+    assert.equal(createProduct(store, { body: { ...NEW, sku: "TST-004", replaces: [lost.requestId] } }, NOW).status, 201);
+    refused(createProduct(store, { body: lost }, NOW), "replaced");
+    assert.deepEqual([store.products.size, store.categories.size], [62, 7]);
   });
 
   test("400 for ids that aren't", () => {
     for (const replaces of ["req-00000001", [5], ["x"], Array.from({ length: 11 }, rid)]) assert.ok(record(delivery(1, { replaces })).body.error.fields.replaces, JSON.stringify(replaces));
+  });
+});
+
+describe("a refused request", () => {
+  const record = (body, id = "p_001") => recordMovement(store, { id, body }, NOW);
+  const deliver = (quantity) => assert.equal(record({ requestId: rid(), type: "received", reason: "delivery", quantity }).status, 201);
+
+  test("can't ship once there is stock again, however late a copy arrives", () => {
+    const { level } = product();
+    for (const body of [{ type: "shipped", reason: "order", quantity: level + 10 }, { type: "adjusted", reason: "lost", quantity: -(level + 10) }]) {
+      const before = product().level;
+      const first = { requestId: rid(), ...body, quantity: body.quantity < 0 ? -(before + 10) : before + 10 };
+      refused(record(first), "insufficient_stock");
+      deliver(20);
+      refused(record(first), "refused");
+      assert.equal(product().level, before + 20, "nothing shipped");
+      // Meant again, it is a request of its own, and recorded once.
+      const again = { ...first, requestId: rid() };
+      assert.equal(record(again).status, 201);
+      assert.equal(record(again).body.data.replayed, true);
+      refused(record(first), "insufficient_stock");
+      assert.equal(product().level, 10);
+      deliver(level);
+    }
+  });
+
+  test("a count refused for its version isn't taken by a copy that carries a later one", () => {
+    const { level, version } = product();
+    const count = { requestId: rid(), type: "adjusted", reason: "stocktake", countedLevel: 3 };
+    deliver(5);
+    refused(record({ ...count, version }), "version_conflict");
+    refused(record({ ...count, version: version + 1 }), "refused");
+    assert.equal(product().level, level + 5);
+    assert.equal(record({ ...count, requestId: rid(), version: version + 1 }).body.data.product.level, 3);
+  });
+
+  test("a corrected entry goes under its own id; naming the refused one is harmless", () => {
+    const { level } = product();
+    const first = { requestId: rid(), type: "shipped", reason: "order", quantity: level + 10 };
+    refused(record(first), "insufficient_stock");
+    assert.equal(record({ ...first, requestId: rid(), quantity: 4, replaces: [first.requestId] }).status, 201);
+    deliver(50);
+    refused(record(first), "refused");
+    assert.equal(product().level, level + 46);
+  });
+
+  test("products and categories: not once the SKU, the category or the name is free", () => {
+    const taken = { ...NEW, sku: product().sku, requestId: rid() };
+    refused(createProduct(store, { body: taken }, NOW), "duplicate_sku");
+    updateProduct(store, { id: "p_001", body: { version: product().version, sku: "MOVED-1" } }, NOW);
+    refused(createProduct(store, { body: taken }, NOW), "refused");
+    const early = { ...NEW, categoryId: "c_07", requestId: rid() };
+    assert.equal(createProduct(store, { body: early }, NOW).status, 404);
+    const tools = { name: "Tools", requestId: rid() };
+    refused(createCategory(store, { body: tools }), "duplicate_category");
+    assert.equal(createCategory(store, { body: { name: "Garden" } }).body.data.id, "c_07");
+    refused(createProduct(store, { body: early }, NOW), "refused");
+    const { id, version } = listCategories(store).body.data.find((c) => c.name === "Tools");
+    updateCategory(store, { id, body: { name: "Hardware", version } });
+    refused(createCategory(store, { body: tools }), "refused");
+    assert.deepEqual([store.products.size, store.categories.size], [60, 7]);
+    assert.equal(createProduct(store, { body: { ...taken, requestId: rid() } }, NOW).status, 201);
+  });
+
+  test("ids are never forgotten to make room: once full, nothing more is recorded", () => {
+    const { level } = product();
+    const first = { requestId: rid(), type: "shipped", reason: "order", quantity: level + 10 };
+    const saved = { requestId: rid(), type: "received", reason: "delivery", quantity: 20 };
+    refused(record(first), "insufficient_stock");
+    record(saved);
+    for (let i = 0; store.requests.size < MAX_REQUESTS; i++) store.requests.set(`full-${i}`, { kind: "refused" });
+    refused(record(first), "demo_full");
+    refused(record({ ...saved, requestId: rid() }), "demo_full");
+    refused(createProduct(store, { body: NEW }, NOW), "demo_full");
+    refused(createCategory(store, { body: { name: "Garden" } }), "demo_full");
+    assert.equal(record(saved).body.data.replayed, true, "a retry is still recognised");
+    assert.equal(product().level, level + 20);
+    resetDemo(store, { body: { dataSetId: store.dataSetId } }, NOW);
+    deliver(1);
   });
 });
 

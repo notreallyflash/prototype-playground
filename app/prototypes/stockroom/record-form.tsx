@@ -69,7 +69,7 @@ export function RecordForm({ product, dataSetId, onRecorded, onStale, isCurrent 
       mounted.current = false;
       updateDraft(key, readRecordDraft, (d) => {
         const typed = isRecordTyped(d.form);
-        return typed || d.sending || d.unsettled.length > 0 ? { ...d, kept: typed } : null;
+        return typed || d.sending || d.unsettled.length > 0 || d.problem?.kind === "unrecorded" ? { ...d, kept: typed } : null;
       });
     };
   }, [key]);
@@ -80,11 +80,11 @@ export function RecordForm({ product, dataSetId, onRecorded, onStale, isCurrent 
     if (now.sending) return;
     const form = { ...now.form, ...next };
     // These still hold after an edit; the rest was about the text as it was.
-    const stays = now.problem?.kind === "reset" || now.problem?.kind === "signed-out" || (now.problem?.kind === "conflict" && !next.kind) || (now.problem?.kind === "already" && !now.problem.again);
+    const stays = now.problem?.kind === "unrecorded" || now.problem?.kind === "reset" || now.problem?.kind === "signed-out" || (now.problem?.kind === "conflict" && !next.kind) || (now.problem?.kind === "already" && !now.problem.again);
     patch({ form, kept: now.kept && isRecordTyped(form), problem: stays ? now.problem : null });
   };
   const clear = () => {
-    patch({ form: EMPTY, kept: false, problem: null });
+    patch({ form: EMPTY, kept: false, problem: problem?.kind === "unrecorded" ? problem : null });
     amountRef.current?.focus();
   };
   const choose = (kind: RecordKind) => update({ ...emptyForm(kind), amount: form.amount, note: form.note });
@@ -105,7 +105,7 @@ export function RecordForm({ product, dataSetId, onRecorded, onStale, isCurrent 
       focusField(fields);
       return;
     }
-    const { result, mine } = await submitDraft(key, readRecordDraft, now, { content, label: describeEntry(form), input: form, dataSetId }, (requestIds) =>
+    const { result, mine, unrecorded } = await submitDraft(key, readRecordDraft, now, { content, label: describeEntry(form), input: form, dataSetId }, (requestIds) =>
       api.record(product.id, { ...built.body, ...requestIds, dataSetId }),
     );
     const here = mine && mounted.current;
@@ -115,15 +115,22 @@ export function RecordForm({ product, dataSetId, onRecorded, onStale, isCurrent 
       const { movement, product: recorded, replayed } = result.data;
       const said = confirmationOf(movement, recorded);
       const gone = !isCurrent(dataSetId);
+      const missing = unrecorded.map((o) => o.label).join(", ");
+      const last = unrecorded.at(-1);
       change({
         // The next entry is often the same kind.
         form: { ...emptyForm(form.kind), reason: form.reason, direction: form.direction },
         kept: false,
-        problem: replayed && !gone ? { kind: "already", message: `Already recorded: ${said}`, again: form } : null,
+        problem: gone
+          ? null
+          : replayed
+            ? { kind: "already", message: `Already recorded: ${said}${missing ? ` Not recorded: ${missing}.` : ""}`, again: form }
+            : last
+              ? { kind: "unrecorded", message: `Not recorded: ${missing}. It won't be counted now.`, again: last.input }
+              : null,
       });
       if (gone) toast(`${describeEntry(form)} was recorded for ${recorded.name}, but the demo data has been reset since.`);
-      else if (!replayed) toast(said);
-      else if (!here) toast(`Already recorded: ${said}`);
+      else if (!replayed || !here) toast(`${replayed ? "Already recorded: " : ""}${said}${missing && !here ? ` Not recorded: ${missing}.` : ""}`);
       onRecorded(result.data, dataSetId);
       return;
     }
@@ -142,10 +149,11 @@ export function RecordForm({ product, dataSetId, onRecorded, onStale, isCurrent 
     else if (error.fields?.note) next = { kind: "fields", fields: { note: error.fields.note } };
     change({ problem: next });
     // The sheet was closed or moved on meanwhile: say it where it can be seen.
-    if (!here) toast(`${unanswered ? "No answer for" : "Not recorded:"} ${product.name}. Your entry is kept; open the product to try again.`);
+    // Signing out meanwhile dropped it.
+    if (!here) toast(`${unanswered ? "No answer for" : "Not recorded:"} ${product.name}.${peekDraft(key, readRecordDraft) ? " Your entry is kept; open the product to try again." : ""}`);
     else if (next.kind === "fields" && mayMoveFocus(formRef.current)) focusField(next.fields);
     // The level shown was wrong; what was typed stays.
-    if (error.code === "insufficient_stock" || error.code === "already_recorded") void onStale();
+    if (["insufficient_stock", "already_recorded", "refused"].includes(error.code)) void onStale();
   }
 
   /** Once an earlier entry is known to be recorded, only its own buttons record more. */
@@ -324,6 +332,29 @@ export function RecordForm({ product, dataSetId, onRecorded, onStale, isCurrent 
           </NoticeButton>
           <NoticeButton quiet onClick={clear}>
             {problem.again ? "Done" : "Discard it"}
+          </NoticeButton>
+        </Notice>
+      )}
+      {problem?.kind === "unrecorded" && (
+        <Notice role="alert" message={problem.message}>
+          {!typed && (
+            <NoticeButton
+              onClick={() => {
+                amountRef.current?.focus();
+                patch({ form: problem.again, problem: null });
+              }}
+            >
+              Put it back
+            </NoticeButton>
+          )}
+          <NoticeButton
+            quiet
+            onClick={() => {
+              amountRef.current?.focus();
+              patch({ problem: null });
+            }}
+          >
+            Done
           </NoticeButton>
         </Notice>
       )}

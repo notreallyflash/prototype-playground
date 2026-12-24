@@ -59,14 +59,14 @@ components/gallery/           gallery UI
 components/nightwire/         Nightwire's theme and components, shared with Nightwire Tuner
 components/prototype-doc/     the HOW_IT_WORKS.md page and its Markdown elements
 components/theme-selector.tsx Light / Dark / System
-components/sign-out-form.tsx  signs out, and forgets unsaved input first
+components/sign-out-watch.tsx on every page: forgets unsaved input once someone has signed out
 lib/prototype-discovery.mjs   THE discovery rules + thumbnail names, shared by app and scripts
 lib/public-routes.mjs         the rules for generated public routes
 lib/prototype-props.ts        props every prototype.tsx takes
 lib/metadata.mjs              the metadata rules, shared by app and scripts
 lib/markdown.mjs              the small Markdown reader for HOW_IT_WORKS.md (no dependency)
 lib/prototypes.ts             app-side wrapper: getPrototypes() (signed in) / requirePublicPrototype()
-lib/unsaved.ts                unsaved input kept in a tab (`trail:<slug>:draft:…`), cleared on sign-out
+lib/unsaved.ts                unsaved input kept in a tab (`trail:<slug>:draft:…`), forgotten after any sign-out
 lib/access/                   the gate: sessions, passwords, rate limit, allowlist, requireAccess()
 proxy.ts                      the gate's first layer: deny by default, every request
 thumbnails/                   <slug>-light.webp, <slug>-dark.webp (outside public/: served by a route)
@@ -366,6 +366,8 @@ Add these only when a prototype needs them, installed at the repo root:
 - Two new prototypes on one branch each lack a number until finished. A command that refuses to number one while another is unnumbered deadlocks; `npm run finish` numbers its own and reports the other.
 - `clip-path` on a control also clips its focus outline. Draw the shape on a layer behind the content instead (`.part` in `components/nightwire/theme.module.css`), and give a sloping outline more inset than a straight one, or it looks too thin.
 - A check that expects one gallery card for a search breaks when a new prototype also matches ("tune" found Motion Tuner and Nightwire Tuner). Check which card was found, by its address, not how many.
+- Clearing data on sign-out from the button's own script misses tabs that aren't listening and presses made before scripts load. Let the server's answer say it happened (a cookie with a new id), and compare it before every read, not only in an event listener.
+- Refusing a request doesn't stop another copy of it that is still on its way. Remember the refused id, or the copy succeeds as soon as whatever blocked it changes.
 - Changing a pull request's base doesn't rerun CI: the workflow starts on new commits only. After a stacked PR is pointed at `main`, its green check is from before; push a commit, or close and reopen the PR, and wait for the new run.
 - An idempotency key must belong to what the user means to do, not to one version of a form. Stockroom made a new id on every edit, so a retry after a lost answer, with a note added, recorded the delivery twice. Keep the id until an answer settles it, and have the server refuse the same id with different content.
 - `ticket` or `live` guards are needed on every load of the same state, refreshes included. Stockroom guarded the first load of a product but not the reload after a save, which then replaced the next product.

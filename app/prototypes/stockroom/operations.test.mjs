@@ -1,7 +1,7 @@
 // Requests whose answers may never come. npm run test:units
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { attemptFor, settle, unansweredIn } from "./operations.mjs";
+import { attemptFor, settle, unansweredIn, unrecordedAfter } from "./operations.mjs";
 
 let n = 0;
 const newId = () => `id-${++n}`;
@@ -43,12 +43,21 @@ describe("operations", () => {
     assert.deepEqual(step(left, "8", { status: 409, code: "insufficient_stock" }).left, left);
   });
 
-  test("a refused retry is still replaced by the next, as its first try could yet arrive, but no longer shown", () => {
+  test("saving another says which unanswered ones it replaced", () => {
     const { left } = step([], "7", LOST);
-    const refused = step(left, "7", { status: 409, code: "insufficient_stock" }).left;
-    assert.equal(unansweredIn(left, "d1")?.content, "7");
-    assert.equal(unansweredIn(refused, "d1"), null);
-    assert.deepEqual(attemptFor(refused, what("8"), newId).replaces, ids(left));
+    assert.deepEqual(unrecordedAfter(step(left, "8", null).attempt), left);
+    assert.deepEqual(unrecordedAfter(step(left, "7", null).attempt), []);
+  });
+
+  test("a refused retry is over: the same again is a new operation", () => {
+    const { left } = step([], "7", LOST);
+    for (const error of [{ status: 409, code: "insufficient_stock" }, { status: 409, code: "refused" }, { status: 409, code: "replaced" }, { status: 404, code: "category_not_found" }, { status: 503, code: "demo_full" }]) {
+      const after = step(left, "7", error).left;
+      assert.deepEqual(after, [], error.code);
+      const again = attemptFor(after, what("7"), newId);
+      assert.notEqual(again.operation.id, left[0].id);
+      assert.deepEqual(again.replaces, []);
+    }
   });
 
   test("signed out on the retry, the first try is as unknown as before", () => {

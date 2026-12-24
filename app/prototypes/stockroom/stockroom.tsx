@@ -186,11 +186,11 @@ function StockroomList() {
             draftKey={NEW_PRODUCT_KEY}
             onStale={async () => ((await stock.reload()) ? { product: null } : null)}
             onClose={() => setAdding(false)}
-            onSaved={(product, { mine, replayed, dataSetId }) => {
+            onSaved={(product, { mine, replayed, dataSetId, unrecorded }) => {
               // A form begun since the one that was sent stays open.
               if (mine) setAdding(false);
               const late = !stock.isCurrent(dataSetId) ? ", but the demo data has been reset since" : mine ? "" : " before you cancelled";
-              toast(`${replayed ? "Already added" : "Added"} ${product.name}${late}.`);
+              toast(`${replayed ? "Already added" : "Added"} ${product.name}${late}.${unrecorded.length > 0 ? ` Not added: ${unrecorded.join(", ")}.` : ""}`);
               void stock.reload();
             }}
           />

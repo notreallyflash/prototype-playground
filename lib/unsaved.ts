@@ -1,41 +1,60 @@
 // Unsaved input that prototypes keep in a tab (sessionStorage keys named
-// trail:<slug>:draft:…). Everyone signs in with the same password, so signing
-// out must not leave one person's input for the next. A session that merely
-// expires keeps it.
+// trail:<slug>:draft:…), and signing out. Everyone signs in with the same
+// password, so signing out must not leave one person's input for the next. A
+// session that merely expires keeps it.
 //
-// sessionStorage belongs to one tab, and other tabs may be open or asleep, so
-// signing out also leaves a mark in localStorage. A tab whose own mark differs
-// forgets its input before using it.
+// The server says when: every sign-out sets a cookie with a new random id
+// (lib/access/auth-routes.ts). Each tab remembers the last id it saw and forgets
+// its input when the cookie differs. So it doesn't matter which tab signed out,
+// what page this one is on, or whether scripts had loaded. Two things look:
+// - components/sign-out-watch.tsx, on every page, so input goes promptly;
+// - whoever is about to read input (forgetIfSignedOut), so it can never be used
+//   first, even if nothing else has run.
+
+/** Readable by scripts on purpose: it says only that someone signed out. */
+export const SIGN_OUT_COOKIE = "trail_signed_out";
 const MARK = "trail:signed-out";
-/** Sent to this page's window when Sign out is pressed here; other tabs get a storage event. */
-export const SIGNED_OUT = "trail:signed-out";
 const DRAFT = /^trail:[a-z0-9-]+:draft:/;
+const listeners = new Set<() => void>();
+/** The last id seen by this page. */
+let seen = "";
+/** This page has pressed Sign out and is on its way to the sign-in page. */
+let leaving = false;
 
-function removeDrafts() {
-  const keys = Array.from({ length: window.sessionStorage.length }, (_, i) => window.sessionStorage.key(i));
-  for (const key of keys) if (key && DRAFT.test(key)) window.sessionStorage.removeItem(key);
+/**
+ * What is typed between pressing Sign out and leaving goes too: this page then
+ * doesn't note that it has forgotten, so the next one to load does it again.
+ */
+export function setLeaving(value: boolean) {
+  leaving = value;
+  seen = "";
 }
 
-/** When someone presses Sign out. */
-export function forgetUnsavedInput() {
+/** Calls back when input is forgotten, for copies held in memory. */
+export function onForgotten(listener: () => void) {
+  listeners.add(listener);
+}
+
+/** Forgets this tab's input if anyone has signed out since it last looked. */
+export function forgetIfSignedOut() {
+  if (typeof document === "undefined") return;
+  const id = document.cookie.match(/(?:^|; )trail_signed_out=([^;]*)/)?.[1] ?? "";
+  if (id === "" || id === seen) return;
   try {
-    removeDrafts();
-    window.localStorage.setItem(MARK, new Date().toISOString());
+    if (id !== window.sessionStorage.getItem(MARK)) {
+      const keys = Array.from({ length: window.sessionStorage.length }, (_, i) => window.sessionStorage.key(i));
+      for (const key of keys) if (key && DRAFT.test(key)) window.sessionStorage.removeItem(key);
+      if (!leaving) window.sessionStorage.setItem(MARK, id);
+    }
   } catch {
-    // Storage refused: nothing was kept there either.
+    // Storage refused: there are only copies in memory.
   }
-  window.dispatchEvent(new Event(SIGNED_OUT));
-}
-
-/** Forgets this tab's input if someone has signed out since it last looked. True if so. */
-export function forgetIfSignedOut(): boolean {
+  seen = id;
+  for (const listener of listeners) listener();
   try {
-    const mark = window.localStorage.getItem(MARK) ?? "";
-    if (mark === (window.sessionStorage.getItem(MARK) ?? "")) return false;
-    removeDrafts();
-    window.sessionStorage.setItem(MARK, mark);
-    return true;
+    // Tells the other tabs to look now: they get a storage event.
+    window.localStorage.setItem(MARK, id);
   } catch {
-    return false;
+    // They look when next used.
   }
 }

@@ -76,9 +76,10 @@ type ProductFormProps = {
   draftKey: string;
   /**
    * After any answer that it was saved, however late. `mine`: this form's own
-   * draft is what was saved, so the form can close.
+   * draft is what was saved, so the form can close. `unrecorded`: earlier
+   * unanswered ones that turned out not to be saved.
    */
-  onSaved: (product: ProductView, how: { mine: boolean; replayed: boolean; dataSetId: string }) => void;
+  onSaved: (product: ProductView, how: { mine: boolean; replayed: boolean; dataSetId: string; unrecorded: string[] }) => void;
   onClose: () => void;
   /** Loads the product or list again: what is shown turned out to be old. Null if it couldn't. */
   onStale: () => Promise<{ product: ProductView | null } | null>;
@@ -215,10 +216,10 @@ export function ProductForm({ product, categories, dataSetId, draftKey, onSaved,
     if (creating) {
       const opening = checked.openingLevel > 0 ? { openingLevel: checked.openingLevel } : {};
       const what = { content: contentOf(now.values) ?? "", label: `${fields.name} (${fields.sku})`, input: now.values, dataSetId };
-      const { result, mine } = await submitDraft(draftKey, readProductDraft, now, what, (ids) => api.createProduct({ ...fields, ...opening, ...ids, dataSetId }));
+      const { result, mine, unrecorded } = await submitDraft(draftKey, readProductDraft, now, what, (ids) => api.createProduct({ ...fields, ...opening, ...ids, dataSetId }));
       if (!result.ok) return refuse(result.error, fields.name, mine);
       if (mine) updateDraft(draftKey, readProductDraft, () => null);
-      return onSaved(result.data, { mine, replayed: !!result.data.replayed, dataSetId });
+      return onSaved(result.data, { mine, replayed: !!result.data.replayed, dataSetId, unrecorded: unrecorded.map((o) => o.label) });
     }
 
     // An edit has no request id: what it sets either is in place or isn't. What
@@ -235,7 +236,7 @@ export function ProductForm({ product, categories, dataSetId, draftKey, onSaved,
     const mine = isMine();
     if (result.ok) {
       if (mine) writeDraft(draftKey, null);
-      return onSaved(result.data, { mine, replayed: false, dataSetId });
+      return onSaved(result.data, { mine, replayed: false, dataSetId, unrecorded: [] });
     }
     const { error } = result;
     if (mine) updateDraft(draftKey, readProductDraft, (d) => ({ ...d, sending: null, sent: isUnanswered(error) ? d.sent : now.sent }));

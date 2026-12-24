@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
-import { forgetIfSignedOut, SIGNED_OUT } from "@/lib/unsaved";
+import { forgetIfSignedOut, onForgotten } from "@/lib/unsaved";
 import { toStored } from "./drafts.mjs";
 
 // Unsaved input, held outside the forms and mirrored to sessionStorage: it
 // survives a closed sheet, a reload and an expired session, in this tab only.
-// Signing out clears it, in every tab (lib/unsaved.ts).
+// Signing out clears it, in every tab, and nothing here is read without checking
+// that first (lib/unsaved.ts).
 // Where storage is refused it still lives in memory.
 const PREFIX = "trail:stockroom:draft:";
 const drafts = new Map<string, object | null>();
@@ -15,16 +16,17 @@ let changes = 0;
 
 type Read<T> = (raw: unknown) => T | null;
 
-// pageshow: Back can bring a page from before the sign-out to life again.
-const SIGN_OUT_EVENTS = [SIGNED_OUT, "storage", "pageshow"];
-let checked = false;
-/** Forgets everything if someone has signed out in another tab, or here. */
-function checkSignOut(event: Event) {
-  checked = true;
-  if (!forgetIfSignedOut() && event.type !== SIGNED_OUT) return;
+/** Between forgetting and the forms being drawn empty: what they hold is still the old input. */
+let emptying = false;
+// May happen while rendering, which must not update other components: tell them after.
+onForgotten(() => {
   drafts.clear();
-  announce();
-}
+  emptying = true;
+  queueMicrotask(() => {
+    emptying = false;
+    announce();
+  });
+});
 
 function announce() {
   changes++;
@@ -32,10 +34,7 @@ function announce() {
 }
 
 export function peekDraft<T extends object>(key: string, read: Read<T>): T | null {
-  if (!checked) {
-    checked = true;
-    forgetIfSignedOut();
-  }
+  forgetIfSignedOut();
   if (!drafts.has(key)) {
     let stored: T | null = null;
     try {
@@ -49,6 +48,9 @@ export function peekDraft<T extends object>(key: string, read: Read<T>): T | nul
 }
 
 export function writeDraft(key: string, draft: object | null) {
+  forgetIfSignedOut();
+  // A key pressed in a form still showing the old input would bring it all back.
+  if (draft && emptying) return;
   drafts.set(key, draft);
   try {
     if (draft) window.sessionStorage.setItem(PREFIX + key, JSON.stringify(toStored(draft)));
@@ -67,6 +69,7 @@ export function updateDraft<T extends object>(key: string, read: Read<T>, change
 
 /** Every key with a draft, from memory and from before a reload. */
 export function draftKeys(): string[] {
+  forgetIfSignedOut();
   const keys = new Set([...drafts].filter(([, draft]) => draft).map(([key]) => key));
   try {
     for (let i = 0; i < window.sessionStorage.length; i++) {
@@ -80,15 +83,8 @@ export function draftKeys(): string[] {
 }
 
 function subscribe(listener: () => void) {
-  if (listeners.size === 0) {
-    for (const type of SIGN_OUT_EVENTS) window.addEventListener(type, checkSignOut);
-  }
   listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-    if (listeners.size > 0) return;
-    for (const type of SIGN_OUT_EVENTS) window.removeEventListener(type, checkSignOut);
-  };
+  return () => void listeners.delete(listener);
 }
 
 /** One draft, or null. `read` must be a stable function that cleans what was stored. */

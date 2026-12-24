@@ -6,7 +6,7 @@ import { amountOf, contentOf, emptyForm } from "./record.mjs";
 
 const VALUES = { name: "Box", sku: "BOX", categoryId: "c_01", unit: "each", unitCost: "1.00", reorderPoint: "5", openingLevel: "" };
 const FORM = { ...emptyForm(), amount: "24", note: "PO-1" };
-const OPERATION = { id: "req-00000001", content: "{}", label: "Received 24", input: FORM, dataSetId: "d1", refused: false };
+const OPERATION = { id: "req-00000001", content: "{}", label: "Received 24", input: FORM, dataSetId: "d1" };
 const RECORD = { form: FORM, unsettled: [OPERATION], sending: null, problem: null, kept: true, name: "Box", sku: "BOX" };
 const EDIT = { values: { ...VALUES, name: "Small box" }, base: VALUES, version: 3, sent: [], categoryName: "Packaging", dataSetId: "d1", unsettled: [], sending: null, problem: null, kept: true, name: "Box" };
 const roundTrip = (draft) => JSON.parse(JSON.stringify(toStored(draft)));
@@ -27,6 +27,12 @@ describe("drafts", () => {
   test("what belongs to one page isn't stored: an attempt being sent comes back unsettled", () => {
     const back = readRecordDraft(roundTrip({ ...RECORD, sending: "token", problem: { kind: "form", message: "x" } }));
     assert.deepEqual([back.sending, back.problem, back.unsettled], [null, null, [OPERATION]]);
+    const empty = { ...RECORD, form: { ...FORM, amount: "", note: "" }, unsettled: [] };
+    for (const kind of ["already", "unrecorded"]) {
+      const problem = { kind, message: "Received 7", again: FORM };
+      assert.deepEqual(readRecordDraft(roundTrip({ ...empty, problem })).problem, problem, "what became of an entry is kept");
+      assert.equal(readRecordDraft(roundTrip({ ...empty, problem: { kind } })), null);
+    }
     const rename = { text: "Garden", name: "Tools", version: 1, unanswered: false, sending: "token", problem: null };
     assert.deepEqual(readCategoryDraft(roundTrip(rename)), { ...rename, sending: null, unanswered: true });
   });

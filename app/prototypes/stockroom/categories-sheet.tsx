@@ -135,7 +135,8 @@ function CategoryRow({ category, dataSetId, onChanged, isCurrent }: RowProps) {
             value={draft.text}
             readOnly={saving}
             onChange={(e) => {
-              if (!saving) writeDraft(key, { ...draft, text: e.target.value, problem: null });
+              const text = e.target.value;
+              if (!saving) updateDraft(key, readCategoryDraft, (d) => ({ ...d, text, problem: null }));
             }}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? `${ids}-error` : undefined}
@@ -214,11 +215,11 @@ export function CategoriesSheet({ open, categories, dataSetId, onClose, onChange
       return;
     }
     const what = { content: JSON.stringify({ name }), label: name, input: name, dataSetId };
-    const { result, mine } = await submitDraft(NEW_CATEGORY_KEY, readNewCategory, now, what, (requestIds) => api.createCategory({ name, ...requestIds, dataSetId }));
+    const { result, mine, unrecorded } = await submitDraft(NEW_CATEGORY_KEY, readNewCategory, now, what, (requestIds) => api.createCategory({ name, ...requestIds, dataSetId }));
     const change = (next: Partial<NewCategoryDraft>) => mine && updateDraft(NEW_CATEGORY_KEY, readNewCategory, (d) => ({ ...d, ...next }));
     if (result.ok) {
       change({ text: "" });
-      toast(`${result.data.replayed ? "Already added" : "Added"} ${result.data.name}${isCurrent(dataSetId) ? "" : RESET_SINCE}.`);
+      toast(`${result.data.replayed ? "Already added" : "Added"} ${result.data.name}${isCurrent(dataSetId) ? "" : RESET_SINCE}.${unrecorded.length > 0 ? ` Not added: ${unrecorded.map((o) => o.label).join(", ")}.` : ""}`);
       onChanged();
     } else {
       const { error: refused } = result;
@@ -232,7 +233,7 @@ export function CategoriesSheet({ open, categories, dataSetId, onClose, onChange
               : problemOf(refused),
         ),
       });
-      if (!newRef.current) toast(`${unanswered ? "No answer for" : "Not added:"} ${name}. The name you typed is kept.`);
+      if (!newRef.current) toast(`${unanswered ? "No answer for" : "Not added:"} ${name}.${mine ? " The name you typed is kept." : ""}`);
       if (refused.code === "already_recorded" || refused.code === "data_reset") onChanged();
     }
     if (mine && mayMoveFocus(formRef.current)) newRef.current?.focus();

@@ -2,7 +2,7 @@
 // What people have typed but not saved, as plain data. Pure: kept outside the
 // forms (draft-store.ts holds it), so closing a sheet, a failed refresh or a
 // reload can't lose it.
-/** @import { CategoryDraft, NewCategoryDraft, Operation, ProductDraft, ProductValues, RecordDraft } from "./drafts.mjs" */
+/** @import { CategoryDraft, FormProblem, NewCategoryDraft, Operation, ProductDraft, ProductValues, RecordDraft } from "./drafts.mjs" */
 /** @import { RecordForm } from "./record.mjs" */
 import { formatNumber } from "./format.mjs";
 import { amountOf, emptyForm, KIND_LABELS, reasonsFor, RECORD_KINDS } from "./record.mjs";
@@ -142,8 +142,20 @@ function readOperations(raw, readInput) {
   return raw.flatMap((o) => {
     const input = isObject(o) ? readInput(o.input) : null;
     if (!isObject(o) || input === null || !str(o.id) || !str(o.content)) return [];
-    return [{ id: str(o.id), content: str(o.content), label: str(o.label), input, dataSetId: str(o.dataSetId), refused: o.refused === true }];
+    return [{ id: str(o.id), content: str(o.content), label: str(o.label), input, dataSetId: str(o.dataSetId) }];
   });
+}
+
+/**
+ * What became of an earlier entry: once settled, nothing else can say it again.
+ * @param {unknown} raw
+ * @returns {FormProblem | null}
+ */
+function readOutcome(raw) {
+  if (!isObject(raw) || !str(raw.message)) return null;
+  const again = readForm(raw.again);
+  if (raw.kind === "already") return { kind: "already", message: str(raw.message), again };
+  return raw.kind === "unrecorded" && again ? { kind: "unrecorded", message: str(raw.message), again } : null;
 }
 
 /** @param {unknown} raw @returns {RecordDraft | null} */
@@ -152,8 +164,9 @@ export function readRecordDraft(raw) {
   if (!isObject(raw) || !form) return null;
   const unsettled = readOperations(raw.unsettled, readForm);
   const typed = isRecordTyped(form);
-  if (!typed && unsettled.length === 0) return null;
-  return { form, unsettled, sending: null, problem: null, kept: typed, name: str(raw.name), sku: str(raw.sku) };
+  const problem = readOutcome(raw.problem);
+  if (!typed && unsettled.length === 0 && !problem) return null;
+  return { form, unsettled, sending: null, problem, kept: typed, name: str(raw.name), sku: str(raw.sku) };
 }
 
 /** @param {unknown} raw @returns {ProductDraft | null} */
@@ -196,13 +209,14 @@ export function readCategoryDraft(raw) {
 }
 
 /**
- * How a draft is written to storage: without what belongs to this page alone.
+ * How a draft is written to storage: without what belongs to this page alone,
+ * but with what became of an earlier entry, which is news until it is read.
  * One being sent already counts as unsettled, so if the page goes away now, a
  * retry is still recognised.
  * @param {object} draft
  */
 export function toStored(draft) {
-  const { sending, problem, ...rest } = /** @type {{ sending?: string | null, problem?: unknown }} */ (draft);
-  void problem;
-  return sending && "unanswered" in rest ? { ...rest, unanswered: true } : rest;
+  const { sending, problem, ...rest } = /** @type {{ sending?: string | null, problem?: FormProblem | null }} */ (draft);
+  const outcome = problem?.kind === "already" || problem?.kind === "unrecorded" ? { problem } : {};
+  return { ...rest, ...outcome, ...(sending && "unanswered" in rest ? { unanswered: true } : {}) };
 }
