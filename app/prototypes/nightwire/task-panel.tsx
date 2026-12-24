@@ -9,10 +9,20 @@ import theme from "@/components/nightwire/theme.module.css";
 import { themed, useLook } from "@/components/nightwire/use-look";
 import { useMediaQuery } from "./use-media-query";
 
-type TaskPanelProps = { open: boolean; onClose: () => void; onClosed: () => void; children: ReactNode };
+type TaskPanelProps = {
+  open: boolean;
+  onClose: () => void;
+  onClosed: () => void;
+  /** where focus goes once closed */
+  returnFocus: () => HTMLElement | null;
+  /** the form can't be used while the footer asks something */
+  asking: boolean;
+  footer: ReactNode;
+  children: ReactNode;
+};
 
 /** The edit sheet: a side panel from lg: up, a bottom sheet below. It opens outside the page's tree, so it carries the theme itself. */
-export function TaskPanel({ open, onClose, onClosed, children }: TaskPanelProps) {
+export function TaskPanel({ open, onClose, onClosed, returnFocus, asking, footer, children }: TaskPanelProps) {
   const wide = useMediaQuery("(min-width: 1024px)");
   const [look] = useLook();
   const { className, style } = themed(look);
@@ -21,6 +31,7 @@ export function TaskPanel({ open, onClose, onClosed, children }: TaskPanelProps)
       <SheetContent
         side={wide ? "right" : "bottom"}
         showCloseButton={false}
+        finalFocus={returnFocus}
         style={style}
         className={cn(className, theme.raised, "gap-0 motion-reduce:transition-none", wide ? "w-full sm:max-w-md" : "max-h-[90dvh]")}
       >
@@ -31,7 +42,8 @@ export function TaskPanel({ open, onClose, onClosed, children }: TaskPanelProps)
             <span className="sr-only">Close</span>
           </SheetClose>
         </div>
-        <div className="overflow-y-auto px-4 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">{children}</div>
+        <div inert={asking} className="min-h-0 overflow-y-auto px-4 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] transition-opacity duration-200 inert:opacity-40 motion-reduce:transition-none">{children}</div>
+        {footer}
       </SheetContent>
     </Sheet>
   );

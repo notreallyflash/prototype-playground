@@ -3,6 +3,7 @@ import { RANGES, sanitizeLook } from "@/components/nightwire/look.mjs";
 import type { FontId, Look, PartId } from "@/components/nightwire/look.mjs";
 import { ComponentControls } from "./component-controls";
 import { FONT_LABELS, GROUPS } from "./data";
+import type { Preset } from "./data";
 import { ExportLook } from "./export-look";
 import { PickButton } from "./pick-button";
 import { PresetPicker } from "./preset-picker";
@@ -12,17 +13,18 @@ const FONT_IDS = Object.keys(FONT_LABELS) as FontId[];
 type LookControlsProps = {
   look: Look;
   onChange: (look: Look) => void;
+  onPreset: (preset: Preset) => void;
   selected: PartId;
   onSelect: (part: PartId) => void;
 };
 
-export function LookControls({ look, onChange, selected, onSelect }: LookControlsProps) {
+export function LookControls({ look, onChange, onPreset, selected, onSelect }: LookControlsProps) {
   const change = (part: Partial<Look>) => onChange(sanitizeLook({ ...look, ...part }));
   return (
     <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-2">
         <h2 className="text-sm text-muted-foreground">Presets</h2>
-        <PresetPicker look={look} onPick={onChange} />
+        <PresetPicker look={look} onPick={onPreset} />
       </section>
       <ComponentControls parts={look.parts} selected={selected} onSelect={onSelect} onChange={(parts) => change({ parts })} />
       {GROUPS.map(({ title, controls }) => (

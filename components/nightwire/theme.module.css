@@ -197,3 +197,23 @@
 @media (prefers-reduced-motion: reduce) {
   .glitch { animation: none; }
 }
+
+/*
+ * Windows high contrast replaces backgrounds, which is what the shapes are
+ * drawn with, so they are drawn in the system's own colours instead.
+ */
+@media (forced-colors: active) {
+  .part::before,
+  .part::after { forced-color-adjust: none; }
+  .part::before { background: ButtonText; }
+  .part::after { background: var(--forced-fill, Canvas); }
+  .part:disabled::before { background: GrayText; }
+  .part[aria-pressed="true"],
+  .option:has(:checked) { --line-width: 3px; }
+  .part[aria-pressed="true"]::before,
+  .option:has(:checked)::before { background: Highlight; }
+  .field input { background: transparent; }
+  .check svg { forced-color-adjust: none; color: Canvas; }
+  .day[aria-pressed="true"] { border: 2px solid Highlight; }
+  :global(.dark) .lit { filter: none; }
+}

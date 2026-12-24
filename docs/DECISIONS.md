@@ -404,6 +404,13 @@ The theme decision was accepted with a System option; see D-13.
 - **Alternatives:** Showing Nightwire in an iframe: always exact, but presses in the preview would change real tasks. Copying the components into the tuner: independent, but the preview would stop being Nightwire.
 - **Trade-offs:** A change in `components/nightwire/` affects both prototypes, so check both. A look applies to one browser; making it the default is a code change. A saved look replaces the default just after the page appears.
 
+### C-21: Nightwire saves changed fields, and shared storage reports refused writes
+- **Who:** Claude, 2026-12-24, after a review of Nightwire the owner asked for.
+- **Context:** Edits could be lost in several ways: closing the edit panel, adding a task after completing one (it ended Undo), saving an older copy from a second tab, and a full browser storage, where the older stored list silently replaced the change.
+- **Decision:** An edit, and its undo, is a set of changed fields applied to the task as it is now (`changes.mjs`). Closing with unsaved edits asks. In the shared `usePersistentState`, a key whose last write was refused reads from memory until a write succeeds, and `useIsSaved(key)` lets a prototype say so.
+- **Alternatives:** Saving while typing: nothing to ask, but no way to back out of an edit without a full history. Locking a task open in another tab: more machinery than one browser's list needs.
+- **Trade-offs:** If two tabs change the same field, the last save wins. The hook change also applies to Motion Tuner and Nightwire Tuner, which now keep a refused change for the session, as the hook always claimed; they don't show a message.
+
 ### C-17: accepted as D-22
 The gallery card naming was accepted by the owner; see D-22.
 

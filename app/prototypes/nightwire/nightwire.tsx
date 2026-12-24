@@ -1,7 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { KitButton } from "@/components/nightwire/kit-button";
+import { draftChanges, toDraft } from "./changes.mjs";
+import type { TaskDraft } from "./changes.mjs";
 import { NO_FILTER } from "./data";
 import { isOverdue, longDay } from "@/components/nightwire/dates.mjs";
 import { ProjectFilter } from "@/components/nightwire/project-filter";
@@ -13,9 +15,13 @@ import { groupTasks, matches, newTaskId, projectsOf, weekLoad } from "./tasks.mj
 import { withViewTransition } from "./transition";
 import type { Draft, Filter, Status, Task } from "@/components/nightwire/types.mjs";
 import { UndoToast } from "./undo-toast";
+import { UnsavedPrompt } from "./unsaved-prompt";
 import { useTasks } from "./use-tasks";
 import { useToday } from "@/components/nightwire/use-today";
 import { WeekStrip } from "@/components/nightwire/week-strip";
+
+/** `task` as it was opened, `draft` as typed; `asking` whether to save before closing. */
+type Editor = { task: Task; draft: TaskDraft; open: boolean; asking: boolean };
 
 /** Waits for the visitor's own day and saved tasks, which the server can't know. */
 export function Nightwire() {
@@ -24,11 +30,11 @@ export function Nightwire() {
 }
 
 function Board({ today }: { today: string }) {
-  const { tasks, undo, save, remove, restore } = useTasks(today);
+  const { tasks, saved, undo, add: addTask, edit, remove, restore, forgetUndo } = useTasks(today);
   const [chosen, setChosen] = useState<Filter>(NO_FILTER);
   const [glitchId, setGlitchId] = useState<string | null>(null);
   // The task stays while the panel closes, so its form doesn't vanish early.
-  const [editor, setEditor] = useState<{ task: Task; open: boolean } | null>(null);
+  const [editor, setEditor] = useState<Editor | null>(null);
   const deleting = useRef<Task | null>(null);
   const list = useRef<HTMLDivElement>(null);
 
@@ -43,6 +49,16 @@ function Board({ today }: { today: string }) {
   const shown = groups.doing.length + groups.todo.length + groups.done.length;
   const open = tasks.filter((task) => task.status !== "done").length;
   const late = tasks.filter((task) => isOverdue(task, today)).length;
+
+  const edits = editor ? draftChanges(editor.task, editor.draft) : {};
+  const unsaved = Boolean(editor?.open) && Object.keys(edits).length > 0;
+  // Reloading or closing the tab asks too, in the browser's own words.
+  useEffect(() => {
+    if (!unsaved) return;
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [unsaved]);
 
   /** Applies a change with rows sliding. If it moved or removed the focused control, focus follows, or goes to the list. */
   const change = (update: () => void, control?: string) =>
@@ -67,7 +83,7 @@ function Board({ today }: { today: string }) {
       createdAt: new Date().toISOString(),
     };
     change(() => {
-      save(task);
+      addTask(task);
       // Never add a task the filter would hide.
       if (!matches(task, filter, today)) setChosen(NO_FILTER);
     });
@@ -76,8 +92,18 @@ function Board({ today }: { today: string }) {
   const setStatus = (task: Task, status: Status, control: string) =>
     change(() => {
       setGlitchId(status === "done" ? task.id : null);
-      save({ ...task, status }, status === "done" ? `Done: ${task.title}` : undefined);
+      edit(task, { status }, status === "done" ? `Done: ${task.title}` : undefined);
     }, control);
+
+  const saveEdits = () => {
+    if (!editor) return;
+    if (!unsaved) return setEditor({ ...editor, open: false });
+    const completed = edits.status === "done";
+    const task = edit(editor.task, edits, completed ? `Done: ${edits.title ?? editor.task.title}` : undefined);
+    // Moving a task out of the filter must not make it vanish.
+    if ((edits.project !== undefined || edits.due !== undefined) && !matches(task, filter, today)) setChosen(NO_FILTER);
+    setEditor({ ...editor, open: false, asking: false });
+  };
 
   const afterClose = () => {
     const task = deleting.current;
@@ -93,6 +119,11 @@ function Board({ today }: { today: string }) {
           {open} open{late > 0 && <span className="text-destructive"> · {late} overdue</span>}
         </p>
       </div>
+      {!saved && (
+        <p role="alert" className="text-sm text-destructive">
+          Not saved: this browser&apos;s storage is full or blocked. Your changes last until you close this tab.
+        </p>
+      )}
       <WeekStrip week={week} today={today} selected={filter.day} onSelect={(day) => change(() => setChosen({ ...filter, day }))} />
       <QuickAdd today={today} onAdd={add} />
       <ProjectFilter projects={projects} selected={filter.project} onSelect={(project) => change(() => setChosen({ ...filter, project }))} />
@@ -103,7 +134,7 @@ function Board({ today }: { today: string }) {
           today={today}
           glitchId={glitchId}
           onStatus={setStatus}
-          onEdit={(task) => setEditor({ task, open: true })}
+          onEdit={(task) => setEditor({ task, draft: toDraft(task), open: true, asking: false })}
           onClearDone={(done) =>
             change(() => remove(done.map(({ id }) => id), `Cleared ${done.length} done ${done.length === 1 ? "task" : "tasks"}`))
           }
@@ -124,18 +155,28 @@ function Board({ today }: { today: string }) {
 
       <TaskPanel
         open={editor?.open ?? false}
-        onClose={() => setEditor((current) => current && { ...current, open: false })}
+        // Closing with unsaved edits asks; closing again goes back to them.
+        onClose={() => editor && setEditor({ ...editor, open: unsaved, asking: unsaved && !editor.asking })}
         onClosed={afterClose}
+        returnFocus={() => document.getElementById(`edit-${editor?.task.id}`) ?? list.current}
+        asking={editor?.asking ?? false}
+        footer={
+          <UnsavedPrompt
+            open={editor?.asking ?? false}
+            canSave={edits.title !== ""}
+            onSave={saveEdits}
+            onDiscard={() => editor && setEditor({ ...editor, open: false, asking: false })}
+            onKeep={() => editor && setEditor({ ...editor, asking: false })}
+          />
+        }
       >
         {editor && (
           <TaskForm
             key={editor.task.id}
-            task={editor.task}
+            draft={editor.draft}
             projects={projects}
-            onSave={(task) => {
-              save(task);
-              setEditor({ task, open: false });
-            }}
+            onChange={(fields) => setEditor({ ...editor, draft: { ...editor.draft, ...fields } })}
+            onSave={saveEdits}
             onDelete={() => {
               // Removed once the panel has closed, so the list is seen closing the gap.
               deleting.current = editor.task;
@@ -144,7 +185,7 @@ function Board({ today }: { today: string }) {
           />
         )}
       </TaskPanel>
-      <UndoToast message={undo?.message ?? null} onUndo={() => undo && change(() => restore(undo))} />
+      <UndoToast undo={undo} onUndo={(last) => change(() => restore(last))} onExpire={forgetUndo} />
     </div>
   );
 }

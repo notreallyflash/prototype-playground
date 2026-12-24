@@ -6,8 +6,8 @@ import type { DayLoad, Priority } from "./types.mjs";
 
 const MAX_BLOCKS = 5;
 const BLOCK: Record<Priority, string> = {
-  high: "[--fill:var(--primary)] [--line:var(--edge)]",
-  medium: "[--fill:var(--ion)] [--line:var(--ion)]",
+  high: "[--fill:var(--primary)] [--line:var(--edge)] [--forced-fill:CanvasText]",
+  medium: "[--fill:var(--ion)] [--line:var(--ion)] [--forced-fill:GrayText]",
   low: "[--fill:var(--background)] [--line:var(--muted-foreground)]",
 };
 
@@ -28,6 +28,7 @@ export function WeekStrip({ week, today, selected, onSelect }: WeekStripProps) {
             aria-label={`${longDay(day)}, ${count}`}
             onClick={() => onSelect(selected === day ? null : day)}
             className={cn(
+              theme.day,
               "flex min-w-0 flex-col items-stretch rounded-lg gap-2 px-1 pt-3 pb-2 transition-colors duration-200 sm:px-2",
               selected === day
                 ? "bg-card shadow-[inset_0_0_0_2px_var(--signal)]"
@@ -40,7 +41,7 @@ export function WeekStrip({ week, today, selected, onSelect }: WeekStripProps) {
                   key={task.id}
                   {...part(
                     "block",
-                    isOverdue(task, today) ? "[--fill:var(--destructive)] [--line:var(--destructive)]" : BLOCK[task.priority],
+                    isOverdue(task, today) ? "[--fill:var(--destructive)] [--line:var(--destructive)] [--forced-fill:Highlight]" : BLOCK[task.priority],
                     !isOverdue(task, today) && task.priority === "high" && theme.lit,
                   )}
                 />

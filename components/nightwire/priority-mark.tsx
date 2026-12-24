@@ -10,7 +10,15 @@ export function PriorityMark({ priority }: { priority: Priority }) {
   return (
     <span className="inline-flex items-end gap-0.5">
       {HEIGHTS.map((height, index) => (
-        <span key={height} aria-hidden className={cn("w-1", height, index < LEVEL[priority] ? "bg-foreground" : "bg-border")} />
+        <span
+          key={height}
+          aria-hidden
+          className={cn(
+            "w-1 forced-color-adjust-none",
+            height,
+            index < LEVEL[priority] ? "bg-foreground forced-colors:bg-[CanvasText]" : "bg-border forced-colors:bg-[Canvas]",
+          )}
+        />
       ))}
       <span className="sr-only">{PRIORITY_LABELS[priority]} priority</span>
     </span>

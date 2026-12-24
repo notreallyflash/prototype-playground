@@ -1,38 +1,29 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import type { FormEvent } from "react";
 import { KitButton } from "@/components/nightwire/kit-button";
 import { KitField } from "@/components/nightwire/kit-field";
 import { Label } from "@/components/ui/label";
 import { Choice } from "@/components/nightwire/choice";
 import { PRIORITY_LABELS, STATUS_LABELS } from "@/components/nightwire/labels";
-import { isDay } from "@/components/nightwire/dates.mjs";
-import { normalizeProject } from "./parse.mjs";
+import type { TaskDraft } from "./changes.mjs";
 import { PRIORITIES, STATUSES, TITLE_MAX } from "./tasks.mjs";
-import type { Task } from "@/components/nightwire/types.mjs";
 
-type TaskFormProps = { task: Task; projects: string[]; onSave: (task: Task) => void; onDelete: () => void };
+type TaskFormProps = {
+  draft: TaskDraft;
+  projects: string[];
+  onChange: (fields: Partial<TaskDraft>) => void;
+  onSave: () => void;
+  onDelete: () => void;
+};
 
-export function TaskForm({ task, projects, onSave, onDelete }: TaskFormProps) {
-  const [title, setTitle] = useState(task.title);
-  const [notes, setNotes] = useState(task.notes);
-  const [due, setDue] = useState(task.due ?? "");
-  const [project, setProject] = useState(task.project ?? "");
-  const [priority, setPriority] = useState(task.priority);
-  const [status, setStatus] = useState(task.status);
+/** The fields only: the board holds what was typed, so closing can ask about it. */
+export function TaskForm({ draft, projects, onChange, onSave, onDelete }: TaskFormProps) {
+  const { title, notes, due, project, priority, status } = draft;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!title.trim()) return;
-    onSave({
-      ...task,
-      title: title.trim(),
-      notes: notes.trim(),
-      due: isDay(due) ? due : null,
-      project: normalizeProject(project),
-      priority,
-      status,
-    });
+    if (title.trim()) onSave();
   };
 
   return (
@@ -43,18 +34,18 @@ export function TaskForm({ task, projects, onSave, onDelete }: TaskFormProps) {
           id="nightwire-title"
           value={title}
           maxLength={TITLE_MAX}
-          onChange={(event) => setTitle(event.target.value)}
+          onChange={(event) => onChange({ title: event.target.value })}
           aria-invalid={!title.trim() || undefined}
           aria-describedby={title.trim() ? undefined : "nightwire-title-error"}
         />
         {!title.trim() && <p id="nightwire-title-error" className="text-sm text-destructive">Give the task a title to save it.</p>}
       </div>
-      <Choice legend="Status" name="nightwire-status" options={STATUSES} labels={STATUS_LABELS} value={status} onChange={setStatus} />
-      <Choice legend="Priority" name="nightwire-priority" options={PRIORITIES} labels={PRIORITY_LABELS} value={priority} onChange={setPriority} />
+      <Choice legend="Status" name="nightwire-status" options={STATUSES} labels={STATUS_LABELS} value={status} onChange={(next) => onChange({ status: next })} />
+      <Choice legend="Priority" name="nightwire-priority" options={PRIORITIES} labels={PRIORITY_LABELS} value={priority} onChange={(next) => onChange({ priority: next })} />
       <div className="grid grid-cols-2 gap-3">
         <div className="flex min-w-0 flex-col gap-2">
           <Label htmlFor="nightwire-due" className="font-bold">Due</Label>
-          <KitField id="nightwire-due" type="date" value={due} onChange={(event) => setDue(event.target.value)} />
+          <KitField id="nightwire-due" type="date" value={due} onChange={(event) => onChange({ due: event.target.value })} />
         </div>
         <div className="flex min-w-0 flex-col gap-2">
           <Label htmlFor="nightwire-project" className="font-bold">Project</Label>
@@ -65,7 +56,7 @@ export function TaskForm({ task, projects, onSave, onDelete }: TaskFormProps) {
             list="nightwire-projects"
             autoCapitalize="none"
             autoComplete="off"
-            onChange={(event) => setProject(event.target.value)}
+            onChange={(event) => onChange({ project: event.target.value })}
             />
           <datalist id="nightwire-projects">
             {projects.map((name) => <option key={name} value={name} />)}
@@ -78,7 +69,7 @@ export function TaskForm({ task, projects, onSave, onDelete }: TaskFormProps) {
           id="nightwire-notes"
           rows={4}
           value={notes}
-          onChange={(event) => setNotes(event.target.value)}
+          onChange={(event) => onChange({ notes: event.target.value })}
           className="field-sizing-content max-h-60 min-h-24 w-full rounded-lg border border-input bg-card px-3 py-2 text-base transition-colors hover:border-foreground focus-visible:border-signal md:text-sm"
         />
       </div>
