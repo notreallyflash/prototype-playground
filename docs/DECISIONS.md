@@ -197,6 +197,13 @@ The theme decision was accepted with a System option; see D-13.
   - `tw-animate-css` removed, because no installed component uses it.
 - **Trade-offs:** The app has no favicon until P-01 provides one. **shadcn components that use `animate-in` / `fade-in` classes (dropdown-menu, select, popover, …) need `tw-animate-css` back, or have to be rewritten to use Base UI's `data-starting-style` transitions.** CLAUDE.md warns about this.
 
+### C-12: Prototype colour themes override tokens in a scoped CSS module
+- **Who:** Claude, 2026-12-20.
+- **Context:** Purple Piano has to be purple, but the shared tokens are neutral, and prototypes may not hardcode colours in components or add their own needs to shared code.
+- **Decision:** `theme.module.css` in the prototype folder gives the standard tokens (`--card`, `--primary`, …) purple values under one class, for light and dark. Components use the normal utilities.
+- **Alternatives:** Purple tokens in `app/globals.css`, which every prototype would carry.
+- **Trade-offs:** Content portalled to `<body>` (such as a sheet) falls outside the class and keeps the neutral tokens.
+
 ---
 
 ## Pending (owner input needed)

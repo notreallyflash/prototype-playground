@@ -214,5 +214,11 @@ Add these only when a prototype needs them, installed at the repo root:
 - A bottom sheet that overlays the stage hides the very thing being tuned. For that case use `mobile="drawer"`; it's an exception, and the sheet stays the default.
 - `sr-only` text still appears in `innerText`. To check that something is icon-only, measure its rendered width, not its text.
 - View transitions start asynchronously. To check that one ran, await `transition.ready` before reading `document.getAnimations()`; a fixed frame or two is too early.
+- Browsers send `click` only for a single-finger tap. A control that must work while another finger is down needs a pointer handler as well as `onClick`.
+- On touch, audio can't start when a finger lands, only when it lifts. Start it from `pointerup`, and drop notes that ended before it was running.
+- Playwright's `page.evaluate` counts as a user gesture and unlocks audio. To test autoplay rules, send touches over CDP and read state with `Runtime.evaluate` and `userGesture: false`.
+- `next dev` opened from another device by network address loads but never becomes interactive, because Next blocks cross-origin dev requests. Test phones against `npm run build` + `npm run start`.
+- Holding Enter on a button fires repeated clicks. If holding matters, handle `keydown` (ignoring `repeat`) and `keyup`.
+- `--ring` can match the surface it sits on. Check focus ring contrast on every surface, in both themes. Use `outline-hidden`, not `outline-none`, so focus still shows in Windows High Contrast.
 - Removing `tw-animate-css` breaks shadcn components that use `animate-in` classes, without any error. Check component classes before adding one.
 - `npm ci --dry-run` still deletes `node_modules` (npm 10), even though it installs nothing. Don't use it to check the lockfile; run `npm ls` instead, or `npm ci` in a separate clone. If `eslint` or `playwright` suddenly can't be found, run `npm ci`.
