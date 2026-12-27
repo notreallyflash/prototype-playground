@@ -144,18 +144,20 @@ export function validateNewProduct(body) {
 /**
  * PATCH /products/{id}
  * @param {unknown} body
- * @returns {Result<Partial<ProductFields> & { version: number }>}
+ * @returns {Result<Partial<ProductFields> & { version: number, requestId: string, replaces: string[] }>}
  */
 export function validateProductEdit(body) {
   if (!isObject(body)) return { ok: false, fields: { body: "Send a JSON object." } };
   /** @type {Fields} */
   const fields = {};
-  refuseUnknown(body, [...PRODUCT_KEYS, "version"], fields);
+  refuseUnknown(body, [...PRODUCT_KEYS, "version", "requestId", "replaces"], fields);
+  const requestId = requestIdOf(body.requestId, fields);
+  const replaces = replacesOf(body.replaces, fields);
   if (!isVersion(body.version)) fields.version = "Version is required.";
   const value = productFields(body, fields, true);
   if (Object.keys(value).length === 0 && !("body" in fields)) fields.body = "Nothing to change.";
   if (Object.keys(fields).length > 0) return { ok: false, fields };
-  return { ok: true, value: { ...value, version: /** @type {number} */ (body.version) } };
+  return { ok: true, value: { ...value, version: /** @type {number} */ (body.version), requestId, replaces } };
 }
 
 /**
@@ -219,7 +221,7 @@ export function validateMovement(body) {
 }
 
 /**
- * POST /categories (with a request id) and PATCH /categories/{id} (with version).
+ * POST /categories and PATCH /categories/{id} (with version).
  * @param {unknown} body
  * @param {{ edit: boolean }} options
  * @returns {Result<{ name: string, version: number, requestId: string, replaces: string[] }>}
@@ -228,10 +230,10 @@ export function validateCategory(body, { edit }) {
   if (!isObject(body)) return { ok: false, fields: { body: "Send a JSON object." } };
   /** @type {Fields} */
   const fields = {};
-  refuseUnknown(body, edit ? ["name", "version"] : ["name", "requestId", "replaces"], fields);
+  refuseUnknown(body, ["name", "requestId", "replaces", ...(edit ? ["version"] : [])], fields);
   const name = text(body.name, "Name", LIMITS.categoryNameLength, fields, "name");
-  const requestId = edit ? "" : requestIdOf(body.requestId, fields);
-  const replaces = edit ? [] : replacesOf(body.replaces, fields);
+  const requestId = requestIdOf(body.requestId, fields);
+  const replaces = replacesOf(body.replaces, fields);
   if (edit && !isVersion(body.version)) fields.version = "Version is required.";
   if (Object.keys(fields).length > 0) return { ok: false, fields };
   return { ok: true, value: { name, version: edit ? /** @type {number} */ (body.version) : 0, requestId, replaces } };

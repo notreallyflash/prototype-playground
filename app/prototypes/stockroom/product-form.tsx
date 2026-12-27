@@ -4,12 +4,12 @@ import { useEffect, useId, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { api, newRequestId, type ApiError, type ProductFields } from "./api-client";
+import { api, type ApiError, type ProductFields } from "./api-client";
 import { LIMITS, SKU_PATTERN, UNITS } from "./data.mjs";
 import { peekDraft, updateDraft, useDraft, writeDraft } from "./draft-store";
-import { isOwnSave, isProductChanged, isUnanswered, PRODUCT_FIELDS as ORDER, PRODUCT_LABELS, readProductDraft, rebase, type FormProblem, type ProductDraft, type ProductValues } from "./drafts.mjs";
+import { isOwnSave, isProductChanged, PRODUCT_FIELDS as ORDER, PRODUCT_LABELS, readProductDraft, rebase, type FormProblem, type ProductDraft, type ProductValues } from "./drafts.mjs";
 import { parsePounds, parseWhole, penceToInput, unitLabel } from "./format.mjs";
-import { mayMoveFocus, Notice, NoticeButton, reveal, SignInLink } from "./form-problem";
+import { focusNotice, mayMoveFocus, Notice, NoticeButton, reveal, SignInLink } from "./form-problem";
 import { unansweredIn } from "./operations.mjs";
 import { submitDraft } from "./submit";
 import { useToast } from "./toast";
@@ -61,10 +61,10 @@ const fieldsOf = (values: Values, checked: ReturnType<typeof check>): ProductFie
   reorderPoint: checked.reorderPoint,
 });
 
-/** The same for the same product to add, as JSON; null until it is valid. */
-function contentOf(values: Values) {
-  const checked = check(values, true);
-  return Object.keys(checked.errors).length > 0 ? null : JSON.stringify({ ...fieldsOf(values, checked), openingLevel: checked.openingLevel });
+/** The same for the same product to add, or the same edit, as JSON; null until it is valid. */
+function contentOf(values: Values, creating: boolean) {
+  const checked = check(values, creating);
+  return Object.keys(checked.errors).length > 0 ? null : JSON.stringify({ ...fieldsOf(values, checked), ...(creating ? { openingLevel: checked.openingLevel } : {}) });
 }
 
 type ProductFormProps = {
@@ -77,9 +77,10 @@ type ProductFormProps = {
   /**
    * After any answer that it was saved, however late. `mine`: this form's own
    * draft is what was saved, so the form can close. `unrecorded`: earlier
-   * unanswered ones that turned out not to be saved.
+   * unanswered ones that turned out not to be saved. `since`: this edit was
+   * saved earlier, and someone has changed the product again.
    */
-  onSaved: (product: ProductView, how: { mine: boolean; replayed: boolean; dataSetId: string; unrecorded: string[] }) => void;
+  onSaved: (product: ProductView, how: { mine: boolean; replayed: boolean; dataSetId: string; unrecorded: string[]; since?: boolean }) => void;
   onClose: () => void;
   /** Loads the product or list again: what is shown turned out to be old. Null if it couldn't. */
   onStale: () => Promise<{ product: ProductView | null } | null>;
@@ -139,7 +140,7 @@ export function ProductForm({ product, categories, dataSetId, draftKey, onSaved,
   const saving = !!draft.sending;
   const errors: Partial<Record<Field, string>> = problem?.kind === "fields" ? problem.fields : {};
   const waiting = !saving && !problem ? unansweredIn(draft.unsettled, dataSetId) : null;
-  const same = waiting !== null && waiting.content === contentOf(values);
+  const same = waiting !== null && waiting.content === contentOf(values, creating);
   const typed = isProductChanged(draft);
 
   useEffect(() => {
@@ -172,7 +173,7 @@ export function ProductForm({ product, categories, dataSetId, draftKey, onSaved,
     const first = ORDER.find((f) => fields[f]);
     if (first) document.getElementById(`${ids}-${first}`)?.focus();
   };
-  /** An empty form. A product sent without an answer is remembered beside it, not forgotten. */
+  /** An empty form. What was sent without an answer is remembered beside it, not forgotten. */
   const empty = () => {
     const { unsettled } = read();
     writeDraft(draftKey, unsettled.length > 0 ? { ...newProductDraft(product, categories, dataSetId), unsettled } : null);
@@ -187,19 +188,18 @@ export function ProductForm({ product, categories, dataSetId, draftKey, onSaved,
   };
 
   /** Says why it wasn't saved: in the form if it is still this attempt's, else in a toast. */
-  function refuse(error: ApiError, name: string, mine: boolean) {
-    const unanswered = isUnanswered(error);
+  function refuse(error: ApiError, name: string, mine: boolean, unknown: boolean) {
     const fields: Partial<Record<Field, string>> = {};
     for (const f of ORDER) if (error.fields?.[f]) fields[f] = error.fields[f];
-    let problem: FormProblem = { kind: "form", message: unanswered ? `${error.message} ${unansweredText(creating)}` : error.message };
+    let problem: FormProblem = { kind: "form", message: unknown ? `${error.message} ${unansweredText(creating)}` : error.message };
     if (error.status === 401) problem = { kind: "signed-out", message: "You've been signed out." };
     else if (error.code === "version_conflict") problem = { kind: "conflict", message: error.message };
     else if (error.code === "data_reset") problem = { kind: "reset", message: error.message };
     else if (error.code === "already_recorded") problem = { kind: "already", message: `${error.message} What you see here is different and isn't saved.`, again: null };
     else if (Object.keys(fields).length > 0) problem = { kind: "fields", fields };
     if (mine) updateDraft(draftKey, readProductDraft, (d) => ({ ...d, problem }));
-    if (!mine) toast(unanswered ? `No answer for ${name}. It may have been saved.` : `Not saved: ${name}.`);
-    else if (!mounted.current) toast(`${unanswered ? "No answer for" : "Not saved:"} ${name}. What you typed is kept.`);
+    if (!mine) toast(unknown ? `No answer for ${name}. It may have been saved.` : `Not saved: ${name}.`);
+    else if (!mounted.current) toast(`${unknown ? "No answer for" : "Not saved:"} ${name}. What you typed is kept.`);
     else if (mayMoveFocus(formRef.current)) focusFirst(fields);
     if (error.code === "already_recorded") void onStale();
   }
@@ -215,32 +215,35 @@ export function ProductForm({ product, categories, dataSetId, draftKey, onSaved,
     const fields = fieldsOf(now.values, checked);
     if (creating) {
       const opening = checked.openingLevel > 0 ? { openingLevel: checked.openingLevel } : {};
-      const what = { content: contentOf(now.values) ?? "", label: `${fields.name} (${fields.sku})`, input: now.values, dataSetId };
-      const { result, mine, unrecorded } = await submitDraft(draftKey, readProductDraft, now, what, (ids) => api.createProduct({ ...fields, ...opening, ...ids, dataSetId }));
-      if (!result.ok) return refuse(result.error, fields.name, mine);
+      const what = { content: contentOf(now.values, true) ?? "", label: `${fields.name} (${fields.sku})`, input: now.values, dataSetId };
+      const { result, mine, unknown, unrecorded } = await submitDraft(draftKey, readProductDraft, now, what, (ids) => api.createProduct({ ...fields, ...opening, ...ids, dataSetId }));
+      if (!result.ok) return refuse(result.error, fields.name, mine, unknown);
       if (mine) updateDraft(draftKey, readProductDraft, () => null);
       return onSaved(result.data, { mine, replayed: !!result.data.replayed, dataSetId, unrecorded: unrecorded.map((o) => o.label) });
     }
 
-    // An edit has no request id: what it sets either is in place or isn't. What
-    // was sent is kept until that is known, so the user's own save, once it
-    // shows up, isn't taken for someone else's.
-    const token = newRequestId();
-    const sending = { ...now, sent: [...now.sent, initialValues(fields, categories)], sending: token, problem: null };
-    writeDraft(draftKey, sending);
-    const isMine = () => peekDraft(draftKey, readProductDraft)?.sending === token;
-    let result = await api.updateProduct(product.id, { ...fields, version: now.version, dataSetId });
-    if (isMine() && !result.ok && result.error.code === "version_conflict" && result.error.current && isOwnSave(now, initialValues(result.error.current, categories))) {
-      result = await api.updateProduct(product.id, { ...fields, version: result.error.current.version, dataSetId });
-    }
-    const mine = isMine();
+    // What was sent is also kept as values, so the user's own save, once it shows
+    // up, isn't taken for someone else's.
+    const values = initialValues(fields, categories);
+    const what = { content: contentOf(now.values, false) ?? "", label: fields.name, input: values, dataSetId };
+    const attempt = (draft: ProductDraft, version: number) =>
+      submitDraft(draftKey, readProductDraft, { ...draft, sent: [...now.sent, values] }, what, (ids) => api.updateProduct(product.id, { ...fields, version, ...ids, dataSetId }), { edit: true });
+    let answer = await attempt(now, now.version);
+    const conflict = !answer.result.ok && answer.result.error.code === "version_conflict" ? answer.result.error.current : undefined;
+    const own = answer.mine && conflict && isOwnSave(now, initialValues(conflict, categories)) ? peekDraft(draftKey, readProductDraft) : null;
+    // Refused only because of the user's own earlier save: this goes on top of it, as a new request.
+    if (own && conflict) answer = await attempt(own, conflict.version);
+    const { result, mine, unknown } = answer;
     if (result.ok) {
       if (mine) writeDraft(draftKey, null);
-      return onSaved(result.data, { mine, replayed: false, dataSetId, unrecorded: [] });
+      const { data } = result;
+      const since = !!data.replayed && ORDER.some((f) => initialValues(data, categories)[f] !== values[f]);
+      return onSaved(data, { mine, replayed: !!data.replayed, dataSetId, unrecorded: [], since });
     }
     const { error } = result;
-    if (mine) updateDraft(draftKey, readProductDraft, (d) => ({ ...d, sending: null, sent: isUnanswered(error) ? d.sent : now.sent }));
-    refuse(error, fields.name, mine);
+    // Review needs the earlier ones to tell the user's changes from others'.
+    if (mine) updateDraft(draftKey, readProductDraft, (d) => ({ ...d, sent: unknown ? d.sent : d.unsettled.length > 0 || error.code === "version_conflict" ? now.sent : [] }));
+    refuse(error, fields.name, mine, unknown);
   }
 
   /** The latest product under the user's changes, which now count as made after it. */
@@ -262,7 +265,8 @@ export function ProductForm({ product, categories, dataSetId, draftKey, onSaved,
       const base = initialValues(latest.product, categories);
       const { draft, clashes } = rebase(now, base, latest.product.version);
       const theirs = clashes.map((f) => `${PRODUCT_LABELS[f]} is now ${f === "categoryId" ? (categories.find((c) => c.id === base[f])?.name ?? "another category") : f === "unit" ? unitLabel(base[f] as Unit) : base[f]}`);
-      writeDraft(draftKey, { ...draft, problem: theirs.length > 0 ? { kind: "clash", message: `Changed since you opened it: ${theirs.join("; ")}. Saving replaces that with yours.` } : null });
+      const sent = draft.unsettled.length > 0 ? draft.sent : [];
+      writeDraft(draftKey, { ...draft, sent, problem: theirs.length > 0 ? { kind: "clash", message: `Changed since you opened it: ${theirs.join("; ")}. Saving replaces that with yours.` } : null });
     }
     if (mayMoveFocus(formRef.current)) saveRef.current?.focus();
   }
@@ -292,13 +296,15 @@ export function ProductForm({ product, categories, dataSetId, draftKey, onSaved,
       ref={formRef}
       onSubmit={(event) => {
         event.preventDefault();
-        void send();
+        // Once an earlier product is known to be added, only the notice's own button adds another.
+        if (problem?.kind === "already") focusNotice(`${ids}-already`);
+        else void send();
       }}
       noValidate
       className="flex flex-col gap-4"
     >
       {stored?.kept && typed && !saving && (
-        <Notice role="note" message="Kept from earlier, not saved yet.">
+        <Notice role="note" message={same ? "Kept from earlier." : "Kept from earlier, not saved yet."}>
           {creating && (
             <NoticeButton quiet onClick={clear}>
               Clear
@@ -358,21 +364,21 @@ export function ProductForm({ product, categories, dataSetId, draftKey, onSaved,
       )}
       {problem?.kind === "clash" && <Notice role="alert" message={problem.message} />}
       {problem?.kind === "already" && (
-        <Notice role="alert" message={problem.message}>
+        <Notice role="alert" id={`${ids}-already`} message={problem.message}>
           <NoticeButton onClick={() => void send()}>Add this too</NoticeButton>
           <NoticeButton quiet onClick={clear}>
             Discard it
           </NoticeButton>
         </Notice>
       )}
-      {((waiting && same) || (!creating && !saving && !problem && draft.sent.length > 0)) && (
+      {waiting && same && (
         <p ref={reveal} role="alert" className="text-sm text-destructive">
           No answer came last time. {unansweredText(creating)}
         </p>
       )}
       {waiting && !same && (
-        <Notice role="note" message={`No answer came for ${waiting.label}. It may have been added.${typed ? " Add product checks that first." : ""}`}>
-          {!typed && (
+        <Notice role="note" message={`No answer came for ${waiting.label}. It may have been ${creating ? "added" : "saved"}.${typed ? (creating ? " Add product checks that first." : " Save changes settles that too.") : ""}`}>
+          {!typed && creating && (
             <NoticeButton
               onClick={() => {
                 patch({ values: waiting.input, categoryName: categories.find((c) => c.id === waiting.input.categoryId)?.name ?? "" });

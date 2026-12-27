@@ -16,10 +16,10 @@ const rid = () => `req-${String(++seq).padStart(8, "0")}`;
 /** A body as the page sends it: naming the data it is for, unless a test says otherwise. */
 const sent = (body, extra) => (body && typeof body === "object" && !Array.isArray(body) ? { dataSetId: store.dataSetId, ...extra, ...body } : body);
 const createProduct = (s, { body }, now) => api.createProduct(s, { body: sent(body, { requestId: rid() }) }, now);
-const updateProduct = (s, { id, body }, now) => api.updateProduct(s, { id, body: sent(body) }, now);
+const updateProduct = (s, { id, body }, now) => api.updateProduct(s, { id, body: sent(body, { requestId: rid() }) }, now);
 const recordMovement = (s, { id, body }, now) => api.recordMovement(s, { id, body: sent(body) }, now);
 const createCategory = (s, { body }) => api.createCategory(s, { body: sent(body, { requestId: rid() }) });
-const updateCategory = (s, { id, body }) => api.updateCategory(s, { id, body: sent(body) });
+const updateCategory = (s, { id, body }) => api.updateCategory(s, { id, body: sent(body, { requestId: rid() }) });
 beforeEach(() => {
   store = createStore(NOW);
 });
@@ -583,6 +583,106 @@ describe("a refused request", () => {
     assert.equal(product().level, level + 20);
     resetDemo(store, { body: { dataSetId: store.dataSetId } }, NOW);
     deliver(1);
+  });
+});
+
+describe("edits and renames are saved once, or refused for good", () => {
+  const edit = (body, id = "p_001") => updateProduct(store, { id, body }, NOW);
+  const rename = (body, id = "c_01") => updateCategory(store, { id, body });
+  const category = (id = "c_01") => listCategories(store).body.data.find((c) => c.id === id);
+
+  test("every one needs an id", () => {
+    assert.ok(edit({ version: 1, name: "x", requestId: undefined }).body.error.fields.requestId);
+    assert.ok(rename({ version: 1, name: "x", requestId: undefined }).body.error.fields.requestId);
+  });
+
+  test("a SKU refused as taken isn't set by a late copy once it is free", () => {
+    const { version, sku } = product();
+    const taken = product("p_002").sku;
+    const first = { requestId: rid(), version, sku: taken };
+    refused(edit(first), "duplicate_sku");
+    assert.equal(edit({ version: product("p_002").version, sku: "MOVED-2" }, "p_002").status, 200);
+    refused(edit(first), "refused");
+    assert.deepEqual([product().sku, product().version], [sku, version], "unchanged, and at the version the copy names");
+    assert.equal(edit({ ...first, requestId: rid() }).body.data.sku, taken, "meant again, it is a request of its own");
+    refused(edit(first), "refused");
+  });
+
+  test("a name refused as taken isn't given by a late copy once it is free", () => {
+    const { version, name } = category();
+    const tools = listCategories(store).body.data.find((c) => c.name === "Tools");
+    const first = { requestId: rid(), version, name: "Tools" };
+    refused(rename(first), "duplicate_category");
+    assert.equal(rename({ version: tools.version, name: "Hardware" }, tools.id).status, 200);
+    refused(rename(first), "refused");
+    assert.deepEqual([category().name, category().version], [name, version]);
+    assert.equal(rename({ ...first, requestId: rid() }).body.data.name, "Tools");
+  });
+
+  test("nor does a copy that carries a newer version, or one refused for a missing category", () => {
+    const { version, name } = product();
+    const stale = { requestId: rid(), version: version + 1, name: "Late" };
+    refused(edit(stale), "version_conflict");
+    edit({ version, reorderPoint: 7 });
+    refused(edit(stale), "refused");
+    assert.equal(product().name, name);
+    const early = { requestId: rid(), version: version + 1, categoryId: "c_07" };
+    assert.equal(edit(early).status, 404);
+    assert.equal(createCategory(store, { body: { name: "Garden" } }).body.data.id, "c_07");
+    refused(edit(early), "refused");
+    assert.equal(product().categoryId, "c_01");
+  });
+
+  test("a saved one sent again changes nothing, even after someone changed it since", () => {
+    const { version } = product();
+    const first = { requestId: rid(), version, name: "Mine" };
+    edit(first);
+    assert.deepEqual([edit(first).body.data.replayed, product().version], [true, version + 1]);
+    edit({ version: version + 1, name: "Theirs" });
+    const again = edit(first);
+    assert.deepEqual([again.status, again.body.data.replayed, again.body.data.name], [200, true, "Theirs"]);
+    refused(edit({ ...first, name: "Other" }), "already_recorded");
+    refused(edit(first, "p_002"), "already_recorded");
+    const garden = { requestId: rid(), version: 1, name: "Garden" };
+    rename(garden);
+    rename({ version: 2, name: "Yard" });
+    assert.deepEqual([rename(garden).body.data.name, category().version], ["Yard", 3]);
+  });
+
+  test("the ones it replaces are over, whether it is saved or refused", () => {
+    const { version, name, sku } = product();
+    const lost = { requestId: rid(), version, sku: "LOST-1" };
+    refused(edit({ version, sku: product("p_002").sku, replaces: [lost.requestId] }), "duplicate_sku");
+    refused(edit(lost), "replaced");
+    const lostToo = { requestId: rid(), version, name: "Lost" };
+    edit({ version, reorderPoint: 9, replaces: [lostToo.requestId] });
+    refused(edit({ ...lostToo, version: version + 1 }), "replaced");
+    assert.deepEqual([product().name, product().sku, product().reorderPoint], [name, sku, 9]);
+    const garden = { requestId: rid(), version: 1, name: "Garden" };
+    refused(rename({ version: 1, name: "tools", replaces: [garden.requestId] }), "duplicate_category");
+    refused(rename(garden), "replaced");
+    assert.equal(category().name, "Packaging");
+  });
+
+  test("one for something that doesn't exist yet isn't saved once it does", () => {
+    const early = { requestId: rid(), version: 1, name: "Early" };
+    const delivery = { requestId: rid(), type: "received", reason: "delivery", quantity: 5 };
+    assert.deepEqual([edit(early, "p_061").status, recordMovement(store, { id: "p_061", body: delivery }, NOW).status], [404, 404]);
+    assert.equal(createProduct(store, { body: NEW }, NOW).body.data.id, "p_061");
+    refused(edit(early, "p_061"), "refused");
+    refused(recordMovement(store, { id: "p_061", body: delivery }, NOW), "refused");
+    assert.deepEqual([product("p_061").name, product("p_061").level], ["Test widget", 0]);
+  });
+
+  test("once no more ids can be remembered, none is taken", () => {
+    const { version, name } = product();
+    const saved = { requestId: rid(), version, reorderPoint: 9 };
+    edit(saved);
+    for (let i = 0; store.requests.size < MAX_REQUESTS; i++) store.requests.set(`full-${i}`, { kind: "refused" });
+    refused(edit({ version: version + 1, name: "x" }), "demo_full");
+    refused(rename({ version: 1, name: "x" }), "demo_full");
+    assert.equal(edit(saved).body.data.replayed, true);
+    assert.equal(product().name, name);
   });
 });
 

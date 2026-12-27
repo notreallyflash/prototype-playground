@@ -74,6 +74,31 @@ describe("operations", () => {
     assert.deepEqual(attempt.replaces, []);
   });
 
+  test("an answer that isn't the server's own word settles nothing", () => {
+    for (const error of [LOST, { status: 408, code: "unreadable" }, { status: 409, code: "unreadable" }, { status: 400, code: "unknown" }, { status: 404, code: "unreadable" }, { status: 401, code: "unreadable" }, { status: 503, code: "unreadable" }, { status: 500, code: "internal" }, { status: 502, code: "insufficient_stock" }]) {
+      const { attempt, left } = step([], "7", error);
+      assert.deepEqual(ids(left), [attempt.operation.id], JSON.stringify(error));
+      assert.equal(attemptFor(left, what("7"), newId).operation.id, attempt.operation.id);
+    }
+  });
+
+  test("edits: going back to an earlier value is a new edit, and a decision about the latest settles the rest", () => {
+    const edit = { edit: true };
+    const send = (unsettled, content, error) => {
+      const attempt = attemptFor(unsettled, what(content), newId, edit);
+      return { attempt, left: settle(attempt.unsettled, attempt, error, edit) };
+    };
+    const once = send([], "once", LOST);
+    const twice = send(once.left, "twice", LOST);
+    assert.equal(send(twice.left, "twice", LOST).attempt.operation.id, twice.attempt.operation.id, "the latest is retried");
+    const back = send(twice.left, "once", null);
+    assert.notEqual(back.attempt.operation.id, once.attempt.operation.id);
+    assert.deepEqual([back.attempt.replaces, back.left], [ids(twice.left), []]);
+    assert.deepEqual(send(once.left, "x", { status: 409, code: "duplicate_sku" }).left, []);
+    assert.deepEqual(send(once.left, "x", { status: 400, code: "validation_failed" }).left, once.left, "never reached the ids");
+    assert.deepEqual(send(once.left, "x", { status: 401, code: "signed_out" }).left, once.left);
+  });
+
   test("never names more than the server takes", () => {
     let left = [];
     for (let i = 0; i < 14; i++) ({ left } = step(left, `q${i}`, LOST));

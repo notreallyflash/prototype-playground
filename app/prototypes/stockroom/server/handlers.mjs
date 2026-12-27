@@ -52,7 +52,7 @@ function forThisData(store, body) {
 }
 
 /**
- * What is already known about a request that creates something. "same" is a
+ * What is already known about a request. "same" is a
  * retry of something recorded. "recorded" means it must not be: its id was used
  * for other content, or a request it replaces turns out to have been recorded.
  * "replaced" is an original arriving after the request that took its place, and
@@ -84,7 +84,24 @@ const isRecorded = (entry) => entry.kind !== "replaced" && entry.kind !== "refus
  */
 function remember(store, { requestId, replaces }, entry) {
   store.requests.set(requestId, entry);
-  for (const id of replaces) if (!store.requests.has(id)) store.requests.set(id, { kind: "replaced" });
+  retire(store, replaces);
+}
+
+/** From now on these can't be saved, unless they already were. @param {Store} store @param {readonly string[]} ids */
+function retire(store, ids) {
+  for (const id of ids) if (!store.requests.has(id)) store.requests.set(id, { kind: "replaced" });
+}
+
+/**
+ * Refuses an edit or a rename for good. The earlier ones it replaces are over as
+ * well: unlike a delivery, an edit the user has since changed is never wanted.
+ * @param {Store} store
+ * @param {{ requestId: string, replaces: readonly string[] }} request
+ * @param {Result} result
+ */
+function refuseEdit(store, request, result) {
+  retire(store, request.replaces);
+  return refuse(store, request, result);
 }
 
 /**
@@ -99,6 +116,23 @@ function remember(store, { requestId, replaces }, entry) {
 function refuse(store, { requestId }, result) {
   store.requests.set(requestId, { kind: "refused" });
   return result;
+}
+
+/**
+ * What is already known about an edit or a rename. "same" is another copy of one
+ * that was saved; "other" means its id was used for something else.
+ * @param {Store} store
+ * @param {string} requestId
+ * @param {"edit" | "rename"} kind
+ * @param {string} target  the product or category
+ * @param {unknown} content
+ * @returns {"no" | "same" | "other" | "replaced" | "refused"}
+ */
+function earlierEdit(store, requestId, kind, target, content) {
+  const own = store.requests.get(requestId);
+  if (!own) return "no";
+  if (!isRecorded(own)) return own.kind === "refused" ? "refused" : "replaced";
+  return own.kind === kind && own.resultId === target && own.content === JSON.stringify(content) ? "same" : "other";
 }
 
 /** @param {string} what @param {Record<string, unknown>} [extra] */
@@ -198,8 +232,9 @@ export function createProduct(store, { body }, now) {
 
 /**
  * PATCH /products/{id}. The level can't be edited: it only changes through
- * movements. An edit that is already in place succeeds whatever its version, so
- * retrying one whose answer was lost isn't a conflict with itself.
+ * movements. A repeated requestId is answered with the product as it is now and
+ * changes nothing. An edit whose values are already in place succeeds whatever
+ * its version.
  * @param {Store} store
  * @param {{ id: string, body: unknown }} input
  * @param {number} now
@@ -208,25 +243,33 @@ export function createProduct(store, { body }, now) {
 export function updateProduct(store, { id, body }, now) {
   const data = forThisData(store, body);
   if (!data.ok) return data.result;
-  const product = store.products.get(id);
-  if (!product) return notFound();
   const checked = validateProductEdit(data.body);
   if (!checked.ok) return invalid(checked.fields);
-  const { version, ...changes } = checked.value;
-  if (version !== product.version) {
-    const existing = /** @type {Record<string, unknown>} */ (product);
-    if (Object.entries(changes).every(([key, value]) => existing[key] === value)) return ok(200, view(store, product, now));
-    return fail(409, "version_conflict", "This product changed since you opened it.", { current: view(store, product, now) });
+  const { version, requestId, replaces, ...changes } = checked.value;
+  const request = { requestId, replaces };
+  const product = store.products.get(id);
+  const earlier = earlierEdit(store, requestId, "edit", id, changes);
+  if (earlier === "same" && product) return ok(200, { ...view(store, product, now), replayed: true });
+  if (earlier === "other") return alreadyRecorded("Your earlier change was saved");
+  if (earlier === "replaced") return replacedSince();
+  if (store.requests.size >= MAX_REQUESTS) return demoFull();
+  if (!product) return refuseEdit(store, request, notFound());
+  const existing = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (product));
+  const inPlace = version !== product.version && Object.entries(changes).every(([key, value]) => existing[key] === value);
+  if (version !== product.version && !inPlace) {
+    return refuseEdit(store, request, fail(409, "version_conflict", "This product changed since you opened it.", { current: view(store, product, now) }));
   }
   if (changes.categoryId !== undefined && !store.categories.has(changes.categoryId)) {
-    return fail(404, "category_not_found", "That category doesn't exist.", { fields: { categoryId: "Choose a category." } });
+    return refuseEdit(store, request, fail(404, "category_not_found", "That category doesn't exist.", { fields: { categoryId: "Choose a category." } }));
   }
   if (changes.sku !== undefined) {
     const owner = skuOwner(store, changes.sku, id);
-    if (owner) return fail(409, "duplicate_sku", "That SKU is already used.", { fields: { sku: `SKU is already used by ${owner.name}.` } });
+    if (owner) return refuseEdit(store, request, fail(409, "duplicate_sku", "That SKU is already used.", { fields: { sku: `SKU is already used by ${owner.name}.` } }));
   }
-  const updated = { ...product, ...changes, version: product.version + 1 };
+  if (earlier === "refused") return refuseEdit(store, request, refusedBefore());
+  const updated = inPlace ? product : { ...product, ...changes, version: product.version + 1 };
   store.products.set(id, updated);
+  remember(store, request, { kind: "edit", resultId: id, content: JSON.stringify(changes) });
   return ok(200, view(store, updated, now));
 }
 
@@ -243,11 +286,11 @@ export function updateProduct(store, { id, body }, now) {
 export function recordMovement(store, { id, body }, now) {
   const data = forThisData(store, body);
   if (!data.ok) return data.result;
-  const product = store.products.get(id);
-  if (!product) return notFound();
   const checked = validateMovement(data.body);
   if (!checked.ok) return invalid(checked.fields);
   const input = checked.value;
+  const product = store.products.get(id);
+  if (!product) return store.requests.has(input.requestId) || store.requests.size >= MAX_REQUESTS ? notFound() : refuse(store, input, notFound());
 
   // The version isn't part of what was meant: a count retried after Review is the same count.
   const { requestId, replaces, version: _version, ...content } = input;
@@ -346,7 +389,7 @@ export function createCategory(store, { body }) {
 }
 
 /**
- * PATCH /categories/{id}: rename. One that is already in place succeeds, as for products.
+ * PATCH /categories/{id}: rename. Repeated, refused and already in place are as for products.
  * @param {Store} store
  * @param {{ id: string, body: unknown }} input
  * @returns {Result}
@@ -354,16 +397,27 @@ export function createCategory(store, { body }) {
 export function updateCategory(store, { id, body }) {
   const data = forThisData(store, body);
   if (!data.ok) return data.result;
-  const category = store.categories.get(id);
-  if (!category) return fail(404, "not_found", "That category doesn't exist. It may have been reset.");
   const checked = validateCategory(data.body, { edit: true });
   if (!checked.ok) return invalid(checked.fields);
+  const { name, version, requestId, replaces } = checked.value;
+  const request = { requestId, replaces };
+  const category = store.categories.get(id);
   const current = categoryViews(store).find((c) => c.id === id);
-  if (checked.value.version !== category.version && checked.value.name === category.name) return ok(200, current);
-  if (checked.value.version !== category.version) return fail(409, "version_conflict", "This category changed since you opened it.", { current });
-  if (categoryNamed(store, checked.value.name, id)) return fail(409, "duplicate_category", "That category already exists.", { fields: { name: "A category with this name already exists." } });
-  const updated = { ...category, name: checked.value.name, version: category.version + 1 };
+  const earlier = earlierEdit(store, requestId, "rename", id, { name });
+  if (earlier === "same" && current) return ok(200, { ...current, replayed: true });
+  if (earlier === "other") return alreadyRecorded("Your earlier change was saved");
+  if (earlier === "replaced") return replacedSince();
+  if (store.requests.size >= MAX_REQUESTS) return demoFull();
+  if (!category) return refuseEdit(store, request, fail(404, "not_found", "That category doesn't exist. It may have been reset."));
+  const inPlace = version !== category.version && name === category.name;
+  if (version !== category.version && !inPlace) return refuseEdit(store, request, fail(409, "version_conflict", "This category changed since you opened it.", { current }));
+  if (categoryNamed(store, name, id)) {
+    return refuseEdit(store, request, fail(409, "duplicate_category", "That category already exists.", { fields: { name: "A category with this name already exists." } }));
+  }
+  if (earlier === "refused") return refuseEdit(store, request, refusedBefore());
+  const updated = inPlace ? category : { ...category, name, version: category.version + 1 };
   store.categories.set(id, updated);
+  remember(store, request, { kind: "rename", resultId: id, content: JSON.stringify({ name }) });
   return ok(200, { ...updated, productCount: current?.productCount ?? 0 });
 }
 

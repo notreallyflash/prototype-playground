@@ -173,10 +173,11 @@ export function ProductSheet({ productId, dataSetId, categories, returnFocus, on
                   return latest && { product: latest };
                 }}
                 onClose={() => stopEditing(edits)}
-                onSaved={(saved, { mine, dataSetId: savedIn }) => {
+                onSaved={(saved, { mine, since, dataSetId: savedIn }) => {
                   show(saved, savedIn);
                   if (mine) stopEditing(editKey(savedIn, saved.id));
-                  toast(`Saved ${saved.name}${!isCurrent(savedIn) ? ", but the demo data has been reset since" : mine ? "" : " before you cancelled"}.`);
+                  const late = !isCurrent(savedIn) ? ", but the demo data has been reset since" : mine ? "" : " before you cancelled";
+                  toast(since ? `Your change was saved, but someone has changed ${saved.name} since.` : `Saved ${saved.name}${late}.`);
                   void reload(saved.id);
                   onChanged();
                 }}

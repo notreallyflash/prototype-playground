@@ -1,8 +1,8 @@
 // Unsaved input as plain data. npm run test:units
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { describeEdit, describeEntry, editKey, isOwnSave, isProductChanged, isUnanswered, parseKey, readCategoryDraft, readNewCategory, readProductDraft, readRecordDraft, rebase, recordKey, toStored } from "./drafts.mjs";
-import { amountOf, contentOf, emptyForm } from "./record.mjs";
+import { describeEdit, describeEntry, editKey, isOwnSave, isProductChanged, parseKey, readCategoryDraft, readNewCategory, readProductDraft, readRecordDraft, rebase, recordKey, toStored } from "./drafts.mjs";
+import { amountOf, contentOf, emptyForm, isStaleCount } from "./record.mjs";
 
 const VALUES = { name: "Box", sku: "BOX", categoryId: "c_01", unit: "each", unitCost: "1.00", reorderPoint: "5", openingLevel: "" };
 const FORM = { ...emptyForm(), amount: "24", note: "PO-1" };
@@ -33,8 +33,19 @@ describe("drafts", () => {
       assert.deepEqual(readRecordDraft(roundTrip({ ...empty, problem })).problem, problem, "what became of an entry is kept");
       assert.equal(readRecordDraft(roundTrip({ ...empty, problem: { kind } })), null);
     }
-    const rename = { text: "Garden", name: "Tools", version: 1, unanswered: false, sending: "token", problem: null };
-    assert.deepEqual(readCategoryDraft(roundTrip(rename)), { ...rename, sending: null, unanswered: true });
+    const rename = { text: "Garden", name: "Tools", version: 1, editing: true, unsettled: [{ ...OPERATION, input: "Garden" }], sending: "token", problem: null };
+    assert.deepEqual(readCategoryDraft(roundTrip(rename)), { ...rename, sending: null });
+    assert.equal(readCategoryDraft(roundTrip({ ...rename, editing: false })).editing, false);
+  });
+
+  test("a count comes back with the version it was entered against; one without has to be confirmed", () => {
+    const counted = { ...emptyForm("counted"), amount: "17", basis: { version: 5, level: 20 } };
+    const back = (form) => readRecordDraft(roundTrip({ ...RECORD, form, unsettled: [{ ...OPERATION, input: form }] }));
+    assert.deepEqual([back(counted).form, back(counted).unsettled[0].input], [counted, counted]);
+    for (const basis of [undefined, null, 5, {}, { version: "5" }, { version: 1.5 }]) {
+      const { form } = back({ ...counted, basis });
+      assert.ok(isStaleCount(form, { version: 5 }) && isStaleCount(form, { version: 1 }), JSON.stringify(basis));
+    }
   });
 
   test("an unanswered entry is remembered even once its text is cleared", () => {
@@ -51,11 +62,6 @@ describe("drafts", () => {
     for (const unsettled of [5, [null], [{}], [{ ...OPERATION, id: 5 }], [{ ...OPERATION, input: 5 }]]) assert.deepEqual(readRecordDraft({ ...RECORD, unsettled }).unsettled, []);
     const odd = readRecordDraft({ form: { kind: "shipped", amount: "3", reason: "delivery", direction: 7, note: null } });
     assert.deepEqual(odd.form, { ...emptyForm("shipped"), amount: "3" });
-  });
-
-  test("only no answer, or a server failure, leaves it unknown whether it was saved", () => {
-    assert.ok(isUnanswered({ status: 0, code: "network" }) && isUnanswered({ status: 500, code: "internal" }));
-    for (const error of [{ status: 503, code: "demo_full" }, { status: 409, code: "version_conflict" }, { status: 401, code: "x" }]) assert.equal(isUnanswered(error), false);
   });
 
   test("the user's changes go on top of the latest product; the same field changed twice is a clash", () => {
@@ -87,6 +93,13 @@ describe("drafts", () => {
     assert.ok(isOwnSave(draft, sent));
     assert.equal(isOwnSave(draft, { ...sent, reorderPoint: "9" }), false);
     assert.equal(isOwnSave({ ...draft, sent: [] }, sent), false);
+  });
+
+  test("an unanswered edit that is in place is settled", () => {
+    const sent = { ...VALUES, name: "Small box" };
+    const draft = { ...EDIT, values: VALUES, sent: [], unsettled: [{ ...OPERATION, input: sent }] };
+    assert.deepEqual(rebase(draft, sent, 4).draft.unsettled, []);
+    assert.equal(rebase(draft, { ...VALUES, name: "Theirs" }, 4).draft.unsettled.length, 1);
   });
 
   test("say what they hold", () => {

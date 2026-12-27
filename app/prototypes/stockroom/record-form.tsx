@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
+import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -8,10 +9,10 @@ import { cn } from "@/lib/utils";
 import { api, type Recorded } from "./api-client";
 import { LIMITS, REASON_LABELS } from "./data.mjs";
 import { peekDraft, updateDraft, useDraft, writeDraft } from "./draft-store";
-import { describeEntry, isRecordTyped, isUnanswered, readRecordDraft, recordKey, type FormProblem, type RecordDraft } from "./drafts.mjs";
-import { mayMoveFocus, Notice, NoticeButton, reveal, SignInLink } from "./form-problem";
+import { describeEntry, isRecordTyped, readRecordDraft, recordKey, type FormProblem, type RecordDraft } from "./drafts.mjs";
+import { focusNotice, mayMoveFocus, Notice, NoticeButton, reveal, SignInLink } from "./form-problem";
 import { unansweredIn } from "./operations.mjs";
-import { buildRequest, confirmationOf, contentOf, emptyForm, KIND_LABELS, previewOf, reasonsFor, RECORD_KINDS, type RecordForm as Form, type RecordKind } from "./record.mjs";
+import { amountOf, buildRequest, confirmationOf, contentOf, emptyForm, isStaleCount, KIND_LABELS, previewOf, reasonsFor, rebaseCount, RECORD_KINDS, staleCountText, withBasis, type RecordForm as Form, type RecordKind } from "./record.mjs";
 import { submitDraft } from "./submit";
 import { NativeSelect } from "./toolbar";
 import { useToast } from "./toast";
@@ -34,8 +35,9 @@ type RecordFormProps = {
 
 /**
  * Received / Shipped / Adjusted / Counted (W2–W4). The level is never typed
- * in: every change is a movement. A count sends the version it was based on,
- * so a stale one is refused (409) and can be reviewed without retyping.
+ * in: every change is a movement. A count keeps the version it was entered
+ * against, however long it waits; once the product has changed since, the form
+ * says how and only "Keep my count" or "Count again" goes on.
  *
  * What is typed lives in the draft store, so it outlasts this form. An entry
  * sent without an answer is kept beside it as an operation of its own
@@ -54,7 +56,6 @@ export function RecordForm({ product, dataSetId, onRecorded, onStale, isCurrent 
   const same = waiting !== null && waiting.content === contentOf(form);
   const mounted = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
-  const alreadyRef = useRef<HTMLButtonElement>(null);
   const amountRef = useRef<HTMLInputElement>(null);
   const noteRef = useRef<HTMLInputElement>(null);
   const toast = useToast();
@@ -62,6 +63,9 @@ export function RecordForm({ product, dataSetId, onRecorded, onStale, isCurrent 
 
   const read = (): RecordDraft => peekDraft(key, readRecordDraft) ?? { form: EMPTY, unsettled: [], sending: null, problem: null, kept: false, name: product.name, sku: product.sku };
   const patch = (next: Partial<RecordDraft>) => writeDraft(key, { ...read(), ...next });
+  /** A count from before the product last changed. One still waiting for its answer is checked first: it may be that change. */
+  const isStale = (d: RecordDraft) => isStaleCount(d.form, product) && !d.unsettled.some((o) => o.dataSetId === dataSetId && o.content === contentOf(d.form));
+  const stale = !!draft && !saving && problem?.kind !== "already" && problem?.kind !== "reset" && isStale(draft);
 
   useEffect(() => {
     mounted.current = true;
@@ -78,7 +82,7 @@ export function RecordForm({ product, dataSetId, onRecorded, onStale, isCurrent 
   const update = (next: Partial<Form>) => {
     const now = read();
     if (now.sending) return;
-    const form = { ...now.form, ...next };
+    const form = withBasis({ ...now.form, ...next }, product);
     // These still hold after an edit; the rest was about the text as it was.
     const stays = now.problem?.kind === "unrecorded" || now.problem?.kind === "reset" || now.problem?.kind === "signed-out" || (now.problem?.kind === "conflict" && !next.kind) || (now.problem?.kind === "already" && !now.problem.again);
     patch({ form, kept: now.kept && isRecordTyped(form), problem: stays ? now.problem : null });
@@ -87,7 +91,7 @@ export function RecordForm({ product, dataSetId, onRecorded, onStale, isCurrent 
     patch({ form: EMPTY, kept: false, problem: problem?.kind === "unrecorded" ? problem : null });
     amountRef.current?.focus();
   };
-  const choose = (kind: RecordKind) => update({ ...emptyForm(kind), amount: form.amount, note: form.note });
+  const choose = (kind: RecordKind) => update({ ...emptyForm(kind), amount: form.amount, note: form.note, basis: form.basis });
 
   const preview = previewOf(form, product.level);
   const fieldError = (field: "amount" | "note") => (problem?.kind === "fields" ? (problem.fields[field] ?? null) : null);
@@ -97,7 +101,7 @@ export function RecordForm({ product, dataSetId, onRecorded, onStale, isCurrent 
     const now = read();
     if (now.sending) return;
     const { form } = now;
-    const built = buildRequest(form, { requestId: "", level: product.level, version: product.version });
+    const built = buildRequest(form, { requestId: "" });
     const content = contentOf(form);
     if (!built.ok || content === null) {
       const fields = built.ok ? {} : { [built.field]: built.message };
@@ -105,7 +109,7 @@ export function RecordForm({ product, dataSetId, onRecorded, onStale, isCurrent 
       focusField(fields);
       return;
     }
-    const { result, mine, unrecorded } = await submitDraft(key, readRecordDraft, now, { content, label: describeEntry(form), input: form, dataSetId }, (requestIds) =>
+    const { result, mine, unknown, unrecorded } = await submitDraft(key, readRecordDraft, now, { content, label: describeEntry(form), input: form, dataSetId }, (requestIds) =>
       api.record(product.id, { ...built.body, ...requestIds, dataSetId }),
     );
     const here = mine && mounted.current;
@@ -136,8 +140,7 @@ export function RecordForm({ product, dataSetId, onRecorded, onStale, isCurrent 
     }
 
     const { error } = result;
-    const unanswered = isUnanswered(error);
-    let next: FormProblem = { kind: "form", message: unanswered ? `${error.message} ${UNANSWERED}` : error.message };
+    let next: FormProblem = { kind: "form", message: unknown ? `${error.message} ${UNANSWERED}` : error.message };
     const amount = error.code === "insufficient_stock" ? error.message : (error.fields?.quantity ?? error.fields?.countedLevel);
     if (error.status === 401) next = { kind: "signed-out", message: "You've been signed out." };
     else if (error.code === "version_conflict") next = { kind: "conflict", message: error.message };
@@ -150,16 +153,21 @@ export function RecordForm({ product, dataSetId, onRecorded, onStale, isCurrent 
     change({ problem: next });
     // The sheet was closed or moved on meanwhile: say it where it can be seen.
     // Signing out meanwhile dropped it.
-    if (!here) toast(`${unanswered ? "No answer for" : "Not recorded:"} ${product.name}.${peekDraft(key, readRecordDraft) ? " Your entry is kept; open the product to try again." : ""}`);
+    if (!here) toast(`${unknown ? "No answer for" : "Not recorded:"} ${product.name}.${peekDraft(key, readRecordDraft) ? " Your entry is kept; open the product to try again." : ""}`);
     else if (next.kind === "fields" && mayMoveFocus(formRef.current)) focusField(next.fields);
     // The level shown was wrong; what was typed stays.
-    if (["insufficient_stock", "already_recorded", "refused"].includes(error.code)) void onStale();
+    if (["insufficient_stock", "version_conflict", "already_recorded", "refused"].includes(error.code)) void onStale();
   }
 
   /** Once an earlier entry is known to be recorded, only its own buttons record more. */
   const submit = () => {
-    if (problem?.kind === "already" && (problem.again || typed)) alreadyRef.current?.focus();
-    else void send();
+    if (problem?.kind === "already" && (problem.again || typed)) focusNotice(`${ids}-already`);
+    else sendUnlessStale();
+  };
+  const sendUnlessStale = () => {
+    if (problem?.kind === "reset" || !isStale(read())) return void send();
+    if (problem?.kind === "already") flushSync(() => patch({ problem: null }));
+    focusNotice(`${ids}-stale`);
   };
 
   const amountError = fieldError("amount");
@@ -180,7 +188,7 @@ export function RecordForm({ product, dataSetId, onRecorded, onStale, isCurrent 
         Record
       </h3>
       {draft?.kept && typed && !saving && (
-        <Notice role="note" message="Kept from earlier, not recorded yet.">
+        <Notice role="note" message={same ? "Kept from earlier." : "Kept from earlier, not recorded yet."}>
           <NoticeButton quiet onClick={clear}>
             Clear
           </NoticeButton>
@@ -291,7 +299,30 @@ export function RecordForm({ product, dataSetId, onRecorded, onStale, isCurrent 
         </Button>
       </div>
 
-      {problem?.kind === "conflict" && (
+      {stale && draft && (
+        <Notice role="alert" id={`${ids}-stale`} message={`${staleCountText(form, product)} Keep your count only if it includes that.`}>
+          {amountOf(form) !== null && (
+            <NoticeButton
+              onClick={() => {
+                amountRef.current?.focus();
+                patch({ form: rebaseCount(form, product), problem: null });
+              }}
+            >
+              Keep my count
+            </NoticeButton>
+          )}
+          <NoticeButton
+            quiet
+            onClick={() => {
+              amountRef.current?.focus();
+              patch({ form: { ...form, amount: "", basis: null }, kept: false, problem: null });
+            }}
+          >
+            Count again
+          </NoticeButton>
+        </Notice>
+      )}
+      {problem?.kind === "conflict" && !stale && (
         <Notice role="alert" message={problem.message}>
           <NoticeButton
             onClick={async () => {
@@ -318,14 +349,13 @@ export function RecordForm({ product, dataSetId, onRecorded, onStale, isCurrent 
         </Notice>
       )}
       {problem?.kind === "already" && (
-        <Notice role="alert" message={problem.message}>
+        <Notice role="alert" id={`${ids}-already`} message={problem.message}>
           <NoticeButton
-            ref={alreadyRef}
             onClick={() => {
               // What was sent before is settled, so this goes as a new entry.
               if (problem.again) patch({ form: problem.again });
               amountRef.current?.focus();
-              void send();
+              sendUnlessStale();
             }}
           >
             {problem.again ? "Record another" : "Record this too"}

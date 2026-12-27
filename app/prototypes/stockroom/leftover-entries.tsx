@@ -3,6 +3,7 @@
 import { draftKeys, peekDraft, useDraftChanges, writeDraft } from "./draft-store";
 import { describeEdit, describeEntry, isRecordTyped, parseKey, readProductDraft, readRecordDraft, recordKey, type RecordDraft } from "./drafts.mjs";
 import { focusSheet, Notice, NoticeButton } from "./form-problem";
+import { unknownBasis } from "./record.mjs";
 
 /**
  * Nothing in the form would be lost by putting other text in it: nothing typed,
@@ -51,7 +52,9 @@ export function LeftoverEntries({ productId, current }: { productId: string; cur
               const now = peekDraft(target, readRecordDraft);
               const moved = peekDraft(key, readRecordDraft);
               if (!moved || !isFree(now)) return;
-              writeDraft(target, { ...moved, unsettled: now?.unsettled ?? [], sending: null, problem: null, kept: false });
+              // A count was of the old data, so it has to be confirmed against this.
+              const form = moved.form.basis ? { ...moved.form, basis: unknownBasis(moved.form.basis.level) } : moved.form;
+              writeDraft(target, { ...moved, form, unsettled: now?.unsettled ?? [], sending: null, problem: null, kept: false });
               discard(key);
             }}
           >

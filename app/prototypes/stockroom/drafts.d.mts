@@ -19,7 +19,7 @@ export type FormProblem =
  * that attempt; a draft cancelled or begun again since is not its business.
  */
 type Sending = { sending: string | null; problem: FormProblem | null };
-/** A draft of something to create (operations.mjs). */
+/** A draft whose requests are kept until they are settled (operations.mjs). */
 type Creating<I> = Sending & { unsettled: Operation<I>[] };
 
 export type RecordDraft = Creating<RecordForm> & {
@@ -35,7 +35,7 @@ export type ProductDraft = Creating<ProductValues> & {
   /** what the form started from, to tell the user's changes from others' */
   base: ProductValues;
   version: number;
-  /** edits sent without an answer: any of them may be in place */
+  /** what edits without an answer would set: any of them may be in place */
   sent: ProductValues[];
   /** the chosen category by name: after a reset its id may be another category's */
   categoryName: string;
@@ -44,8 +44,11 @@ export type ProductDraft = Creating<ProductValues> & {
   name: string;
 };
 export type NewCategoryDraft = Creating<string> & { text: string };
-/** A rename: the new name, and the name and version it was typed over. */
-export type CategoryDraft = Sending & { text: string; name: string; version: number; unanswered: boolean };
+/**
+ * A rename: the new name, and the name and version it was typed over. `editing`
+ * is false once cancelled, when only unanswered renames are still kept.
+ */
+export type CategoryDraft = Creating<string> & { text: string; name: string; version: number; editing: boolean };
 
 export const PRODUCT_FIELDS: readonly (keyof ProductValues)[];
 export const PRODUCT_LABELS: Record<keyof ProductValues, string>;
@@ -55,7 +58,6 @@ export function categoryKey(dataSetId: string, categoryId: string): string;
 export const NEW_PRODUCT_KEY: string;
 export const NEW_CATEGORY_KEY: string;
 export function parseKey(key: string): { kind: "record" | "edit" | "category"; dataSetId: string; id: string } | null;
-export function isUnanswered(error: { status: number; code: string }): boolean;
 export function isRecordTyped(form: RecordForm): boolean;
 export function isProductChanged(draft: ProductDraft): boolean;
 export function rebase(draft: ProductDraft, latest: ProductValues, version: number): { draft: ProductDraft; clashes: (keyof ProductValues)[] };

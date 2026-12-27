@@ -64,22 +64,23 @@ The data is a **shared demo**: one in-memory data set on the server, the same fo
 - **Record form**:
   - Received / Shipped / Adjusted / Counted, with the reasons that fit each, a quantity, an optional note and a live result line ("Level 17 → 41", "Counted 14: −3 (stocktake)").
   - One request id per intended operation (see Retries).
-  - A count carries the product's version. If stock moved since the sheet opened, the count is refused; Review reloads the product and keeps the number typed.
+  - A count keeps the product's version, and the level shown, from when it was first typed. They are stored with it, so a reload, reopening the sheet, another product, Back or another movement type never moves it on to a newer version. If the product has changed since, the form says so ("the level was 20 and is now 17") and records nothing until the user presses **Keep my count** or **Count again**. The server refuses a stale count too. Any change to the product counts, an edit of its name included.
   - Shipping more than is on hand is refused on the field ("Only 9 on hand.").
   - New history rows open their height.
-- **Retries**: when no answer comes (or none within 15 seconds) the change may or may not have been saved, and the browser can't tell.
+- **Retries**: when no answer comes (or none within 15 seconds), or one that can't be read, the change may or may not have been saved, and the browser can't tell.
+  - Only the server's own answer counts (`outcome.mjs`): complete JSON in the expected shape, or one of its error codes with the status that belongs to it. A 408, an error page, cut-off JSON or an empty body says nothing, whatever its status.
   - What was sent is then kept as an operation of its own, apart from the form (`operations.mjs`), until an answer settles it. Editing or clearing the form, closing the sheet or reloading doesn't drop it: the form says "No answer came for Received 24" and can put it back.
-  - The same entry sent again goes under the same request id. If the first one was saved, nothing more is recorded: the form says "Already recorded: …" and offers "Record another", which sends a fresh id, or "Done".
+  - The same entry sent again goes under the same request id. If the first one was saved, nothing more is recorded: the form says "Already recorded: …" and offers "Record another", which sends a fresh id, or "Done". Pressing Record or Enter meanwhile only moves focus to that message.
   - A different entry gets an id of its own and names the unanswered ones it `replaces`. If one of those was saved, the new entry isn't: the form says what was, and offers "Record this too" or "Discard it". If none was, the new entry is recorded, the form says "Not recorded: Received 7" and offers to put it back, and the server refuses the old one should it still arrive. Both messages survive a reload.
   - Adding a product or a category works the same way. Products and categories can't share a SKU or name, so there is no "add another": it says "Already added".
   - A refusal is final. The server remembers the id, so another copy of a shipment refused for lack of stock can't go out when stock arrives (409 `refused`). Pressing Record again is a new request with an id of its own.
-  - An edit has no request id. One that is already in place succeeds instead of conflicting with itself, and putting the old value back after a lost answer counts as a change. A copy of an edit that arrives very late is still applied if nobody has changed the product or category since, even if a retry of it was refused meanwhile (its SKU was taken, say). Edits never change a stock level.
+  - Edits and renames have a request id too. Sent again unchanged, one is made once; if someone has changed the product since, theirs stays and the page says so. A refused one is final, so a late copy can't set a SKU or a name once it is free. Only the latest edit matters: any decision about it also ends the unanswered ones before it, and going back to an earlier value, or correcting a refused one, is a new request.
 - **Late answers**: each attempt marks its draft with a token. An answer changes the draft, closes the form or moves focus only while the draft still carries that token, so one that comes after Cancel only updates the figures and shows a toast ("Saved … before you cancelled"). Focus moves only if it is still in that form.
 - **Unsaved input**: what is typed is a draft in `draft-store.ts`, outside the forms, mirrored to `sessionStorage` (this tab only).
   - Escape, Back, Close, the backdrop, a failed refresh, a reload and an expired session all keep it. Reopening shows it as "Kept from earlier"; Cancel, Clear and Discard are the ways to drop it.
-  - Signing out drops it, in every tab of the browser, whatever page each is on (`lib/unsaved.ts`): the sign-out answer sets a cookie with a new random id, and a tab that hasn't seen that id clears its drafts before any is read. It works when scripts hadn't loaded yet, or the tab comes back without a reload. After an expired session it stays in that tab's `sessionStorage`: the sign-in page never reads or shows it, and only a signed-in page can. Everyone shares one password, so Trail can't tell whether the next person to sign in there is the same one: whoever signs in there next sees it.
+  - Pressing Sign out drops nothing by itself, as it can fail: an entry on its way keeps its state, and its answer is taken as usual. Signing out drops it, in every tab of the browser, whatever page each is on (`lib/unsaved.ts`): the sign-out answer sets a cookie with a new random id, and a tab that hasn't seen that id clears its drafts before any is read. It works when scripts hadn't loaded yet, or the tab comes back without a reload. After an expired session it stays in that tab's `sessionStorage`: the sign-in page never reads or shows it, and only a signed-in page can. Everyone shares one password, so Trail can't tell whether the next person to sign in there is the same one: whoever signs in there next sees it.
   - Fields are read-only while saving; Cancel still works, though what was sent may still be saved. If the sheet was closed meanwhile, a toast reports a failure.
-- **After a reset**: product ids start again, so an id can become another product. Every write names the data set it was made for and is refused if that is gone. The entry stays on screen; the current product then shows it as typed before the reset, with "Use it here" only if the SKU is the same. That moves the text alone: entries still waiting for an answer keep their ids and their notice, and it isn't offered while the form holds, sends or reports something.
+- **After a reset**: product ids start again, so an id can become another product. Every write names the data set it was made for and is refused if that is gone. The entry stays on screen; the current product then shows it as typed before the reset, with "Use it here" only if the SKU is the same. A count used this way has to be confirmed first. It moves the text alone: entries still waiting for an answer keep their ids and their notice, and it isn't offered while the form holds, sends or reports something.
 - **Focus**: stays on Record after recording, moves to Name on Edit and back to Edit after Save or Cancel, and the same for renaming a category.
 - **Catalogue (W6)**:
   - Add product (in the toolbar, icon-only below `sm:`, and in the empty state) and Edit (in the sheet) share `ProductForm`.
@@ -99,7 +100,7 @@ Everything is under `/api/stockroom`, in JSON, with `Cache-Control: private, no-
 - Success is `{ "data": … }`. Failure is `{ "error": { "code", "message", "fields"?, "current"?, "level"?, "movement"? } }`.
 - Every handler checks access itself: reads start with `apiAccessDenied()`, writes with `apiWriteDenied(request)` (the exact `TRAIL_ORIGIN`, then the session; D-21).
 - Every write needs the `dataSetId` that the reads return: 400 without it, 409 `data_reset` once the data has been reset (a reset then answers `reset: false`).
-- `requestId` (8–64 letters, digits or hyphens) identifies one intended operation. The same id and content again returns the first result with 200 and `replayed: true`, whatever the stock level or limits are by then; the same id with other content is 409 `already_recorded`. `replaces` (optional, up to 10 ids) names earlier requests this one takes the place of: 409 `already_recorded` if one was recorded; otherwise they are refused from then on (409 `replaced`). An id that was refused stays refused (409 `refused`, or the reason if it still stands); validation errors aren't remembered, as the same content can never pass. The server remembers up to 100,000 ids until a reset, then takes nothing new (503 `demo_full`) rather than forget one. A count's `version` isn't part of its content.
+- `requestId` (8–64 letters, digits or hyphens) identifies one intended operation. Every write but a reset needs one. The same id and content again returns the first result with 200 and `replayed: true`, whatever the stock level or limits are by then; the same id with other content is 409 `already_recorded`. `replaces` (optional, up to 10 ids) names earlier requests this one takes the place of: 409 `already_recorded` if one was recorded; otherwise they are refused from then on (409 `replaced`). An id that was refused stays refused (409 `refused`, or the reason if it still stands); validation errors aren't remembered, as the same content can never pass. A repeated edit or rename answers with the product or category as it is now; the ones it `replaces` are over once it is saved or refused. The server remembers up to 100,000 ids until a reset, then takes nothing new (503 `demo_full`) rather than forget one. A count's `version` isn't part of its content.
 - Writes must be `application/json` (415 otherwise) and at most 16 KB (413).
 
 | Method and path | Body | Success | Errors |
@@ -107,11 +108,11 @@ Everything is under `/api/stockroom`, in JSON, with `Cache-Control: private, no-
 | `GET /products` | – | `{ products, categories, overview, seededAt, dataSetId }` | 401 |
 | `POST /products` | `{ dataSetId, requestId, replaces?, sku, name, categoryId, unit, unitCost, reorderPoint, openingLevel? }` | 201 product; 200 with `replayed: true` | 400 `validation_failed`, 404 `category_not_found`, 409 `duplicate_sku` / `already_recorded` / `replaced` / `refused` / `data_reset`, 503 `demo_full` |
 | `GET /products/:id` | – | `{ product, movements, series, dataSetId }` | 404 |
-| `PATCH /products/:id` | any product fields + `version`, `dataSetId` | 200 product | 400, 404, 409 `version_conflict` (with `current`), 409 `duplicate_sku` / `data_reset` |
+| `PATCH /products/:id` | any product fields + `version`, `dataSetId`, `requestId`, `replaces?` | 200 product; with `replayed: true` for a request id already saved | 400, 404, 409 `version_conflict` (with `current`), 409 `duplicate_sku` / `already_recorded` / `replaced` / `refused` / `data_reset`, 503 `demo_full` |
 | `POST /products/:id/movements` | `{ dataSetId, requestId, replaces?, type, reason, quantity?, countedLevel?, version?, note? }` | 201 `{ movement, product }`; 200 with `replayed: true` for a request id already recorded | 400, 404, 409 `insufficient_stock` (with `level`), 409 `version_conflict` (stocktake), 409 `already_recorded` (with `movement`, `current`), 409 `replaced` / `refused` / `data_reset`, 503 `demo_full` |
 | `GET /categories` | – | categories with product counts | 401 |
 | `POST /categories` | `{ dataSetId, requestId, replaces?, name }` | 201 category; 200 with `replayed: true` | 400, 409 `duplicate_category` / `already_recorded` / `replaced` / `refused` / `data_reset`, 503 `demo_full` |
-| `PATCH /categories/:id` | `{ dataSetId, name, version }` | 200 category | 400, 404, 409 `version_conflict` / `duplicate_category` / `data_reset` |
+| `PATCH /categories/:id` | `{ dataSetId, requestId, replaces?, name, version }` | 200 category; with `replayed: true` as above | 400, 404, 409 `version_conflict` / `duplicate_category` / `already_recorded` / `replaced` / `refused` / `data_reset`, 503 `demo_full` |
 | `POST /reset` | `{ dataSetId }` | `{ reset, resetAt, dataSetId }`; `reset` is false if that data was already reset | 400 |
 
 Units and quantities:
@@ -154,21 +155,22 @@ StockroomPage (page.tsx, server: checks access, passes PrototypeHeader)
 ## Error Handling
 - **Signed out** (401 from any call): the list and the forms show a Sign in link that returns to the same filters and product; what was typed is still there.
 - **Load errors**: the list shows "Couldn't load stock." with Try again. The sheet shows the error with Try again, or "That product doesn't exist" after a reset.
-- **Conflicts** (409 `version_conflict`): the form says what changed and offers Review; nothing is overwritten unseen.
+- **Conflicts** (409 `version_conflict`): the form says what changed and offers Review, or for a count Keep my count and Count again; nothing is overwritten unseen.
 - **Insufficient stock**: shown inline on the quantity, with the level on hand.
 - **Interrupted view transitions**: fast typing starts a new transition before the last one ends, and the browser skips the older one. That rejection (`AbortError`, or `InvalidStateError` for a hidden tab) is ignored. The list update itself always runs, and any other error still surfaces.
+- **Answers that can't be read** (an error page, a 408, cut-off JSON): treated as no answer. The change stays "may have been recorded" until the server says.
 - **Network failures**: reported in the form ("Couldn't reach Trail…"). The same request id is reused on retry, so nothing is recorded twice (see Retries).
 - **Plain-HTTP LAN addresses** (`npm run start:lan`, a phone on a trusted network): the browser treats the page as an insecure context and leaves out `crypto.randomUUID`. `request-id.mjs` then builds the same kind of id, a version-4 UUID, from `crypto.getRandomValues`, which works everywhere. It never uses `Math.random`: an id that repeats would replay someone else's movement.
 - **Server**: every handler runs inside `server/index.ts`, which turns an unexpected exception into 500 `internal` without details. Validation returns field messages, which the forms show as they are.
 
 ## Tests
-- `npm run test:units`: the pure modules and the API handlers (`*.test.mjs`, `node --test`). `server/protocol.test.mjs` runs the page's retry rules against the handlers at random, with requests and answers lost or late: whatever the user was told about an entry must stay true. CI also runs them on Node 20.11.
+- `npm run test:units`: the pure modules and the API handlers (`*.test.mjs`, `node --test`). `server/protocol.test.mjs` runs the page's retry rules against the handlers at random, with requests and answers lost or late: whatever the user was told about an entry must stay true, and an edit is made at most once and never after its user was told how it ended. CI also runs them on Node 20.11.
 - `npm run check:ui` (`scripts/lib/stockroom-checks.mjs`):
   - the API behind the gate: 401; 403 for writes from other origins or with none; 415, 413, 400, 404; the whole flow; no-store; `/p/stockroom` is 404;
   - W1–W9 at 375 and 1280 in both themes;
   - the status display and its contrast;
   - the loading, error, empty, signed-out and saving states, forced with `page.route()`.
-- `scripts/lib/stockroom-reliability-checks.mjs`, also part of `check:ui`: lost answers and retries, late answers after switching products, a reset or Cancel, kept input, signing out, focus by keyboard, and the toast at 320, 375, 740 (landscape) and 1280. They check the stock on the server, not only what the page says.
+- `scripts/lib/stockroom-reliability-checks.mjs`, also part of `check:ui`: lost answers and retries, late answers after switching products, a reset or Cancel, kept input, stale counts, unreadable answers, refused edits, signing out (and failing to), presses at the wrong moment, focus by keyboard, and the toast at 320, 375, 740 (landscape) and 1280. They check the stock on the server, not only what the page says.
 - `npm run check:ui` also runs `scripts/lib/lan-checks.mjs`: Stockroom on a non-loopback HTTP address (a second server on this computer; the browser resolves a private address to it), where `crypto.randomUUID` is missing. A delivery whose answer is lost is retried with the same id and counts once; a shipment and a stocktake are recorded.
 
 ## File Structure
@@ -185,6 +187,7 @@ stockroom/
 ├─ format.mjs             en-GB money, dates, quantities; pounds → pence
 ├─ record.mjs             the record form's rules: reasons, preview, request, confirmation
 ├─ drafts.mjs, .d.mts     unsaved input as plain data: reading back, comparing, describing
+├─ outcome.mjs            what an answer settles; anything unreadable settles nothing
 ├─ operations.mjs         requests without an answer yet: retry, replace, settle
 ├─ request-id.mjs         a random UUID per intended operation, with or without crypto.randomUUID
 ├─ *.test.mjs             unit tests for the above
@@ -192,7 +195,7 @@ stockroom/
 ├─ use-stock.ts           loads the list
 ├─ use-product.ts         loads the open product, ignoring late answers
 ├─ draft-store.ts         holds the drafts, mirrored to sessionStorage
-├─ submit.ts              sends a draft that creates something and settles its operation
+├─ submit.ts              sends a draft and settles its operation
 ├─ use-list-query.ts      list state ⇄ URL; opens and closes the product sheet
 ├─ use-media-query.ts
 ├─ stockroom.tsx          state owner and layout
@@ -206,7 +209,7 @@ stockroom/
    ├─ handlers.mjs        one function per endpoint
    ├─ validate.mjs        request validation with field messages
    ├─ store.mjs           the in-memory store on globalThis
-   └─ handlers.test.mjs, protocol.test.mjs
+   └─ handlers.test.mjs, protocol.test.mjs, answers.test.mjs
 app/api/stockroom/        products, products/[id], products/[id]/movements,
                           categories, categories/[id], reset
 ```

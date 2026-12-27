@@ -247,9 +247,10 @@ async function workflowChecks(browser, url, { check, withPage, reset }, label, v
     await sheet.getByRole("button", { name: "Record" }).click();
     const alert = sheet.getByRole("alert");
     await alert.waitFor();
-    check(`stockroom ${label}: W3 a stale count shows the conflict`, /changed since you opened/.test(await alert.innerText()));
-    await sheet.getByRole("button", { name: "Review" }).click();
-    check(`stockroom ${label}: W3 Review keeps the count typed`, (await sheet.getByLabel("Counted level").inputValue()) === "3");
+    await sheet.getByRole("button", { name: "Keep my count" }).waitFor();
+    check(`stockroom ${label}: W3 a stale count shows the conflict, with the level then and now`, /was [\d,]+ and is now [\d,]+/.test(await alert.innerText()), await alert.innerText());
+    await sheet.getByRole("button", { name: "Keep my count" }).click();
+    check(`stockroom ${label}: W3 Keep my count keeps the count typed`, (await sheet.getByLabel("Counted level").inputValue()) === "3");
     await sheet.getByRole("button", { name: "Record" }).click();
     check(`stockroom ${label}: W3 the count is recorded`, await toast(page, `Counted 3 × ${name}`));
 

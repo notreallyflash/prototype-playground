@@ -16,18 +16,23 @@ export const SIGN_OUT_COOKIE = "trail_signed_out";
 const MARK = "trail:signed-out";
 const DRAFT = /^trail:[a-z0-9-]+:draft:/;
 const listeners = new Set<() => void>();
-/** The last id seen by this page. */
-let seen = "";
+/** The last id seen by this page ("" for none yet), or null before it has looked. */
+let seen: string | null = null;
 /** This page has pressed Sign out and is on its way to the sign-in page. */
 let leaving = false;
+/** It forgot its input while leaving, so what it holds since then must go too if it is shown again. */
+let forgotLeaving = false;
 
 /**
  * What is typed between pressing Sign out and leaving goes too: this page then
  * doesn't note that it has forgotten, so the next one to load does it again.
+ * Pressing Sign out by itself forgets nothing: it can fail, and only a new id in
+ * the cookie says that it didn't.
  */
 export function setLeaving(value: boolean) {
   leaving = value;
-  seen = "";
+  if (!value && forgotLeaving) seen = "";
+  forgotLeaving = false;
 }
 
 /** Calls back when input is forgotten, for copies held in memory. */
@@ -39,17 +44,27 @@ export function onForgotten(listener: () => void) {
 export function forgetIfSignedOut() {
   if (typeof document === "undefined") return;
   const id = document.cookie.match(/(?:^|; )trail_signed_out=([^;]*)/)?.[1] ?? "";
-  if (id === "" || id === seen) return;
+  const first = seen === null;
+  if (id === "" || id === seen) {
+    seen ??= "";
+    return;
+  }
+  // A page's own copies are as old as its last look, whatever the tab has noted since.
+  let stale = !first;
   try {
     if (id !== window.sessionStorage.getItem(MARK)) {
+      stale = true;
       const keys = Array.from({ length: window.sessionStorage.length }, (_, i) => window.sessionStorage.key(i));
       for (const key of keys) if (key && DRAFT.test(key)) window.sessionStorage.removeItem(key);
       if (!leaving) window.sessionStorage.setItem(MARK, id);
     }
   } catch {
     // Storage refused: there are only copies in memory.
+    stale = true;
   }
   seen = id;
+  if (!stale) return;
+  forgotLeaving = leaving;
   for (const listener of listeners) listener();
   try {
     // Tells the other tabs to look now: they get a storage event.

@@ -16,12 +16,13 @@ export const MAX_CATEGORIES = 100;
 export const MAX_REQUESTS = 100_000;
 
 /**
- * What a request id was used for: what it recorded; "replaced" when a later
+ * What a request id was used for: what it recorded (for an edit or a rename,
+ * resultId is the product or category it changed); "replaced" when a later
  * request took its place; or "refused" when the user was told no. The last two
  * can never record anything, however late another copy arrives. Every id is
  * remembered until the data is reset, so a retry is recognised however late it
  * comes; the limits above bound how many there can be.
- * @typedef {{ kind: "movement" | "product" | "category", productId?: string, resultId: string, content: string }} RecordedRequest
+ * @typedef {{ kind: "movement" | "product" | "category" | "edit" | "rename", productId?: string, resultId: string, content: string }} RecordedRequest
  * @typedef {RecordedRequest | { kind: "replaced" | "refused" }} RequestEntry
  */
 

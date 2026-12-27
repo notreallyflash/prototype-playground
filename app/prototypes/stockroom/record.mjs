@@ -7,7 +7,9 @@ import { formatNumber, formatQuantity, parseWhole } from "./format.mjs";
 
 /** @typedef {"received" | "shipped" | "adjusted" | "counted"} RecordKind */
 /**
- * @typedef {{ kind: RecordKind, amount: string, reason: Reason, direction: "add" | "remove", note: string }} RecordForm
+ * @typedef {{ version: number, level: number | null }} Basis
+ * What a count was entered against: the product's version, and the level shown then.
+ * @typedef {{ kind: RecordKind, amount: string, reason: Reason, direction: "add" | "remove", note: string, basis: Basis | null }} RecordForm
  */
 
 /** @type {readonly RecordKind[]} */
@@ -28,7 +30,41 @@ export function reasonsFor(kind) {
 
 /** @param {RecordKind} kind @returns {RecordForm} */
 export function emptyForm(kind = "received") {
-  return { kind, amount: "", reason: reasonsFor(kind)[0], direction: "remove", note: "" };
+  return { kind, amount: "", reason: reasonsFor(kind)[0], direction: "remove", note: "", basis: null };
+}
+
+/** No product has this version, so a count with it always has to be confirmed. */
+const NO_VERSION = 0;
+/** For a count whose version isn't known, or is of other data. @param {number | null} [level] @returns {Basis} */
+export const unknownBasis = (level = null) => ({ version: NO_VERSION, level });
+
+/**
+ * The form after typing in it. A count keeps the version it was first entered
+ * against, through every later edit, until the user settles it (rebaseCount) or
+ * the entry goes: a newer version must never take its place by itself, or
+ * recording would undo what someone else did since.
+ * @param {RecordForm} form
+ * @param {{ version: number, level: number }} product  as shown
+ * @returns {RecordForm}
+ */
+export function withBasis(form, { version, level }) {
+  if (form.basis && form.basis.version !== version) return form;
+  if (form.amount.trim() === "") return { ...form, basis: null };
+  return form.kind === "counted" && !form.basis ? { ...form, basis: { version, level } } : form;
+}
+
+/** The user has seen the level as it is now and stands by the count. @param {RecordForm} form @param {{ version: number, level: number }} product @returns {RecordForm} */
+export const rebaseCount = (form, { version, level }) => ({ ...form, basis: { version, level } });
+
+/** Whether the product has changed since this count was entered. @param {RecordForm} form @param {{ version: number }} product */
+export const isStaleCount = (form, { version }) => form.kind === "counted" && form.basis !== null && form.basis.version !== version;
+
+/** Says so. @param {RecordForm} form @param {{ level: number }} product */
+export function staleCountText({ basis }, { level }) {
+  const now = formatNumber(level);
+  if (!basis || basis.level === null) return `Stock may have changed since you entered this count. The level is now ${now}.`;
+  if (basis.level === level) return `This product changed after you entered this count. The level is still ${now}.`;
+  return `Stock changed after you entered this count: the level was ${formatNumber(basis.level)} and is now ${now}.`;
 }
 
 /**
@@ -81,12 +117,13 @@ export function previewOf(form, level) {
 }
 
 /**
- * The request body, or the field to fix.
+ * The request body, or the field to fix. A count goes with the version it was
+ * entered against, never the one shown now.
  * @param {RecordForm} form
- * @param {{ requestId: string, level: number, version: number }} context
+ * @param {{ requestId: string }} context
  * @returns {{ ok: true, body: { requestId: string, type: Movement["type"], reason: Reason, quantity?: number, countedLevel?: number, note?: string, version?: number } } | { ok: false, field: "amount" | "note", message: string }}
  */
-export function buildRequest(form, { requestId, version }) {
+export function buildRequest(form, { requestId }) {
   const n = amountOf(form);
   if (n === null) {
     return { ok: false, field: "amount", message: form.kind === "counted" ? "Enter the number counted (0 or more)." : `Enter a whole number from 1 to ${formatNumber(LIMITS.maxQuantity)}.` };
@@ -94,7 +131,7 @@ export function buildRequest(form, { requestId, version }) {
   const note = form.note.trim();
   if (note.length > LIMITS.noteLength) return { ok: false, field: "note", message: `Keep the note to ${LIMITS.noteLength} characters.` };
   const extra = note ? { note } : {};
-  if (form.kind === "counted") return { ok: true, body: { requestId, type: "adjusted", reason: "stocktake", countedLevel: n, version, ...extra } };
+  if (form.kind === "counted") return { ok: true, body: { requestId, type: "adjusted", reason: "stocktake", countedLevel: n, version: form.basis?.version ?? NO_VERSION, ...extra } };
   if (form.kind === "adjusted") {
     const quantity = /** @type {number} */ (changeOf(form, 0));
     return { ok: true, body: { requestId, type: "adjusted", reason: /** @type {AdjustedReason} */ (form.reason), quantity, ...extra } };
@@ -110,7 +147,7 @@ export function buildRequest(form, { requestId, version }) {
  * @param {RecordForm} form
  */
 export function contentOf(form) {
-  const built = buildRequest(form, { requestId: "", level: 0, version: 0 });
+  const built = buildRequest(form, { requestId: "" });
   if (!built.ok) return null;
   const { requestId, version, ...content } = built.body;
   void [requestId, version];

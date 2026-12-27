@@ -5,7 +5,7 @@
 /** @import { CategoryDraft, FormProblem, NewCategoryDraft, Operation, ProductDraft, ProductValues, RecordDraft } from "./drafts.mjs" */
 /** @import { RecordForm } from "./record.mjs" */
 import { formatNumber } from "./format.mjs";
-import { amountOf, emptyForm, KIND_LABELS, reasonsFor, RECORD_KINDS } from "./record.mjs";
+import { amountOf, emptyForm, KIND_LABELS, reasonsFor, RECORD_KINDS, unknownBasis } from "./record.mjs";
 
 /** @type {readonly (keyof ProductValues)[]} */
 export const PRODUCT_FIELDS = ["name", "sku", "categoryId", "unit", "unitCost", "reorderPoint", "openingLevel"];
@@ -32,13 +32,6 @@ export function parseKey(key) {
   return match ? { kind: /** @type {"record" | "edit" | "category"} */ (match[1]), dataSetId: match[2], id: match[3] } : null;
 }
 
-/**
- * Whether a failed send may have been saved all the same: no answer came, or
- * the server failed part-way. Any other answer means it wasn't.
- * @param {{ status: number, code: string }} error
- */
-export const isUnanswered = (error) => error.status === 0 || (error.status >= 500 && error.code !== "demo_full");
-
 /** @param {RecordForm} form */
 export const isRecordTyped = (form) => form.amount.trim() !== "" || form.note.trim() !== "";
 
@@ -62,7 +55,7 @@ const touched = ({ values, base, sent }, f) => values[f] !== base[f] || sent.som
  * @returns {{ draft: ProductDraft, clashes: (keyof ProductValues)[] }}
  */
 export function rebase(draft, latest, version) {
-  const { values, base, sent } = draft;
+  const { values, base, sent, unsettled } = draft;
   const merged = { ...values };
   /** @type {(keyof ProductValues)[]} */
   const clashes = [];
@@ -76,8 +69,9 @@ export function rebase(draft, latest, version) {
     for (const f of PRODUCT_FIELDS) if (s[f] !== base[f]) next[f] = s[f];
     return next;
   });
-  const settled = seen.some((s) => PRODUCT_FIELDS.every((f) => s[f] === latest[f]));
-  return { draft: { ...draft, values: merged, base: latest, version, sent: settled ? [] : seen }, clashes };
+  // In place already: a copy still on its way carries an older version, so it changes nothing.
+  const settled = [...seen, ...unsettled.map((o) => o.input)].some((s) => PRODUCT_FIELDS.every((f) => s[f] === latest[f]));
+  return { draft: { ...draft, values: merged, base: latest, version, sent: settled ? [] : seen, unsettled: settled ? [] : unsettled }, clashes };
 }
 
 /**
@@ -116,13 +110,22 @@ function readForm(raw) {
   if (!isObject(raw)) return null;
   const kind = RECORD_KINDS.find((k) => k === raw.kind);
   if (!kind) return null;
+  // A count that doesn't say what it was entered against has to be confirmed.
+  const basis = readBasis(raw.basis) ?? (kind === "counted" && str(raw.amount).trim() !== "" ? unknownBasis() : null);
   return {
     kind,
     amount: str(raw.amount),
     reason: reasonsFor(kind).find((r) => r === raw.reason) ?? emptyForm(kind).reason,
     direction: raw.direction === "add" ? "add" : "remove",
     note: str(raw.note),
+    basis,
   };
+}
+
+/** @param {unknown} raw */
+function readBasis(raw) {
+  if (!isObject(raw) || !Number.isInteger(raw.version)) return null;
+  return { version: /** @type {number} */ (raw.version), level: Number.isInteger(raw.level) ? /** @type {number} */ (raw.level) : null };
 }
 
 /** @param {unknown} raw @returns {ProductValues | null} */
@@ -205,18 +208,19 @@ export function readNewCategory(raw) {
 /** @param {unknown} raw @returns {CategoryDraft | null} */
 export function readCategoryDraft(raw) {
   if (!isObject(raw) || typeof raw.text !== "string" || typeof raw.version !== "number") return null;
-  return { text: raw.text, name: str(raw.name), version: raw.version, unanswered: raw.unanswered === true, sending: null, problem: null };
+  return { text: raw.text, name: str(raw.name), version: raw.version, editing: raw.editing !== false, unsettled: readOperations(raw.unsettled, readText), sending: null, problem: null };
 }
 
 /**
  * How a draft is written to storage: without what belongs to this page alone,
  * but with what became of an earlier entry, which is news until it is read.
- * One being sent already counts as unsettled, so if the page goes away now, a
- * retry is still recognised.
+ * One being sent is already among the unsettled, so if the page goes away now,
+ * a retry is still recognised.
  * @param {object} draft
  */
 export function toStored(draft) {
   const { sending, problem, ...rest } = /** @type {{ sending?: string | null, problem?: FormProblem | null }} */ (draft);
   const outcome = problem?.kind === "already" || problem?.kind === "unrecorded" ? { problem } : {};
-  return { ...rest, ...outcome, ...(sending && "unanswered" in rest ? { unanswered: true } : {}) };
+  void sending;
+  return { ...rest, ...outcome };
 }
