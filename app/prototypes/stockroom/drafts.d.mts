@@ -7,11 +7,16 @@ export type ProductValues = { name: string; sku: string; categoryId: string; uni
 /** What a form has to say, and what it offers to do about it. */
 export type FormProblem =
   | { kind: "fields"; fields: Record<string, string> }
-  | { kind: "conflict" | "clash" | "reset" | "signed-out" | "form"; message: string }
+  | { kind: "conflict" | "reviewed" | "reset" | "signed-out" | "form"; message: string }
+  /** Someone else changed the same fields: only a button of its own replaces theirs. Kept until then. */
+  | { kind: "clash"; message: string; fields: (keyof ProductValues)[] }
+  /** Someone else renamed the category meanwhile; the same. */
+  | { kind: "renamed"; message: string; name: string; version: number }
   /** An earlier request was recorded. `again` is its entry, when the form held nothing else. */
-  | { kind: "already"; message: string; again: RecordForm | null }
-  /** An unanswered entry turned out never to have been recorded. `again` is that entry. */
-  | { kind: "unrecorded"; message: string; again: RecordForm };
+  | { kind: "already"; message: string; again: RecordForm | null };
+
+/** An unanswered entry that turned out never to have been recorded: news until the user deals with it. */
+export type Missed = { label: string; input: RecordForm };
 
 /**
  * Every draft: `sending` is the attempt being answered, if any. An answer
@@ -24,6 +29,7 @@ type Creating<I> = Sending & { unsettled: Operation<I>[] };
 
 export type RecordDraft = Creating<RecordForm> & {
   form: RecordForm;
+  missed: Missed[];
   /** typed in an earlier visit to the form */
   kept: boolean;
   /** the product when this was typed, to say whose it is */
@@ -59,6 +65,7 @@ export const NEW_PRODUCT_KEY: string;
 export const NEW_CATEGORY_KEY: string;
 export function parseKey(key: string): { kind: "record" | "edit" | "category"; dataSetId: string; id: string } | null;
 export function isRecordTyped(form: RecordForm): boolean;
+export function sameValue(field: keyof ProductValues, a: string, b: string): boolean;
 export function isProductChanged(draft: ProductDraft): boolean;
 export function rebase(draft: ProductDraft, latest: ProductValues, version: number): { draft: ProductDraft; clashes: (keyof ProductValues)[] };
 export function isOwnSave(draft: ProductDraft, latest: ProductValues): boolean;

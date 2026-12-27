@@ -1,13 +1,13 @@
 // Unsaved input as plain data. npm run test:units
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { describeEdit, describeEntry, editKey, isOwnSave, isProductChanged, parseKey, readCategoryDraft, readNewCategory, readProductDraft, readRecordDraft, rebase, recordKey, toStored } from "./drafts.mjs";
+import { describeEdit, describeEntry, editKey, isOwnSave, isProductChanged, parseKey, readCategoryDraft, readNewCategory, readProductDraft, readRecordDraft, rebase, recordKey, sameValue, toStored } from "./drafts.mjs";
 import { amountOf, contentOf, emptyForm, isStaleCount } from "./record.mjs";
 
 const VALUES = { name: "Box", sku: "BOX", categoryId: "c_01", unit: "each", unitCost: "1.00", reorderPoint: "5", openingLevel: "" };
 const FORM = { ...emptyForm(), amount: "24", note: "PO-1" };
 const OPERATION = { id: "req-00000001", content: "{}", label: "Received 24", input: FORM, dataSetId: "d1" };
-const RECORD = { form: FORM, unsettled: [OPERATION], sending: null, problem: null, kept: true, name: "Box", sku: "BOX" };
+const RECORD = { form: FORM, unsettled: [OPERATION], missed: [], sending: null, problem: null, kept: true, name: "Box", sku: "BOX" };
 const EDIT = { values: { ...VALUES, name: "Small box" }, base: VALUES, version: 3, sent: [], categoryName: "Packaging", dataSetId: "d1", unsettled: [], sending: null, problem: null, kept: true, name: "Box" };
 const roundTrip = (draft) => JSON.parse(JSON.stringify(toStored(draft)));
 
@@ -28,14 +28,48 @@ describe("drafts", () => {
     const back = readRecordDraft(roundTrip({ ...RECORD, sending: "token", problem: { kind: "form", message: "x" } }));
     assert.deepEqual([back.sending, back.problem, back.unsettled], [null, null, [OPERATION]]);
     const empty = { ...RECORD, form: { ...FORM, amount: "", note: "" }, unsettled: [] };
-    for (const kind of ["already", "unrecorded"]) {
-      const problem = { kind, message: "Received 7", again: FORM };
-      assert.deepEqual(readRecordDraft(roundTrip({ ...empty, problem })).problem, problem, "what became of an entry is kept");
-      assert.equal(readRecordDraft(roundTrip({ ...empty, problem: { kind } })), null);
-    }
+    const already = { kind: "already", message: "Received 7", again: FORM };
+    assert.deepEqual(readRecordDraft(roundTrip({ ...empty, problem: already })).problem, already, "what became of an entry is kept");
+    assert.equal(readRecordDraft(roundTrip({ ...empty, problem: { kind: "already" } })), null);
     const rename = { text: "Garden", name: "Tools", version: 1, editing: true, unsettled: [{ ...OPERATION, input: "Garden" }], sending: "token", problem: null };
     assert.deepEqual(readCategoryDraft(roundTrip(rename)), { ...rename, sending: null });
     assert.equal(readCategoryDraft(roundTrip({ ...rename, editing: false })).editing, false);
+  });
+
+  test("an entry that was never recorded is news until the user deals with it", () => {
+    const missed = [{ label: "Received 7", input: FORM }, { label: "Received 8", input: { ...FORM, amount: "8" } }];
+    const back = readRecordDraft(roundTrip({ ...RECORD, form: emptyForm(), unsettled: [], problem: { kind: "fields", fields: { amount: "x" } }, missed }));
+    assert.deepEqual([back.missed, back.problem], [missed, null], "another message in the form doesn't take its place");
+    for (const raw of [5, [null], [{}], [{ label: "x" }], [{ input: FORM }]]) assert.deepEqual(readRecordDraft({ ...RECORD, missed: raw }).missed, []);
+  });
+
+  test("what the user has to choose about comes back after a reload", () => {
+    const clash = { kind: "clash", message: "Name is now Theirs.", fields: ["name"] };
+    assert.deepEqual(readProductDraft(roundTrip({ ...EDIT, problem: clash })).problem, clash);
+    for (const fields of [undefined, [], ["level"], 5]) assert.equal(readProductDraft(roundTrip({ ...EDIT, problem: { ...clash, fields } })).problem, null);
+    assert.equal(readProductDraft(roundTrip({ ...EDIT, problem: { kind: "reviewed", message: "x" } })).problem, null);
+    const already = { kind: "already", message: "Garden was already added.", again: null };
+    assert.deepEqual(readProductDraft(roundTrip({ ...EDIT, problem: already })).problem, already);
+    const garden = { text: "Gardening", unsettled: [], sending: null, problem: already };
+    assert.deepEqual(readNewCategory(roundTrip(garden)), garden);
+    assert.equal(readNewCategory(roundTrip({ ...garden, text: "" })), null);
+  });
+
+  test("a value is the same however it is typed, if it is saved the same", () => {
+    for (const [field, a, b] of [["unitCost", "2.5", "2.50"], ["unitCost", "£1,002.5", "1002.50"], ["unitCost", " 3 ", "3.00"], ["sku", "cln-1 ", "CLN-1"], ["name", " Big  box", "Big box"], ["name", "Big\u00a0box", "Big box"], ["reorderPoint", "1,200", "1200"]]) assert.ok(sameValue(field, a, b), `${field}: ${a}`);
+    for (const [field, a, b] of [["unitCost", "2.5", "2.05"], ["unitCost", "2.5", "25"], ["unitCost", "", "0.00"], ["unitCost", "x", "y"], ["name", "big box", "Big box"], ["reorderPoint", "", "0"], ["reorderPoint", "12", "120"]]) assert.ok(!sameValue(field, a, b), `${field}: ${a}`);
+  });
+
+  test("a save without an answer is recognised however its values were typed", () => {
+    for (const [field, typed, saved] of [["unitCost", "2.5", "2.50"], ["sku", "low-1", "LOW-1"], ["name", "Big  box", "Big box"], ["reorderPoint", "1,200", "1200"]]) {
+      const sent = { ...VALUES, [field]: saved };
+      const draft = { ...EDIT, values: { ...VALUES, [field]: typed }, sent: [sent], unsettled: [{ ...OPERATION, input: sent }] };
+      const settled = rebase(draft, sent, 4);
+      assert.deepEqual([settled.draft.values, settled.draft.unsettled, settled.clashes, isProductChanged(settled.draft)], [sent, [], [], false], field);
+      assert.ok(isOwnSave(draft, sent));
+      assert.ok(isProductChanged(rebase(draft, VALUES, 4).draft), `${field}: one that never arrived is still a change`);
+    }
+    assert.deepEqual(rebase({ ...EDIT, values: { ...VALUES, unitCost: "2.5" } }, { ...VALUES, unitCost: "2.05" }, 4).clashes, ["unitCost"], "someone else's price is a clash");
   });
 
   test("a count comes back with the version it was entered against; one without has to be confirmed", () => {
@@ -116,6 +150,7 @@ describe("what an entry records", () => {
   test("is equal however it is typed, and differs with anything that is recorded", () => {
     const content = (form) => contentOf({ ...FORM, ...form });
     assert.equal(content({ amount: "1,000" }), content({ amount: " 1000 ", note: " PO-1 " }));
+    assert.equal(content({ note: "Bay 2" }), content({ note: "Bay  2" }), "as the server saves it");
     const others = [{}, { amount: "25" }, { note: "" }, { kind: "shipped", reason: "order" }, { kind: "adjusted", reason: "lost" }, { kind: "adjusted", reason: "damaged" }, { kind: "adjusted", reason: "correction", direction: "add" }, { kind: "adjusted", reason: "correction" }, { kind: "counted" }, { kind: "counted", amount: "25" }].map(content);
     assert.equal(new Set(others).size, others.length);
     assert.equal(content({ amount: "x" }), null);

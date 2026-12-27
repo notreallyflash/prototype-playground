@@ -70,11 +70,17 @@ The data is a **shared demo**: one in-memory data set on the server, the same fo
 - **Retries**: when no answer comes (or none within 15 seconds), or one that can't be read, the change may or may not have been saved, and the browser can't tell.
   - Only the server's own answer counts (`outcome.mjs`): complete JSON in the expected shape, or one of its error codes with the status that belongs to it. A 408, an error page, cut-off JSON or an empty body says nothing, whatever its status.
   - What was sent is then kept as an operation of its own, apart from the form (`operations.mjs`), until an answer settles it. Editing or clearing the form, closing the sheet or reloading doesn't drop it: the form says "No answer came for Received 24" and can put it back.
-  - The same entry sent again goes under the same request id. If the first one was saved, nothing more is recorded: the form says "Already recorded: …" and offers "Record another", which sends a fresh id, or "Done". Pressing Record or Enter meanwhile only moves focus to that message.
-  - A different entry gets an id of its own and names the unanswered ones it `replaces`. If one of those was saved, the new entry isn't: the form says what was, and offers "Record this too" or "Discard it". If none was, the new entry is recorded, the form says "Not recorded: Received 7" and offers to put it back, and the server refuses the old one should it still arrive. Both messages survive a reload.
-  - Adding a product or a category works the same way. Products and categories can't share a SKU or name, so there is no "add another": it says "Already added".
+  - The same entry sent again goes under the same request id. If the first one was saved, nothing more is recorded: the form says "Already recorded: …" and offers "Record another", which sends a fresh id, or "Done". Pressing Record or Enter meanwhile only moves focus to that message. Done, Discard it and Clear empty the form but keep the movement type, reason and direction the user chose.
+  - A different entry gets an id of its own and names the unanswered ones it `replaces`. If one of those was saved, the new entry isn't: the form says what was, and offers "Record this too" or "Discard it". If none was, the new entry is recorded, the form says "Not recorded: Received 7", and the server refuses the old one should it still arrive. That message is kept apart from the form's other messages: typing, an error, recording something else, closing and reloading all leave it, until the user presses **Put it back** or **Dismiss**. "Already recorded" survives a reload too.
+  - Adding a product or a category works the same way. Products and categories can't share a SKU or name, so there is no "add another": it says "Already added". If an earlier, different one turns out to have been added, the form says which, and only **Add this too** adds the other.
   - A refusal is final. The server remembers the id, so another copy of a shipment refused for lack of stock can't go out when stock arrives (409 `refused`). Pressing Record again is a new request with an id of its own.
   - Edits and renames have a request id too. Sent again unchanged, one is made once; if someone has changed the product since, theirs stays and the page says so. A refused one is final, so a late copy can't set a SKU or a name once it is free. Only the latest edit matters: any decision about it also ends the unanswered ones before it, and going back to an earlier value, or correcting a refused one, is a new request.
+- **Repeated presses**: one press does one thing.
+  - Held down, Enter counts once: its repeats are ignored in every sheet (`panel.tsx`).
+  - While a form asks something, Enter and its save button only move focus to the question. Only the question's own buttons go on: Replace with mine, Use my name, Keep my count, Record another, Add this too.
+  - Where a button only reviews, confirms or fills in (Review, Keep my count, Put it back, Use it here), focus goes to the message or the form's heading, where a second Enter does nothing.
+  - An edit or rename with nothing changed is closed without being sent, and nothing says it was saved.
+- **Values as saved**: spaces inside a name or note become one and SKUs go to upper case, by the same functions on the page and the server (`cleanText`, `cleanSku`). The page compares values as they are saved, not as typed: 2.5 is 2.50, `cln-1` is `CLN-1`. So an edit whose answer was lost is recognised once it shows up, and nobody else is blamed for the user's own.
 - **Late answers**: each attempt marks its draft with a token. An answer changes the draft, closes the form or moves focus only while the draft still carries that token, so one that comes after Cancel only updates the figures and shows a toast ("Saved … before you cancelled"). Focus moves only if it is still in that form.
 - **Unsaved input**: what is typed is a draft in `draft-store.ts`, outside the forms, mirrored to `sessionStorage` (this tab only).
   - Escape, Back, Close, the backdrop, a failed refresh, a reload and an expired session all keep it. Reopening shows it as "Kept from earlier"; Cancel, Clear and Discard are the ways to drop it.
@@ -85,8 +91,8 @@ The data is a **shared demo**: one in-memory data set on the server, the same fo
 - **Catalogue (W6)**:
   - Add product (in the toolbar, icon-only below `sm:`, and in the empty state) and Edit (in the sheet) share `ProductForm`.
   - Pounds and pence are parsed to integer pence. An optional opening level is recorded as a delivery. The server's duplicate-SKU message appears on the SKU field.
-  - A stale edit is refused. Review takes the latest values for the fields the user didn't change and keeps the ones they did, naming any that someone else changed too. If Review can't load the latest, its warning stays.
-  - Categories open from "Manage categories…" at the foot of the category select: product counts, rename in place (version-checked) and add. Nothing can be deleted in v1.
+  - A stale edit is refused. Review takes the latest values for the fields the user didn't change and keeps the ones they did. It saves nothing. If someone else changed the same field, the form names it and saving waits for **Replace with mine** or **Use theirs**, after a reload too. If Review can't load the latest, its warning stays.
+  - Categories open from "Manage categories…" at the foot of the category select: product counts, rename in place and add. If someone else renamed the category meanwhile, the form says what it is called now, and only **Use my name** replaces that. Nothing can be deleted in v1.
 - **Reset (W9)**: "Reset demo data", beside the data notice, opens an inline confirm that animates its height. Reset restores the seed for everyone.
 - **Feedback**:
   - A toast in a polite live region confirms each change (`toast.tsx`, `role="status"`, about 40 lines, no dependency). It never takes a press. It sits at the bottom, clear of the page header; while a sheet is open below `lg:` it sits at the top, clear of the sheet's buttons.
@@ -155,7 +161,7 @@ StockroomPage (page.tsx, server: checks access, passes PrototypeHeader)
 ## Error Handling
 - **Signed out** (401 from any call): the list and the forms show a Sign in link that returns to the same filters and product; what was typed is still there.
 - **Load errors**: the list shows "Couldn't load stock." with Try again. The sheet shows the error with Try again, or "That product doesn't exist" after a reset.
-- **Conflicts** (409 `version_conflict`): the form says what changed and offers Review, or for a count Keep my count and Count again; nothing is overwritten unseen.
+- **Conflicts** (409 `version_conflict`): the form says what changed and offers Review, for a count Keep my count and Count again, or for a category Use my name and Keep; nothing is overwritten unseen, or by a repeated press.
 - **Insufficient stock**: shown inline on the quantity, with the level on hand.
 - **Interrupted view transitions**: fast typing starts a new transition before the last one ends, and the browser skips the older one. That rejection (`AbortError`, or `InvalidStateError` for a hidden tab) is ignored. The list update itself always runs, and any other error still surfaces.
 - **Answers that can't be read** (an error page, a 408, cut-off JSON): treated as no answer. The change stays "may have been recorded" until the server says.
@@ -170,7 +176,7 @@ StockroomPage (page.tsx, server: checks access, passes PrototypeHeader)
   - W1–W9 at 375 and 1280 in both themes;
   - the status display and its contrast;
   - the loading, error, empty, signed-out and saving states, forced with `page.route()`.
-- `scripts/lib/stockroom-reliability-checks.mjs`, also part of `check:ui`: lost answers and retries, late answers after switching products, a reset or Cancel, kept input, stale counts, unreadable answers, refused edits, signing out (and failing to), presses at the wrong moment, focus by keyboard, and the toast at 320, 375, 740 (landscape) and 1280. They check the stock on the server, not only what the page says.
+- `scripts/lib/stockroom-reliability-checks.mjs`, also part of `check:ui`: lost answers and retries, late answers after switching products, a reset or Cancel, kept input, stale counts, unreadable answers, refused edits, signing out (and failing to), presses at the wrong moment or repeated (twice, mashed, held, double-clicked), focus by keyboard, and the toast at 320, 375, 740 (landscape) and 1280. They check the stock on the server, not only what the page says.
 - `npm run check:ui` also runs `scripts/lib/lan-checks.mjs`: Stockroom on a non-loopback HTTP address (a second server on this computer; the browser resolves a private address to it), where `crypto.randomUUID` is missing. A delivery whose answer is lost is retried with the same id and counts once; a shipment and a stocktake are recorded.
 
 ## File Structure

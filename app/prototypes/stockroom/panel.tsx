@@ -30,6 +30,8 @@ export function Panel({ open, onClose, title, description, returnFocus, busy, ch
         side={wide ? "right" : "bottom"}
         showCloseButton={false}
         finalFocus={returnFocus}
+        // Held down, Enter repeats: it presses once, not again on whatever has focus next.
+        onKeyDownCapture={(event) => event.key === "Enter" && event.repeat && event.preventDefault()}
         className={wide ? "w-full gap-0 motion-reduce:transition-none sm:max-w-md" : "max-h-[90dvh] gap-0 rounded-t-2xl motion-reduce:transition-none"}
       >
         <div className="flex items-start justify-between gap-2 border-b py-2 pr-2 pl-4">

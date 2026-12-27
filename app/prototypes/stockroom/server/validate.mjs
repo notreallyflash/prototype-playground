@@ -4,6 +4,7 @@
 // trimmed, SKUs uppercased.
 /** @import { MovementType, Reason, Unit } from "../types.mjs" */
 import { LIMITS, REASONS, SKU_PATTERN, UNITS } from "../data.mjs";
+import { cleanSku, cleanText } from "../format.mjs";
 
 /** @typedef {Record<string, string>} Fields */
 /**
@@ -71,9 +72,9 @@ function text(value, label, max, fields, key) {
     fields[key] = `${label} is required.`;
     return "";
   }
-  const trimmed = value.trim().replace(/\s+/g, " ");
-  if (trimmed.length > max) fields[key] = `${label} can be at most ${max} characters.`;
-  return trimmed;
+  const clean = cleanText(value);
+  if (clean.length > max) fields[key] = `${label} can be at most ${max} characters.`;
+  return clean;
 }
 
 const PRODUCT_KEYS = ["sku", "name", "categoryId", "unit", "unitCost", "reorderPoint"];
@@ -93,7 +94,7 @@ function productFields(body, fields, partial) {
   const value = {};
   const has = (/** @type {string} */ key) => !partial || key in body;
   if (has("sku")) {
-    const sku = typeof body.sku === "string" ? body.sku.trim().toUpperCase() : "";
+    const sku = typeof body.sku === "string" ? cleanSku(body.sku) : "";
     if (!sku) fields.sku = "SKU is required.";
     else if (!SKU_PATTERN.test(sku)) fields.sku = "SKU: 3–20 letters, digits or hyphens, starting with a letter or digit.";
     value.sku = sku;
@@ -206,7 +207,7 @@ export function validateMovement(body) {
   if (body.note !== undefined && body.note !== "") {
     if (typeof body.note !== "string") fields.note = "Note must be text.";
     else {
-      note = body.note.trim().replace(/\s+/g, " ");
+      note = cleanText(body.note);
       if (note.length > LIMITS.noteLength) fields.note = `Note can be at most ${LIMITS.noteLength} characters.`;
       if (note === "") note = undefined;
     }

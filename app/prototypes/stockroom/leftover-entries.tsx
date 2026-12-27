@@ -2,14 +2,14 @@
 
 import { draftKeys, peekDraft, useDraftChanges, writeDraft } from "./draft-store";
 import { describeEdit, describeEntry, isRecordTyped, parseKey, readProductDraft, readRecordDraft, recordKey, type RecordDraft } from "./drafts.mjs";
-import { focusSheet, Notice, NoticeButton } from "./form-problem";
+import { focusHeading, focusSheet, Notice, NoticeButton } from "./form-problem";
 import { unknownBasis } from "./record.mjs";
 
 /**
  * Nothing in the form would be lost by putting other text in it: nothing typed,
  * nothing being sent, and nothing it still has to tell the user.
  */
-const isFree = (draft: RecordDraft | null) => !draft || (!isRecordTyped(draft.form) && !draft.sending && (!draft.problem || draft.problem.kind === "fields"));
+const isFree = (draft: RecordDraft | null) => !draft || (!isRecordTyped(draft.form) && !draft.sending && draft.missed.length === 0 && (!draft.problem || draft.problem.kind === "fields"));
 
 /**
  * What was typed for this product id before the demo data was reset. The id
@@ -54,8 +54,9 @@ export function LeftoverEntries({ productId, current }: { productId: string; cur
               if (!moved || !isFree(now)) return;
               // A count was of the old data, so it has to be confirmed against this.
               const form = moved.form.basis ? { ...moved.form, basis: unknownBasis(moved.form.basis.level) } : moved.form;
-              writeDraft(target, { ...moved, form, unsettled: now?.unsettled ?? [], sending: null, problem: null, kept: false });
-              discard(key);
+              writeDraft(target, { ...moved, form, unsettled: now?.unsettled ?? [], missed: [], sending: null, problem: null, kept: false });
+              focusHeading();
+              writeDraft(key, null);
             }}
           >
             Use it here

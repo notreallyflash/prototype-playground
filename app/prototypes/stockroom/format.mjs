@@ -18,6 +18,15 @@ export function formatMoney(pence, { whole = false } = {}) {
 }
 
 /**
+ * Text as it is saved: no space around it, one space inside. The server and the
+ * forms both use this, so neither takes the other's tidying for a change.
+ * @param {string} text
+ */
+export const cleanText = (text) => text.trim().replace(/\s+/g, " ");
+/** @param {string} sku */
+export const cleanSku = (sku) => sku.trim().toUpperCase();
+
+/**
  * Pounds and pence as typed ("2.35", "£1,200", "0.5") to pence, or null when
  * it isn't an amount: negative, more than two decimals, or not a number.
  * @param {string} text

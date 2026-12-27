@@ -2,9 +2,9 @@
 // What people have typed but not saved, as plain data. Pure: kept outside the
 // forms (draft-store.ts holds it), so closing a sheet, a failed refresh or a
 // reload can't lose it.
-/** @import { CategoryDraft, FormProblem, NewCategoryDraft, Operation, ProductDraft, ProductValues, RecordDraft } from "./drafts.mjs" */
+/** @import { CategoryDraft, FormProblem, Missed, NewCategoryDraft, Operation, ProductDraft, ProductValues, RecordDraft } from "./drafts.mjs" */
 /** @import { RecordForm } from "./record.mjs" */
-import { formatNumber } from "./format.mjs";
+import { cleanSku, cleanText, formatNumber, parsePounds, parseWhole } from "./format.mjs";
 import { amountOf, emptyForm, KIND_LABELS, reasonsFor, RECORD_KINDS, unknownBasis } from "./record.mjs";
 
 /** @type {readonly (keyof ProductValues)[]} */
@@ -36,6 +36,24 @@ export function parseKey(key) {
 export const isRecordTyped = (form) => form.amount.trim() !== "" || form.note.trim() !== "";
 
 /**
+ * Whether two values of a field are the same once saved, however they are typed:
+ * "2.5" and "2.50", "cln-1" and "CLN-1". What can't be read is compared as typed.
+ * @param {keyof ProductValues} field
+ * @param {string} a
+ * @param {string} b
+ */
+export const sameValue = (field, a, b) => a === b || asSaved(field, a) === asSaved(field, b);
+
+/** @param {keyof ProductValues} field @param {string} value @returns {string | number} */
+function asSaved(field, value) {
+  const text = cleanText(value);
+  if (field === "sku") return cleanSku(value);
+  if (field === "unitCost") return parsePounds(value) ?? text;
+  if (field === "reorderPoint" || field === "openingLevel") return parseWhole(value, Number.MAX_SAFE_INTEGER) ?? text;
+  return text;
+}
+
+/**
  * Whether there is anything to save. An edit whose answer never came may be in
  * place, so putting the old value back is a change too.
  * @param {ProductDraft} draft
@@ -43,7 +61,7 @@ export const isRecordTyped = (form) => form.amount.trim() !== "" || form.note.tr
 export const isProductChanged = (draft) => PRODUCT_FIELDS.some((f) => touched(draft, f));
 
 /** @param {ProductDraft} draft @param {keyof ProductValues} f */
-const touched = ({ values, base, sent }, f) => values[f] !== base[f] || sent.some((s) => s[f] !== base[f]);
+const touched = ({ values, base, sent }, f) => !sameValue(f, values[f], base[f]) || sent.some((s) => !sameValue(f, s[f], base[f]));
 
 /**
  * The user's changes on top of the latest product: fields they didn't touch
@@ -60,17 +78,18 @@ export function rebase(draft, latest, version) {
   /** @type {(keyof ProductValues)[]} */
   const clashes = [];
   for (const f of PRODUCT_FIELDS) {
-    if (!touched(draft, f)) merged[f] = latest[f];
-    else if (latest[f] !== base[f] && latest[f] !== values[f] && !sent.some((s) => s[f] === latest[f])) clashes.push(f);
+    const is = (/** @type {ProductValues} */ other) => sameValue(f, latest[f], other[f]);
+    if (!touched(draft, f) || is(values)) merged[f] = latest[f];
+    else if (!is(base) && !sent.some(is)) clashes.push(f);
   }
   // What was sent, seen from the new base: only the fields it changed still count.
   const seen = sent.map((s) => {
     const next = { ...latest };
-    for (const f of PRODUCT_FIELDS) if (s[f] !== base[f]) next[f] = s[f];
+    for (const f of PRODUCT_FIELDS) if (!sameValue(f, s[f], base[f])) next[f] = s[f];
     return next;
   });
   // In place already: a copy still on its way carries an older version, so it changes nothing.
-  const settled = [...seen, ...unsettled.map((o) => o.input)].some((s) => PRODUCT_FIELDS.every((f) => s[f] === latest[f]));
+  const settled = [...seen, ...unsettled.map((o) => o.input)].some((s) => PRODUCT_FIELDS.every((f) => sameValue(f, s[f], latest[f])));
   return { draft: { ...draft, values: merged, base: latest, version, sent: settled ? [] : seen, unsettled: settled ? [] : unsettled }, clashes };
 }
 
@@ -80,7 +99,7 @@ export function rebase(draft, latest, version) {
  * @param {ProductDraft} draft
  * @param {ProductValues} latest
  */
-export const isOwnSave = ({ base, sent }, latest) => sent.length > 0 && PRODUCT_FIELDS.every((f) => latest[f] === base[f] || sent.some((s) => s[f] === latest[f]));
+export const isOwnSave = ({ base, sent }, latest) => sent.length > 0 && PRODUCT_FIELDS.every((f) => sameValue(f, latest[f], base[f]) || sent.some((s) => sameValue(f, s[f], latest[f])));
 
 /** "Received 24 · PO-4117", to say what a draft holds. @param {RecordForm} form */
 export function describeEntry(form) {
@@ -150,15 +169,25 @@ function readOperations(raw, readInput) {
 }
 
 /**
- * What became of an earlier entry: once settled, nothing else can say it again.
+ * What only the user can settle: what became of an earlier entry, which nothing
+ * else can say again, or whose change to keep.
  * @param {unknown} raw
  * @returns {FormProblem | null}
  */
 function readOutcome(raw) {
   if (!isObject(raw) || !str(raw.message)) return null;
-  const again = readForm(raw.again);
-  if (raw.kind === "already") return { kind: "already", message: str(raw.message), again };
-  return raw.kind === "unrecorded" && again ? { kind: "unrecorded", message: str(raw.message), again } : null;
+  if (raw.kind === "already") return { kind: "already", message: str(raw.message), again: readForm(raw.again) };
+  const fields = Array.isArray(raw.fields) ? PRODUCT_FIELDS.filter((f) => /** @type {unknown[]} */ (raw.fields).includes(f)) : [];
+  return raw.kind === "clash" && fields.length > 0 ? { kind: "clash", message: str(raw.message), fields } : null;
+}
+
+/** @param {unknown} raw @returns {Missed[]} */
+function readMissed(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((m) => {
+    const input = isObject(m) ? readForm(m.input) : null;
+    return isObject(m) && input && str(m.label) ? [{ label: str(m.label), input }] : [];
+  });
 }
 
 /** @param {unknown} raw @returns {RecordDraft | null} */
@@ -168,8 +197,9 @@ export function readRecordDraft(raw) {
   const unsettled = readOperations(raw.unsettled, readForm);
   const typed = isRecordTyped(form);
   const problem = readOutcome(raw.problem);
-  if (!typed && unsettled.length === 0 && !problem) return null;
-  return { form, unsettled, sending: null, problem, kept: typed, name: str(raw.name), sku: str(raw.sku) };
+  const missed = readMissed(raw.missed);
+  if (!typed && unsettled.length === 0 && !problem && missed.length === 0) return null;
+  return { form, unsettled, missed, sending: null, problem, kept: typed, name: str(raw.name), sku: str(raw.sku) };
 }
 
 /** @param {unknown} raw @returns {ProductDraft | null} */
@@ -188,7 +218,7 @@ export function readProductDraft(raw) {
     dataSetId: str(raw.dataSetId),
     unsettled: readOperations(raw.unsettled, readValues),
     sending: null,
-    problem: null,
+    problem: readOutcome(raw.problem),
     kept: false,
     name: str(raw.name),
   };
@@ -202,7 +232,7 @@ const readText = (raw) => (typeof raw === "string" && raw !== "" ? raw : null);
 export function readNewCategory(raw) {
   if (!isObject(raw)) return null;
   const unsettled = readOperations(raw.unsettled, readText);
-  return str(raw.text) === "" && unsettled.length === 0 ? null : { text: str(raw.text), unsettled, sending: null, problem: null };
+  return str(raw.text) === "" && unsettled.length === 0 ? null : { text: str(raw.text), unsettled, sending: null, problem: str(raw.text) === "" ? null : readOutcome(raw.problem) };
 }
 
 /** @param {unknown} raw @returns {CategoryDraft | null} */
@@ -213,14 +243,14 @@ export function readCategoryDraft(raw) {
 
 /**
  * How a draft is written to storage: without what belongs to this page alone,
- * but with what became of an earlier entry, which is news until it is read.
+ * but with what only the user can settle.
  * One being sent is already among the unsettled, so if the page goes away now,
  * a retry is still recognised.
  * @param {object} draft
  */
 export function toStored(draft) {
   const { sending, problem, ...rest } = /** @type {{ sending?: string | null, problem?: FormProblem | null }} */ (draft);
-  const outcome = problem?.kind === "already" || problem?.kind === "unrecorded" ? { problem } : {};
+  const outcome = problem?.kind === "already" || problem?.kind === "clash" ? { problem } : {};
   void sending;
   return { ...rest, ...outcome };
 }

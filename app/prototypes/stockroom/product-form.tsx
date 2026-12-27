@@ -7,8 +7,8 @@ import { Label } from "@/components/ui/label";
 import { api, type ApiError, type ProductFields } from "./api-client";
 import { LIMITS, SKU_PATTERN, UNITS } from "./data.mjs";
 import { peekDraft, updateDraft, useDraft, writeDraft } from "./draft-store";
-import { isOwnSave, isProductChanged, PRODUCT_FIELDS as ORDER, PRODUCT_LABELS, readProductDraft, rebase, type FormProblem, type ProductDraft, type ProductValues } from "./drafts.mjs";
-import { parsePounds, parseWhole, penceToInput, unitLabel } from "./format.mjs";
+import { isOwnSave, isProductChanged, PRODUCT_FIELDS as ORDER, PRODUCT_LABELS, readProductDraft, rebase, sameValue, type FormProblem, type ProductDraft, type ProductValues } from "./drafts.mjs";
+import { cleanSku, cleanText, parsePounds, parseWhole, penceToInput, unitLabel } from "./format.mjs";
 import { focusNotice, mayMoveFocus, Notice, NoticeButton, reveal, SignInLink } from "./form-problem";
 import { unansweredIn } from "./operations.mjs";
 import { submitDraft } from "./submit";
@@ -36,9 +36,10 @@ function initialValues(product: ProductFields | null, categories: CategoryView[]
 /** Checks what can be checked here; the server checks everything again. */
 function check(values: Values, creating: boolean) {
   const errors: Partial<Record<Field, string>> = {};
-  if (!values.name.trim()) errors.name = "Name is required.";
-  else if (values.name.trim().length > LIMITS.nameLength) errors.name = `Name can be at most ${LIMITS.nameLength} characters.`;
-  if (!SKU_PATTERN.test(values.sku.trim().toUpperCase())) errors.sku = "SKU: 3–20 letters, digits or hyphens, starting with a letter or digit.";
+  const name = cleanText(values.name);
+  if (!name) errors.name = "Name is required.";
+  else if (name.length > LIMITS.nameLength) errors.name = `Name can be at most ${LIMITS.nameLength} characters.`;
+  if (!SKU_PATTERN.test(cleanSku(values.sku))) errors.sku = "SKU: 3–20 letters, digits or hyphens, starting with a letter or digit.";
   if (!values.categoryId) errors.categoryId = "Choose a category.";
   const unitCost = parsePounds(values.unitCost);
   if (unitCost === null || unitCost > LIMITS.maxUnitCost) errors.unitCost = "Enter pounds and pence, such as 2.35.";
@@ -49,12 +50,10 @@ function check(values: Values, creating: boolean) {
   return { errors, unitCost: unitCost ?? 0, reorderPoint: reorderPoint ?? 0, openingLevel: openingLevel ?? 0 };
 }
 
-const cleanName = (name: string) => name.trim().replace(/\s+/g, " ");
-
 /** What is sent for these values, once checked. */
 const fieldsOf = (values: Values, checked: ReturnType<typeof check>): ProductFields => ({
-  name: cleanName(values.name),
-  sku: values.sku.trim().toUpperCase(),
+  name: cleanText(values.name),
+  sku: cleanSku(values.sku),
   categoryId: values.categoryId,
   unit: values.unit as Unit,
   unitCost: checked.unitCost,
@@ -66,6 +65,12 @@ function contentOf(values: Values, creating: boolean) {
   const checked = check(values, creating);
   return Object.keys(checked.errors).length > 0 ? null : JSON.stringify({ ...fieldsOf(values, checked), ...(creating ? { openingLevel: checked.openingLevel } : {}) });
 }
+
+/** The draft once reviewed, saying what is left of it. */
+const reviewed = (draft: ProductDraft): ProductDraft => ({
+  ...draft,
+  problem: { kind: "reviewed", message: isProductChanged(draft) ? "This is the latest, with your changes. Nothing is saved yet." : "This is the latest. None of your changes are left to save." },
+});
 
 type ProductFormProps = {
   /** null to add a product */
@@ -105,6 +110,17 @@ function newProductDraft(product: ProductView | null, categories: CategoryView[]
 }
 
 /**
+ * An edit brought up to date with the product as it is now: a save that turns
+ * out to be in place is settled. If someone changed the same field, the old
+ * version stays, so saving asks first.
+ */
+export function editNow(draft: ProductDraft, product: ProductView, categories: CategoryView[]): ProductDraft {
+  if (product.version <= draft.version) return draft;
+  const latest = rebase(draft, initialValues(product, categories), product.version);
+  return latest.clashes.length > 0 ? draft : latest.draft;
+}
+
+/**
  * Add or edit a product (W6). The level isn't here: it only changes through
  * movements, apart from an optional opening level for a new product. What is
  * typed lives in the draft store, so only Cancel and saving let go of it.
@@ -121,12 +137,8 @@ export function ProductForm({ product, categories, dataSetId, draftKey, onSaved,
   /** The draft, brought up to date with the product and categories as they are now. */
   const read = (): ProductDraft => {
     const draft = peekDraft(draftKey, readProductDraft) ?? newProductDraft(product, categories, dataSetId);
-    if (product && product.version > draft.version) {
-      const latest = rebase(draft, initialValues(product, categories), product.version);
-      // Someone changed the same field: leave the old version, so saving asks first.
-      return latest.clashes.length > 0 ? draft : latest.draft;
-    }
-    if (creating && draft.dataSetId !== dataSetId) {
+    if (product) return editNow(draft, product, categories);
+    if (draft.dataSetId !== dataSetId) {
       // After a reset the same id can be another category: follow the name.
       const categoryId = categories.find((c) => c.name === draft.categoryName)?.id ?? "";
       const base = draft.base.categoryId === draft.values.categoryId ? { ...draft.base, categoryId } : draft.base;
@@ -156,12 +168,18 @@ export function ProductForm({ product, categories, dataSetId, draftKey, onSaved,
     };
   }, [creating, draftKey, ids]);
 
+  // The review notice took focus while it was smaller: show all of it, its buttons included.
+  const asked = problem?.kind;
+  useEffect(() => {
+    if (asked === "clash" || asked === "reviewed") reveal(document.getElementById(`${ids}-review`));
+  }, [asked, ids]);
+
   const set = (field: Field, value: string) => {
     const now = read();
     if (now.sending) return;
     const categoryName = field === "categoryId" ? (categories.find((c) => c.id === value)?.name ?? "") : now.categoryName;
     let problem = now.problem;
-    if (problem?.kind === "form") problem = null;
+    if (problem?.kind === "form" || problem?.kind === "reviewed") problem = null;
     if (problem?.kind === "fields") {
       const { [field]: fixed, ...rest } = problem.fields;
       void fixed;
@@ -207,6 +225,8 @@ export function ProductForm({ product, categories, dataSetId, draftKey, onSaved,
   async function send() {
     const now = read();
     if (now.sending) return;
+    // Nothing to save: nothing is sent, and nothing is said to be saved.
+    if (!creating && !isProductChanged(now) && now.unsettled.length === 0) return cancel();
     const checked = check(now.values, creating);
     if (Object.keys(checked.errors).length > 0) {
       writeDraft(draftKey, { ...now, problem: { kind: "fields", fields: checked.errors } });
@@ -237,7 +257,7 @@ export function ProductForm({ product, categories, dataSetId, draftKey, onSaved,
     if (result.ok) {
       if (mine) writeDraft(draftKey, null);
       const { data } = result;
-      const since = !!data.replayed && ORDER.some((f) => initialValues(data, categories)[f] !== values[f]);
+      const since = !!data.replayed && ORDER.some((f) => !sameValue(f, initialValues(data, categories)[f], values[f]));
       return onSaved(data, { mine, replayed: !!data.replayed, dataSetId, unrecorded: [], since });
     }
     const { error } = result;
@@ -246,8 +266,14 @@ export function ProductForm({ product, categories, dataSetId, draftKey, onSaved,
     refuse(error, fields.name, mine, unknown);
   }
 
-  /** The latest product under the user's changes, which now count as made after it. */
+  /**
+   * The latest product under the user's changes, which now count as made after
+   * it. Review only reviews: focus stays on its notice, so another Enter saves
+   * nothing, and where someone else changed the same field, saving waits until
+   * the user has chosen.
+   */
   async function review() {
+    focusNotice(`${ids}-review`);
     const wasReset = problem?.kind === "reset";
     const latest = await onStale();
     const now = peekDraft(draftKey, readProductDraft);
@@ -260,15 +286,28 @@ export function ProductForm({ product, categories, dataSetId, draftKey, onSaved,
     }
     // The id may be another product now: the edit is shown by leftover-entries.tsx, not applied.
     if (wasReset && !creating) return;
-    if (creating || !latest.product) writeDraft(draftKey, { ...now, problem: null });
+    if (creating || !latest.product) writeDraft(draftKey, reviewed(now));
     else {
       const base = initialValues(latest.product, categories);
       const { draft, clashes } = rebase(now, base, latest.product.version);
       const theirs = clashes.map((f) => `${PRODUCT_LABELS[f]} is now ${f === "categoryId" ? (categories.find((c) => c.id === base[f])?.name ?? "another category") : f === "unit" ? unitLabel(base[f] as Unit) : base[f]}`);
       const sent = draft.unsettled.length > 0 ? draft.sent : [];
-      writeDraft(draftKey, { ...draft, sent, problem: theirs.length > 0 ? { kind: "clash", message: `Changed since you opened it: ${theirs.join("; ")}. Saving replaces that with yours.` } : null });
+      writeDraft(draftKey, theirs.length > 0 ? { ...draft, sent, problem: { kind: "clash", message: `Changed since you opened it: ${theirs.join("; ")}.`, fields: clashes } } : reviewed({ ...draft, sent }));
     }
-    if (mayMoveFocus(formRef.current)) saveRef.current?.focus();
+  }
+
+  /** Theirs in the fields both changed; the user's other changes stay. */
+  function takeTheirs(fields: Field[]) {
+    focusNotice(`${ids}-review`);
+    const now = read();
+    writeDraft(draftKey, reviewed({ ...now, values: { ...now.values, ...Object.fromEntries(fields.map((f) => [f, now.base[f]])) } }));
+  }
+
+  /** Enter and the save button. While the form asks something, only its notice's own buttons go on. */
+  function submit() {
+    if (problem?.kind === "already") focusNotice(`${ids}-already`);
+    else if (problem?.kind === "conflict" || problem?.kind === "clash" || problem?.kind === "reset") focusNotice(`${ids}-review`);
+    else void send();
   }
 
   const field = (name: Field, label: string, input: React.ReactNode, hint?: string) => (
@@ -296,9 +335,7 @@ export function ProductForm({ product, categories, dataSetId, draftKey, onSaved,
       ref={formRef}
       onSubmit={(event) => {
         event.preventDefault();
-        // Once an earlier product is known to be added, only the notice's own button adds another.
-        if (problem?.kind === "already") focusNotice(`${ids}-already`);
-        else void send();
+        submit();
       }}
       noValidate
       className="flex flex-col gap-4"
@@ -357,12 +394,32 @@ export function ProductForm({ product, categories, dataSetId, draftKey, onSaved,
           )}
       </div>
 
-      {(problem?.kind === "conflict" || problem?.kind === "reset") && (
-        <Notice role="alert" message={problem.kind === "reset" && !creating ? `${problem.message} What you typed is kept.` : `${problem.message} Review shows the latest, keeping your changes.`}>
-          <NoticeButton onClick={() => void review()}>Review</NoticeButton>
+      {/* One notice for the whole review, so it can hold focus from Review to the choice. */}
+      {(problem?.kind === "conflict" || problem?.kind === "reset" || problem?.kind === "clash" || problem?.kind === "reviewed") && (
+        <Notice
+          role="alert"
+          id={`${ids}-review`}
+          message={problem.kind === "clash" || problem.kind === "reviewed" ? problem.message : problem.kind === "reset" && !creating ? `${problem.message} What you typed is kept.` : `${problem.message} Review shows the latest, keeping your changes.`}
+        >
+          {problem.kind === "clash" ? (
+            <>
+              <NoticeButton
+                onClick={() => {
+                  saveRef.current?.focus();
+                  void send();
+                }}
+              >
+                Replace with mine
+              </NoticeButton>
+              <NoticeButton quiet onClick={() => takeTheirs(problem.fields)}>
+                Use theirs
+              </NoticeButton>
+            </>
+          ) : (
+            problem.kind !== "reviewed" && <NoticeButton onClick={() => void review()}>Review</NoticeButton>
+          )}
         </Notice>
       )}
-      {problem?.kind === "clash" && <Notice role="alert" message={problem.message} />}
       {problem?.kind === "already" && (
         <Notice role="alert" id={`${ids}-already`} message={problem.message}>
           <NoticeButton onClick={() => void send()}>Add this too</NoticeButton>

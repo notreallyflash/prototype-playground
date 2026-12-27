@@ -380,5 +380,10 @@ Add these only when a prototype needs them, installed at the repo root:
 - Decide what an answer settles by an allowlist of the server's own codes, not by its status. A 409 or 404 page from something in between, or a 200 cut off part-way, says nothing about whether the change was saved.
 - Pressing a button isn't its outcome. Stockroom dropped its record of a delivery on its way when Sign out was pressed; the sign-out failed, and the page then called the delivery "not recorded". Act on the evidence (here, the new id in the cookie).
 - Moving focus to a button that repeats an action makes a second Enter repeat it. Focus the message instead, and check by pressing Enter several times.
+- Fix a class of defect, not the form it was found in. The repeated-Enter fix above went into two forms; the product review and the categories had the same fault, and the next review found them. Search for every place that moves focus to a button or a filled-in form.
+- Closing a message must reset only what it is about. Stockroom's "Done" emptied the form with the default form, so the movement type went back to Received and the next count was added to the stock.
+- News that only the user can settle needs a place of its own. "Not recorded" shared one field with validation errors, so the next stray Enter replaced it.
+- Compare values as they are saved, with the server's own tidying shared, never as typed: "2.5" and "2.50", or two spaces and one, looked like someone else's change.
+- `getByLabel` also finds the hidden copy of a control that Next streams on a cold server; `getByRole` skips hidden ones.
 - Playwright's `waitForLoadState("networkidle")` returns at once if the page has been idle before. Count the requests under way instead.
 - When every mutant is caught, check that the unchanged code passes too. A failing control makes every mutant look caught.

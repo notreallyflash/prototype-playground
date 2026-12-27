@@ -4,14 +4,14 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import type { ProductDetail } from "./api-client";
-import { peekDraft } from "./draft-store";
+import { peekDraft, writeDraft } from "./draft-store";
 import { editKey, isProductChanged, readProductDraft } from "./drafts.mjs";
 import { mayMoveFocus, reveal, SignInLink } from "./form-problem";
 import { formatMoney, formatQuantity, unitLabel } from "./format.mjs";
 import { History } from "./history";
 import { LeftoverEntries } from "./leftover-entries";
 import { Panel } from "./panel";
-import { ProductForm } from "./product-form";
+import { editNow, ProductForm } from "./product-form";
 import { daysLeftText } from "./product-table";
 import { RecordForm } from "./record-form";
 import { Sparkline } from "./sparkline";
@@ -63,8 +63,17 @@ export function ProductSheet({ productId, dataSetId, categories, returnFocus, on
   const detail = current?.data ?? null;
   const product = detail?.product;
   const edits = detail ? editKey(detail.dataSetId, detail.product.id) : null;
-  const draft = edits ? peekDraft(edits, readProductDraft) : null;
+  const stored = edits ? peekDraft(edits, readProductDraft) : null;
+  const draft = stored && product ? editNow(stored, product, categories) : null;
   if (editing === null && detail) setEditing(!!draft && isProductChanged(draft));
+
+  // A save whose answer was lost shows up in the product: its draft has nothing left to say.
+  useEffect(() => {
+    const kept = edits ? peekDraft(edits, readProductDraft) : null;
+    if (!edits || !product || !kept || kept.sending) return;
+    const now = editNow(kept, product, categories);
+    if (now !== kept) writeDraft(edits, isProductChanged(now) || now.unsettled.length > 0 ? now : null);
+  }, [edits, product, categories]);
 
   /** Back to the record form, with focus on Edit, if this very edit is what's open. */
   const stopEditing = (key: string) => {

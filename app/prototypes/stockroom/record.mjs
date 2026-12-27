@@ -3,7 +3,7 @@
 // what each choice sends, the live preview line, and the confirmation.
 /** @import { AdjustedReason, Movement, Reason, ReceivedReason, ShippedReason, Unit } from "./types.mjs" */
 import { LIMITS, REASONS } from "./data.mjs";
-import { formatNumber, formatQuantity, parseWhole } from "./format.mjs";
+import { cleanText, formatNumber, formatQuantity, parseWhole } from "./format.mjs";
 
 /** @typedef {"received" | "shipped" | "adjusted" | "counted"} RecordKind */
 /**
@@ -32,6 +32,9 @@ export function reasonsFor(kind) {
 export function emptyForm(kind = "received") {
   return { kind, amount: "", reason: reasonsFor(kind)[0], direction: "remove", note: "", basis: null };
 }
+
+/** Empty, for the next entry of the same kind. @param {RecordForm} form @returns {RecordForm} */
+export const nextForm = ({ kind, reason, direction }) => ({ ...emptyForm(kind), reason, direction });
 
 /** No product has this version, so a count with it always has to be confirmed. */
 const NO_VERSION = 0;
@@ -128,7 +131,7 @@ export function buildRequest(form, { requestId }) {
   if (n === null) {
     return { ok: false, field: "amount", message: form.kind === "counted" ? "Enter the number counted (0 or more)." : `Enter a whole number from 1 to ${formatNumber(LIMITS.maxQuantity)}.` };
   }
-  const note = form.note.trim();
+  const note = cleanText(form.note);
   if (note.length > LIMITS.noteLength) return { ok: false, field: "note", message: `Keep the note to ${LIMITS.noteLength} characters.` };
   const extra = note ? { note } : {};
   if (form.kind === "counted") return { ok: true, body: { requestId, type: "adjusted", reason: "stocktake", countedLevel: n, version: form.basis?.version ?? NO_VERSION, ...extra } };

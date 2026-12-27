@@ -9,8 +9,8 @@ import { api, type ApiError } from "./api-client";
 import { LIMITS } from "./data.mjs";
 import { draftKeys, peekDraft, updateDraft, useDraft, useDraftChanges, writeDraft } from "./draft-store";
 import { categoryKey, NEW_CATEGORY_KEY, parseKey, readCategoryDraft, readNewCategory, type CategoryDraft, type FormProblem, type NewCategoryDraft } from "./drafts.mjs";
-import { formatNumber } from "./format.mjs";
-import { mayMoveFocus, Notice, NoticeButton } from "./form-problem";
+import { cleanText, formatNumber } from "./format.mjs";
+import { focusNotice, mayMoveFocus, Notice, NoticeButton } from "./form-problem";
 import { unansweredIn } from "./operations.mjs";
 import { Panel } from "./panel";
 import { submitDraft } from "./submit";
@@ -23,7 +23,8 @@ const problemOf = (error: ApiError) => {
   return error.fields?.name ?? error.message;
 };
 const say = (message: string): FormProblem => ({ kind: "form", message });
-const messageOf = (problem: FormProblem | null) => (problem && "message" in problem ? problem.message : null);
+/** Shown on the field. What needs a decision has a notice of its own. */
+const messageOf = (problem: FormProblem | null) => (problem?.kind === "form" ? problem.message : null);
 const LENGTH_PROBLEM = say(`Enter a name of 1–${LIMITS.categoryNameLength} characters.`);
 const RESET_SINCE = ", but the demo data has been reset since";
 const isValid = (name: string) => name.length > 0 && name.length <= LIMITS.categoryNameLength;
@@ -32,7 +33,7 @@ type RowProps = { category: CategoryView; dataSetId: string; onChanged: () => vo
 
 /**
  * One category, renamed in place. A stale rename is refused (409), with the
- * current name shown; saving again then means it. The typed name is a draft,
+ * current name shown, and then only "Use my name" replaces it. The typed name is a draft,
  * so closing the sheet doesn't lose it, and an answer changes it only while it
  * is still the one that was sent.
  */
@@ -41,7 +42,8 @@ function CategoryRow({ category, dataSetId, onChanged, isCurrent }: RowProps) {
   const draft = useDraft(key, readCategoryDraft);
   const saving = !!draft?.sending;
   const error = messageOf(draft?.problem ?? null);
-  const waiting = draft && !saving && !error ? unansweredIn(draft.unsettled, dataSetId) : null;
+  const renamed = draft?.problem?.kind === "renamed" ? draft.problem : null;
+  const waiting = draft && !saving && !draft.problem ? unansweredIn(draft.unsettled, dataSetId) : null;
   const mounted = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -71,21 +73,23 @@ function CategoryRow({ category, dataSetId, onChanged, isCurrent }: RowProps) {
     if (focus) renameRef.current?.focus();
   };
 
-  async function save(event: React.FormEvent) {
-    event.preventDefault();
+  /** `over`: the version whose name the user has chosen to replace. */
+  async function save(over?: number) {
     const now = peekDraft(key, readCategoryDraft);
     if (!now || now.sending) return;
-    const name = now.text.trim();
+    const name = cleanText(now.text);
+    // Not edited: nothing is sent, and nothing is said to be renamed.
+    if (over === undefined && name === now.name && name === category.name && now.unsettled.length === 0) return stop();
     if (!isValid(name)) {
       writeDraft(key, { ...now, problem: LENGTH_PROBLEM });
       inputRef.current?.focus();
       return;
     }
     const what = { content: JSON.stringify({ name }), label: name, input: name, dataSetId };
-    const { result, mine, unknown } = await submitDraft(key, readCategoryDraft, now, what, (requestIds) => api.renameCategory(category.id, { name, version: now.version, ...requestIds, dataSetId }), { edit: true });
+    const { result, mine, unknown } = await submitDraft(key, readCategoryDraft, now, what, (requestIds) => api.renameCategory(category.id, { name, version: over ?? now.version, ...requestIds, dataSetId }), { edit: true });
     if (result.ok) {
       if (mine) stop();
-      toast(`Renamed to ${name}${result.data.name !== name ? `, but someone has renamed it ${result.data.name} since` : !isCurrent(dataSetId) ? RESET_SINCE : mine ? "" : " before you cancelled"}.`);
+      toast(`Renamed to ${name}${result.data.replayed && result.data.name !== name ? `, but someone has renamed it ${result.data.name} since` : !isCurrent(dataSetId) ? RESET_SINCE : mine ? "" : " before you cancelled"}.`);
       onChanged();
       return;
     }
@@ -95,7 +99,7 @@ function CategoryRow({ category, dataSetId, onChanged, isCurrent }: RowProps) {
       updateDraft(key, readCategoryDraft, (d) => ({
         ...d,
         ...(conflict
-          ? { name: conflict.name, version: conflict.version, problem: say(`It is now called ${conflict.name}. Save again to use your name.`) }
+          ? { problem: { kind: "renamed", message: `It is now called ${conflict.name}.`, name: conflict.name, version: conflict.version } }
           : { problem: say(unknown ? `${refused.message} It may have been saved; press Save again to check.` : problemOf(refused)) }),
       }));
     }
@@ -122,7 +126,16 @@ function CategoryRow({ category, dataSetId, onChanged, isCurrent }: RowProps) {
   }
   return (
     <li className="border-b py-3">
-      <form ref={formRef} onSubmit={save} noValidate className="flex flex-col gap-2">
+      <form
+        ref={formRef}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (renamed) focusNotice(`${ids}-renamed`);
+          else void save();
+        }}
+        noValidate
+        className="flex flex-col gap-2"
+      >
         <Label htmlFor={`${ids}-name`} className="sr-only">
           New name for {category.name}
         </Label>
@@ -152,6 +165,21 @@ function CategoryRow({ category, dataSetId, onChanged, isCurrent }: RowProps) {
             {error}
           </p>
         )}
+        {renamed && (
+          <Notice role="alert" id={`${ids}-renamed`} message={renamed.message}>
+            <NoticeButton
+              onClick={() => {
+                inputRef.current?.focus();
+                void save(renamed.version);
+              }}
+            >
+              Use my name
+            </NoticeButton>
+            <NoticeButton quiet onClick={stop}>
+              Keep {renamed.name}
+            </NoticeButton>
+          </Notice>
+        )}
         {waiting && <p className="text-sm">No answer came for {waiting.label}. It may have been saved; press Save to check.</p>}
       </form>
     </li>
@@ -165,7 +193,7 @@ function LeftoverNames({ dataSetId, onDiscarded }: { dataSetId: string; onDiscar
     const parts = parseKey(key);
     if (parts?.kind !== "category" || parts.dataSetId === dataSetId) return null;
     const draft = peekDraft(key, readCategoryDraft);
-    if (!draft || draft.text === draft.name) return null;
+    if (!draft || cleanText(draft.text) === draft.name) return null;
     return (
       <Notice key={key} role="note" message={`Not saved before the demo data was reset: renaming ${draft.name} to ${draft.text}.`}>
         <NoticeButton
@@ -192,7 +220,8 @@ export function CategoriesSheet({ open, categories, dataSetId, onClose, onChange
   const { text } = draft;
   const saving = !!draft.sending;
   const error = messageOf(draft.problem);
-  const waiting = !saving && !error ? unansweredIn(draft.unsettled, dataSetId) : null;
+  const already = draft.problem?.kind === "already" ? draft.problem : null;
+  const waiting = !saving && !draft.problem ? unansweredIn(draft.unsettled, dataSetId) : null;
   const formRef = useRef<HTMLFormElement>(null);
   const newRef = useRef<HTMLInputElement>(null);
   const ids = useId();
@@ -200,14 +229,14 @@ export function CategoriesSheet({ open, categories, dataSetId, onClose, onChange
 
   const type = (text: string) => {
     const now = peekDraft(NEW_CATEGORY_KEY, readNewCategory) ?? NEW;
-    if (!now.sending) writeDraft(NEW_CATEGORY_KEY, { ...now, text, problem: null });
+    // What was already added stays said while there is a name it is about.
+    if (!now.sending) writeDraft(NEW_CATEGORY_KEY, { ...now, text, problem: now.problem?.kind === "already" && text.trim() !== "" ? now.problem : null });
   };
 
-  async function add(event: React.FormEvent) {
-    event.preventDefault();
+  async function add() {
     const now = peekDraft(NEW_CATEGORY_KEY, readNewCategory) ?? NEW;
     if (now.sending) return;
-    const name = now.text.trim();
+    const name = cleanText(now.text);
     if (!isValid(name)) {
       writeDraft(NEW_CATEGORY_KEY, { ...now, problem: LENGTH_PROBLEM });
       newRef.current?.focus();
@@ -223,13 +252,10 @@ export function CategoriesSheet({ open, categories, dataSetId, onClose, onChange
     } else {
       const { error: refused } = result;
       change({
-        problem: say(
+        problem:
           refused.code === "already_recorded"
-            ? `${refused.message} Press Add again to add this one too.`
-            : unknown
-              ? `${refused.message} It may have been added; press Add again to check.`
-              : problemOf(refused),
-        ),
+            ? { kind: "already", message: `${refused.message} ${name} isn't added.`, again: null }
+            : say(unknown ? `${refused.message} It may have been added; press Add again to check.` : problemOf(refused)),
       });
       if (!newRef.current) toast(`${unknown ? "No answer for" : "Not added:"} ${name}.${mine ? " The name you typed is kept." : ""}`);
       if (refused.code === "already_recorded" || refused.code === "data_reset") onChanged();
@@ -245,7 +271,17 @@ export function CategoriesSheet({ open, categories, dataSetId, onClose, onChange
           <CategoryRow key={`${dataSetId}:${c.id}`} category={c} dataSetId={dataSetId} onChanged={onChanged} isCurrent={isCurrent} />
         ))}
       </ul>
-      <form ref={formRef} onSubmit={add} noValidate className="flex flex-col gap-1.5">
+      <form
+        ref={formRef}
+        onSubmit={(event) => {
+          event.preventDefault();
+          // Once an earlier one is known to be added, only the notice's own button adds another.
+          if (already) focusNotice(`${ids}-already`);
+          else void add();
+        }}
+        noValidate
+        className="flex flex-col gap-1.5"
+      >
         <Label htmlFor={`${ids}-new`}>New category</Label>
         <div className="flex gap-2">
           <Input
@@ -267,6 +303,27 @@ export function CategoriesSheet({ open, categories, dataSetId, onClose, onChange
           <p id={`${ids}-new-error`} className="text-sm text-destructive">
             {error}
           </p>
+        )}
+        {already && (
+          <Notice role="alert" id={`${ids}-already`} message={already.message}>
+            <NoticeButton
+              onClick={() => {
+                newRef.current?.focus();
+                void add();
+              }}
+            >
+              Add this too
+            </NoticeButton>
+            <NoticeButton
+              quiet
+              onClick={() => {
+                newRef.current?.focus();
+                type("");
+              }}
+            >
+              Discard it
+            </NoticeButton>
+          </Notice>
         )}
         {waiting && (
           <Notice role="note" message={`No answer came for ${waiting.label}. It may have been added.${text ? " Add checks that first." : ""}`}>

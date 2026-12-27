@@ -26,10 +26,19 @@ export function mayMoveFocus(form: HTMLElement | null) {
 /**
  * Focus for when the pressed button is about to go: the open form's first field,
  * or the sheet's Close. Call it before the button goes, or the dialog takes focus.
+ * Only where Enter in that field has nothing to send: else use focusHeading.
  */
 export function focusSheet() {
   const find = (selector: string) => document.querySelector<HTMLElement>(`[role=dialog] ${selector}`);
   (find("[data-record-amount]") ?? find("form input") ?? find("button"))?.focus();
+}
+
+/**
+ * For a button that fills in an entry or confirms it: to the form's heading,
+ * where a second Enter does nothing. Recording it takes a press of its own.
+ */
+export function focusHeading() {
+  document.querySelector<HTMLElement>("[role=dialog] [data-form-heading]")?.focus();
 }
 
 /** For a message's ref: on a phone it can appear below the sheet's edge, unseen. */
