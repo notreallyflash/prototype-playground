@@ -9,8 +9,9 @@ import { cn } from "@/lib/utils";
 import { api, type Recorded } from "./api-client";
 import { LIMITS, REASON_LABELS } from "./data.mjs";
 import { peekDraft, updateDraft, useDraft, writeDraft } from "./draft-store";
-import { describeEntry, isRecordTyped, readRecordDraft, recordKey, type FormProblem, type Missed, type RecordDraft } from "./drafts.mjs";
+import { describeEntry, isRecordTyped, readRecordDraft, recordKey, type FormProblem, type RecordDraft } from "./drafts.mjs";
 import { focusHeading, focusNotice, mayMoveFocus, Notice, NoticeButton, reveal, SignInLink } from "./form-problem";
+import { MissedEntries } from "./missed";
 import { unansweredIn } from "./operations.mjs";
 import { amountOf, buildRequest, confirmationOf, contentOf, emptyForm, isStaleCount, KIND_LABELS, nextForm, previewOf, reasonsFor, rebaseCount, RECORD_KINDS, staleCountText, withBasis, type RecordForm as Form, type RecordKind } from "./record.mjs";
 import { submitDraft } from "./submit";
@@ -127,8 +128,9 @@ export function RecordForm({ product, dataSetId, onRecorded, onStale, isCurrent 
         form: nextForm(form),
         kept: false,
         problem: replayed && !gone ? { kind: "already", message: `Already recorded: ${said}`, again: form } : null,
+        // The reset took everything, recorded or not.
+        ...(gone ? { missed: [] } : {}),
       });
-      if (!gone) change({ missed: [...read().missed, ...unrecorded.map(({ label, input }) => ({ label, input }))] });
       if (gone) toast(`${describeEntry(form)} was recorded for ${recorded.name}, but the demo data has been reset since.`);
       else if (!replayed || !here) toast(`${replayed ? "Already recorded: " : ""}${said}${missing && !here ? ` Not recorded: ${missing}.` : ""}`);
       onRecorded(result.data, dataSetId);
@@ -166,8 +168,7 @@ export function RecordForm({ product, dataSetId, onRecorded, onStale, isCurrent 
     focusNotice(`${ids}-stale`);
   };
 
-  /** An entry that was never recorded has been put back, or let go. */
-  const settleMissed = (entry: Missed, next: Partial<RecordDraft> = {}) => patch({ ...next, missed: read().missed.filter((m) => m !== entry) });
+  const without = (id: string) => read().missed.filter((m) => m.id !== id);
 
   const amountError = fieldError("amount");
   const noteError = fieldError("note");
@@ -325,7 +326,7 @@ export function RecordForm({ product, dataSetId, onRecorded, onStale, isCurrent 
         <Notice role="alert" message={problem.message}>
           <NoticeButton
             onClick={async () => {
-              amountRef.current?.focus();
+              focusHeading();
               // Only this warning goes, and only once the latest level is shown.
               if (await onStale()) updateDraft(key, readRecordDraft, (d) => (d.problem === problem ? { ...d, problem: null } : d));
             }}
@@ -338,8 +339,8 @@ export function RecordForm({ product, dataSetId, onRecorded, onStale, isCurrent 
         <Notice role="alert" message={`${problem.message} What you typed is kept.`}>
           <NoticeButton
             onClick={() => {
-              // This form stays, now for the current data, so its field can hold focus.
-              amountRef.current?.focus();
+              // This form stays, now for the current data, so its heading can hold focus.
+              focusHeading();
               void onStale();
             }}
           >
@@ -364,29 +365,12 @@ export function RecordForm({ product, dataSetId, onRecorded, onStale, isCurrent 
           </NoticeButton>
         </Notice>
       )}
-      {missed.map((entry, i) => (
-        <Notice key={i} role="alert" message={`Not recorded: ${entry.label}. It won't be counted now.`}>
-          {!typed && !saving && problem?.kind !== "already" && (
-            <NoticeButton
-              onClick={() => {
-                focusHeading();
-                settleMissed(entry, { form: entry.input, problem: null });
-              }}
-            >
-              Put it back
-            </NoticeButton>
-          )}
-          <NoticeButton
-            quiet
-            onClick={() => {
-              focusHeading();
-              settleMissed(entry);
-            }}
-          >
-            Dismiss
-          </NoticeButton>
-        </Notice>
-      ))}
+      <MissedEntries
+        entries={missed}
+        said="recorded"
+        onPutBack={!typed && !saving && problem?.kind !== "already" ? (entry) => patch({ form: entry.input, problem: null, missed: without(entry.id) }) : undefined}
+        onDismiss={(entry) => patch({ missed: without(entry.id) })}
+      />
       {waiting && same && (
         <p ref={reveal} role="alert" className="text-sm text-destructive">
           No answer came last time. {UNANSWERED}
@@ -397,8 +381,8 @@ export function RecordForm({ product, dataSetId, onRecorded, onStale, isCurrent 
           {!typed && (
             <NoticeButton
               onClick={() => {
+                focusHeading();
                 patch({ form: waiting.input });
-                amountRef.current?.focus();
               }}
             >
               Put it back

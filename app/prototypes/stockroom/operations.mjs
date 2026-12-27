@@ -16,8 +16,9 @@ import { isFinal, isUnanswered } from "./outcome.mjs";
 
 /**
  * @template I
- * @typedef {{ id: string, content: string, label: string, input: I, dataSetId: string }} Operation
- * content: what is sent, as JSON; label and input: to show it and put it back
+ * @typedef {{ id: string, content: string, label: string, input: I, dataSetId: string, version?: number }} Operation
+ * content: what is sent, as JSON; label and input: to show it and put it back;
+ * version: the one an edit was last sent for, as it can't be saved over a later one
  */
 /**
  * @template I
@@ -28,7 +29,7 @@ import { isFinal, isUnanswered } from "./outcome.mjs";
  * The next attempt, given what is still unsettled.
  * @template I
  * @param {readonly Operation<I>[]} unsettled
- * @param {{ content: string, label: string, input: I, dataSetId: string }} what
+ * @param {{ content: string, label: string, input: I, dataSetId: string, version?: number }} what
  * @param {() => string} newId
  * @param {{ edit?: boolean }} [options]
  * @returns {Attempt<I>}
@@ -37,7 +38,7 @@ export function attemptFor(unsettled, what, newId, { edit = false } = {}) {
   // A reset forgets every request, and refuses the ones made before it.
   const open = unsettled.filter((o) => o.dataSetId === what.dataSetId);
   const earlier = (edit ? open.slice(-1) : open).find((o) => o.content === what.content);
-  const operation = earlier ?? { id: newId(), ...what };
+  const operation = earlier ? { ...earlier, ...what } : { id: newId(), ...what };
   const others = open.filter((o) => o !== earlier);
   return { operation, retry: earlier !== undefined, replaces: others.slice(-LIMITS.maxReplaces).map((o) => o.id), unsettled: [...others, operation] };
 }
@@ -48,12 +49,17 @@ export function attemptFor(unsettled, what, newId, { edit = false } = {}) {
  * @param {readonly Operation<I>[]} unsettled
  * @param {Attempt<I>} attempt
  * @param {{ status: number, code: string } | null} error  null when it was saved
- * @param {{ edit?: boolean }} [options]
+ * @param {{ edit?: boolean, recorded?: readonly string[] }} [options]
+ *   recorded: the ids the server said were recorded, the one its answer is about first
  * @returns {Operation<I>[]}
  */
-export function settle(unsettled, { operation, retry, replaces }, error, { edit = false } = {}) {
+export function settle(unsettled, { operation, retry, replaces }, error, { edit = false, recorded = [] } = {}) {
   const without = (/** @type {readonly string[]} */ ids) => unsettled.filter((o) => !ids.includes(o.id));
-  if (error === null || error.code === "already_recorded" || error.code === "data_reset") return without([operation.id, ...replaces]);
+  if (error === null || error.code === "already_recorded" || error.code === "data_reset") {
+    // Another one that was recorded as well hasn't been told to the user yet: it waits for its turn.
+    const untold = edit ? [] : recorded.slice(1);
+    return without([operation.id, ...replaces].filter((id) => !untold.includes(id)));
+  }
   if (isUnanswered(error)) return [...unsettled];
   // Turned away before it reached the data (signed out, say): an earlier try is as unknown as it was.
   if (retry && !isFinal(error)) return [...unsettled];
@@ -69,10 +75,13 @@ export function settle(unsettled, { operation, retry, replaces }, error, { edit 
 export const unansweredIn = (unsettled, dataSetId) => unsettled.filter((o) => o.dataSetId === dataSetId).at(-1) ?? null;
 
 /**
- * Once an attempt is saved: the unanswered ones it replaced, now known never to
- * have been. Nobody else can tell the user that.
+ * Once the server has said what became of an attempt: the unanswered ones it
+ * replaced that were never saved and, from now on, never will be. That goes for
+ * an attempt that was saved, and as much for one refused because an earlier one
+ * had been. Nobody else can tell the user.
  * @template I
  * @param {Attempt<I>} attempt
+ * @param {readonly string[]} [recorded]  the ids the server said were recorded
  * @returns {Operation<I>[]}
  */
-export const unrecordedAfter = ({ unsettled, replaces }) => unsettled.filter((o) => replaces.includes(o.id));
+export const unrecordedAfter = ({ unsettled, replaces }, recorded = []) => unsettled.filter((o) => replaces.includes(o.id) && !recorded.includes(o.id));

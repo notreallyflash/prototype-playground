@@ -5,6 +5,7 @@ import type { ReactNode, RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { useMediaQuery } from "./use-media-query";
+import { usePressGuard } from "./use-press-guard";
 
 type PanelProps = {
   open: boolean;
@@ -24,19 +25,21 @@ type PanelProps = {
  */
 export function Panel({ open, onClose, title, description, returnFocus, busy, children }: PanelProps) {
   const wide = useMediaQuery("(min-width: 1024px)");
+  const guard = usePressGuard();
   return (
     <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
       <SheetContent
         side={wide ? "right" : "bottom"}
         showCloseButton={false}
         finalFocus={returnFocus}
+        {...guard}
         // Held down, Enter repeats: it presses once, not again on whatever has focus next.
         onKeyDownCapture={(event) => event.key === "Enter" && event.repeat && event.preventDefault()}
         className={wide ? "w-full gap-0 motion-reduce:transition-none sm:max-w-md" : "max-h-[90dvh] gap-0 rounded-t-2xl motion-reduce:transition-none"}
       >
         <div className="flex items-start justify-between gap-2 border-b py-2 pr-2 pl-4">
           <div className="flex min-w-0 flex-col gap-1 py-2">
-            <SheetTitle className="font-display text-xl leading-tight font-[650] [overflow-wrap:anywhere]">{title}</SheetTitle>
+            <SheetTitle tabIndex={-1} data-sheet-title className="font-display text-xl leading-tight font-[650] [overflow-wrap:anywhere]">{title}</SheetTitle>
             {description !== undefined && <SheetDescription className="annotation">{description}</SheetDescription>}
           </div>
           <SheetClose render={<Button variant="ghost" size="icon" className="size-11 shrink-0" />}>

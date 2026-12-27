@@ -10,7 +10,8 @@ import { LIMITS } from "./data.mjs";
 import { draftKeys, peekDraft, updateDraft, useDraft, useDraftChanges, writeDraft } from "./draft-store";
 import { categoryKey, NEW_CATEGORY_KEY, parseKey, readCategoryDraft, readNewCategory, type CategoryDraft, type FormProblem, type NewCategoryDraft } from "./drafts.mjs";
 import { cleanText, formatNumber } from "./format.mjs";
-import { focusNotice, mayMoveFocus, Notice, NoticeButton } from "./form-problem";
+import { focusHeading, focusNotice, mayMoveFocus, Notice, NoticeButton, reveal } from "./form-problem";
+import { MissedEntries } from "./missed";
 import { unansweredIn } from "./operations.mjs";
 import { Panel } from "./panel";
 import { submitDraft } from "./submit";
@@ -29,7 +30,7 @@ const LENGTH_PROBLEM = say(`Enter a name of 1–${LIMITS.categoryNameLength} cha
 const RESET_SINCE = ", but the demo data has been reset since";
 const isValid = (name: string) => name.length > 0 && name.length <= LIMITS.categoryNameLength;
 
-type RowProps = { category: CategoryView; dataSetId: string; onChanged: () => void; isCurrent: (dataSetId: string) => boolean };
+type RowProps = { category: CategoryView; dataSetId: string; onChanged: (saved?: CategoryView) => void; isCurrent: (dataSetId: string) => boolean };
 
 /**
  * One category, renamed in place. A stale rename is refused (409), with the
@@ -60,6 +61,11 @@ function CategoryRow({ category, dataSetId, onChanged, isCurrent }: RowProps) {
     };
   }, [key]);
 
+  // Their new name can move the row in the list: keep the question in view.
+  useEffect(() => {
+    if (renamed && mayMoveFocus(formRef.current)) reveal(document.getElementById(`${ids}-renamed`));
+  }, [renamed, category, ids]);
+
   /** Unedited. A rename sent without an answer is remembered, whether the form is open or not. */
   const fresh = (editing: boolean): CategoryDraft => ({ text: category.name, name: category.name, version: category.version, editing, unsettled: peekDraft(key, readCategoryDraft)?.unsettled ?? [], sending: null, problem: null });
   const start = () => {
@@ -73,13 +79,21 @@ function CategoryRow({ category, dataSetId, onChanged, isCurrent }: RowProps) {
     if (focus) renameRef.current?.focus();
   };
 
+  const cancel = () => {
+    const now = peekDraft(key, readCategoryDraft);
+    // It can't be called back, so the user has to know. One still being sent says so when it is answered.
+    const open = now && !now.sending ? unansweredIn(now.unsettled, dataSetId) : null;
+    if (open) toast(`No answer came for ${open.label}. It may still have been saved.`);
+    stop();
+  };
+
   /** `over`: the version whose name the user has chosen to replace. */
   async function save(over?: number) {
     const now = peekDraft(key, readCategoryDraft);
     if (!now || now.sending) return;
     const name = cleanText(now.text);
     // Not edited: nothing is sent, and nothing is said to be renamed.
-    if (over === undefined && name === now.name && name === category.name && now.unsettled.length === 0) return stop();
+    if (over === undefined && name === now.name && now.unsettled.length === 0) return stop();
     if (!isValid(name)) {
       writeDraft(key, { ...now, problem: LENGTH_PROBLEM });
       inputRef.current?.focus();
@@ -90,7 +104,8 @@ function CategoryRow({ category, dataSetId, onChanged, isCurrent }: RowProps) {
     if (result.ok) {
       if (mine) stop();
       toast(`Renamed to ${name}${result.data.replayed && result.data.name !== name ? `, but someone has renamed it ${result.data.name} since` : !isCurrent(dataSetId) ? RESET_SINCE : mine ? "" : " before you cancelled"}.`);
-      onChanged();
+      // Shown at once: opened again before the list has loaded, it would start from the old name.
+      onChanged(isCurrent(dataSetId) ? result.data : undefined);
       return;
     }
     const { error: refused } = result;
@@ -156,7 +171,7 @@ function CategoryRow({ category, dataSetId, onChanged, isCurrent }: RowProps) {
           <Button type="submit" className="h-11 rounded-xl" disabled={saving} focusableWhenDisabled>
             {saving ? "Saving…" : "Save"}
           </Button>
-          <Button type="button" variant="ghost" className="h-11 rounded-xl" onClick={stop}>
+          <Button type="button" variant="ghost" className="h-11 rounded-xl" onClick={cancel}>
             Cancel
           </Button>
         </div>
@@ -187,7 +202,7 @@ function CategoryRow({ category, dataSetId, onChanged, isCurrent }: RowProps) {
 }
 
 /** Names typed before the demo data was reset: the category may be another one now, so they are only shown. */
-function LeftoverNames({ dataSetId, onDiscarded }: { dataSetId: string; onDiscarded: () => void }) {
+function LeftoverNames({ dataSetId }: { dataSetId: string }) {
   useDraftChanges();
   return draftKeys().map((key) => {
     const parts = parseKey(key);
@@ -199,8 +214,8 @@ function LeftoverNames({ dataSetId, onDiscarded }: { dataSetId: string; onDiscar
         <NoticeButton
           quiet
           onClick={() => {
+            focusHeading();
             writeDraft(key, null);
-            onDiscarded();
           }}
         >
           Discard
@@ -212,7 +227,7 @@ function LeftoverNames({ dataSetId, onDiscarded }: { dataSetId: string; onDiscar
 
 type CategoriesSheetProps = Pick<RowProps, "dataSetId" | "onChanged" | "isCurrent"> & { open: boolean; categories: CategoryView[]; onClose: () => void };
 
-const NEW: NewCategoryDraft = { text: "", unsettled: [], sending: null, problem: null };
+const NEW: NewCategoryDraft = { text: "", unsettled: [], missed: [], sending: null, problem: null };
 
 /** Categories (W6): each with its product count, renamed in place, and Add. No deleting in v1. */
 export function CategoriesSheet({ open, categories, dataSetId, onClose, onChanged, isCurrent }: CategoriesSheetProps) {
@@ -227,6 +242,13 @@ export function CategoriesSheet({ open, categories, dataSetId, onClose, onChange
   const ids = useId();
   const toast = useToast();
 
+  // The one that was added joins the list, which pushes this down after it came into view.
+  const asks = already !== null;
+  useEffect(() => {
+    if (asks && mayMoveFocus(formRef.current)) reveal(formRef.current);
+  }, [asks, categories]);
+
+  const missedWithout = (id: string) => (peekDraft(NEW_CATEGORY_KEY, readNewCategory) ?? NEW).missed.filter((m) => m.id !== id);
   const type = (text: string) => {
     const now = peekDraft(NEW_CATEGORY_KEY, readNewCategory) ?? NEW;
     // What was already added stays said while there is a name it is about.
@@ -265,7 +287,7 @@ export function CategoriesSheet({ open, categories, dataSetId, onClose, onChange
 
   return (
     <Panel open={open} onClose={onClose} title="Categories" description={`${formatNumber(categories.length)} categories`}>
-      <LeftoverNames dataSetId={dataSetId} onDiscarded={() => newRef.current?.focus()} />
+      <LeftoverNames dataSetId={dataSetId} />
       <ul aria-label="Categories">
         {categories.map((c) => (
           <CategoryRow key={`${dataSetId}:${c.id}`} category={c} dataSetId={dataSetId} onChanged={onChanged} isCurrent={isCurrent} />
@@ -325,13 +347,30 @@ export function CategoriesSheet({ open, categories, dataSetId, onClose, onChange
             </NoticeButton>
           </Notice>
         )}
+        <MissedEntries
+          entries={draft.missed}
+          said="added"
+          onPutBack={
+            !text && !saving
+              ? (entry) => {
+                  const missed = missedWithout(entry.id);
+                  type(entry.input);
+                  updateDraft(NEW_CATEGORY_KEY, readNewCategory, (d) => ({ ...d, missed }));
+                }
+              : undefined
+          }
+          onDismiss={(entry) => {
+            const missed = missedWithout(entry.id);
+            updateDraft(NEW_CATEGORY_KEY, readNewCategory, (d) => ({ ...d, missed }));
+          }}
+        />
         {waiting && (
           <Notice role="note" message={`No answer came for ${waiting.label}. It may have been added.${text ? " Add checks that first." : ""}`}>
             {!text && (
               <NoticeButton
                 onClick={() => {
+                  focusHeading();
                   type(waiting.input);
-                  newRef.current?.focus();
                 }}
               >
                 Put it back

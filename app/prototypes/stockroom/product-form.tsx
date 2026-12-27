@@ -7,9 +7,10 @@ import { Label } from "@/components/ui/label";
 import { api, type ApiError, type ProductFields } from "./api-client";
 import { LIMITS, SKU_PATTERN, UNITS } from "./data.mjs";
 import { peekDraft, updateDraft, useDraft, writeDraft } from "./draft-store";
-import { isOwnSave, isProductChanged, PRODUCT_FIELDS as ORDER, PRODUCT_LABELS, readProductDraft, rebase, sameValue, type FormProblem, type ProductDraft, type ProductValues } from "./drafts.mjs";
+import { isOwnSave, isProductChanged, PRODUCT_FIELDS as ORDER, PRODUCT_LABELS, readProductDraft, rebase, sameValue, type FormProblem, type Missed, type ProductDraft, type ProductValues } from "./drafts.mjs";
 import { cleanSku, cleanText, parsePounds, parseWhole, penceToInput, unitLabel } from "./format.mjs";
-import { focusNotice, mayMoveFocus, Notice, NoticeButton, reveal, SignInLink } from "./form-problem";
+import { focusHeading, focusNotice, mayMoveFocus, Notice, NoticeButton, reveal, SignInLink } from "./form-problem";
+import { MissedEntries } from "./missed";
 import { unansweredIn } from "./operations.mjs";
 import { submitDraft } from "./submit";
 import { useToast } from "./toast";
@@ -102,6 +103,7 @@ function newProductDraft(product: ProductView | null, categories: CategoryView[]
     dataSetId,
     sent: [],
     unsettled: [],
+    missed: [],
     sending: null,
     problem: null,
     kept: false,
@@ -163,7 +165,7 @@ export function ProductForm({ product, categories, dataSetId, draftKey, onSaved,
       mounted.current = false;
       updateDraft(draftKey, readProductDraft, (d) => {
         const kept = isProductChanged(d);
-        return kept || d.sending || d.unsettled.length > 0 ? { ...d, kept } : null;
+        return kept || d.sending || d.unsettled.length > 0 || d.missed.length > 0 ? { ...d, kept } : null;
       });
     };
   }, [creating, draftKey, ids]);
@@ -191,16 +193,26 @@ export function ProductForm({ product, categories, dataSetId, draftKey, onSaved,
     const first = ORDER.find((f) => fields[f]);
     if (first) document.getElementById(`${ids}-${first}`)?.focus();
   };
-  /** An empty form. What was sent without an answer is remembered beside it, not forgotten. */
+  /** An empty form. What was sent without an answer, or never saved, is remembered beside it, not forgotten. */
   const empty = () => {
-    const { unsettled } = read();
-    writeDraft(draftKey, unsettled.length > 0 ? { ...newProductDraft(product, categories, dataSetId), unsettled } : null);
+    const { unsettled, missed } = read();
+    writeDraft(draftKey, unsettled.length > 0 || missed.length > 0 ? { ...newProductDraft(product, categories, dataSetId), unsettled, missed } : null);
   };
+  /** Fills in one sent earlier. After a reset its category's id may be another category's. */
+  const putBack = (entry: Missed<Values>, missed: Missed<Values>[]) => {
+    const categoryId = entry.dataSetId === dataSetId ? entry.input.categoryId : "";
+    patch({ values: { ...entry.input, categoryId }, categoryName: categories.find((c) => c.id === categoryId)?.name ?? "", problem: null, missed });
+  };
+  const without = (id: string) => read().missed.filter((m) => m.id !== id);
   const clear = () => {
     empty();
     document.getElementById(`${ids}-name`)?.focus();
   };
   const cancel = () => {
+    const now = read();
+    // It can't be called back, so the user has to know. One still being sent says so when it is answered.
+    const open = now.sending ? null : unansweredIn(now.unsettled, dataSetId);
+    if (open) toast(`No answer came for ${open.label}. It may still have been ${creating ? "added" : "saved"}.`);
     empty();
     onClose();
   };
@@ -238,7 +250,7 @@ export function ProductForm({ product, categories, dataSetId, draftKey, onSaved,
       const what = { content: contentOf(now.values, true) ?? "", label: `${fields.name} (${fields.sku})`, input: now.values, dataSetId };
       const { result, mine, unknown, unrecorded } = await submitDraft(draftKey, readProductDraft, now, what, (ids) => api.createProduct({ ...fields, ...opening, ...ids, dataSetId }));
       if (!result.ok) return refuse(result.error, fields.name, mine, unknown);
-      if (mine) updateDraft(draftKey, readProductDraft, () => null);
+      if (mine) empty();
       return onSaved(result.data, { mine, replayed: !!result.data.replayed, dataSetId, unrecorded: unrecorded.map((o) => o.label) });
     }
 
@@ -247,7 +259,7 @@ export function ProductForm({ product, categories, dataSetId, draftKey, onSaved,
     const values = initialValues(fields, categories);
     const what = { content: contentOf(now.values, false) ?? "", label: fields.name, input: values, dataSetId };
     const attempt = (draft: ProductDraft, version: number) =>
-      submitDraft(draftKey, readProductDraft, { ...draft, sent: [...now.sent, values] }, what, (ids) => api.updateProduct(product.id, { ...fields, version, ...ids, dataSetId }), { edit: true });
+      submitDraft(draftKey, readProductDraft, { ...draft, sent: [...now.sent, values] }, { ...what, version }, (ids) => api.updateProduct(product.id, { ...fields, version, ...ids, dataSetId }), { edit: true });
     let answer = await attempt(now, now.version);
     const conflict = !answer.result.ok && answer.result.error.code === "version_conflict" ? answer.result.error.current : undefined;
     const own = answer.mine && conflict && isOwnSave(now, initialValues(conflict, categories)) ? peekDraft(draftKey, readProductDraft) : null;
@@ -422,12 +434,25 @@ export function ProductForm({ product, categories, dataSetId, draftKey, onSaved,
       )}
       {problem?.kind === "already" && (
         <Notice role="alert" id={`${ids}-already`} message={problem.message}>
-          <NoticeButton onClick={() => void send()}>Add this too</NoticeButton>
+          <NoticeButton
+            onClick={() => {
+              saveRef.current?.focus();
+              void send();
+            }}
+          >
+            Add this too
+          </NoticeButton>
           <NoticeButton quiet onClick={clear}>
             Discard it
           </NoticeButton>
         </Notice>
       )}
+      <MissedEntries
+        entries={draft.missed}
+        said="added"
+        onPutBack={!typed && !saving && problem?.kind !== "already" ? (entry) => putBack(entry, without(entry.id)) : undefined}
+        onDismiss={(entry) => patch({ missed: without(entry.id) })}
+      />
       {waiting && same && (
         <p ref={reveal} role="alert" className="text-sm text-destructive">
           No answer came last time. {unansweredText(creating)}
@@ -438,8 +463,8 @@ export function ProductForm({ product, categories, dataSetId, draftKey, onSaved,
           {!typed && creating && (
             <NoticeButton
               onClick={() => {
-                patch({ values: waiting.input, categoryName: categories.find((c) => c.id === waiting.input.categoryId)?.name ?? "" });
-                document.getElementById(`${ids}-name`)?.focus();
+                focusHeading();
+                putBack(waiting, draft.missed);
               }}
             >
               Put it back

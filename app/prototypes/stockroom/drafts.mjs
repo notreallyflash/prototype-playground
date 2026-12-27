@@ -88,9 +88,12 @@ export function rebase(draft, latest, version) {
     for (const f of PRODUCT_FIELDS) if (!sameValue(f, s[f], base[f])) next[f] = s[f];
     return next;
   });
-  // In place already: a copy still on its way carries an older version, so it changes nothing.
   const settled = [...seen, ...unsettled.map((o) => o.input)].some((s) => PRODUCT_FIELDS.every((f) => sameValue(f, s[f], latest[f])));
-  return { draft: { ...draft, values: merged, base: latest, version, sent: settled ? [] : seen, unsettled: settled ? [] : unsettled }, clashes };
+  if (!settled) return { draft: { ...draft, values: merged, base: latest, version, sent: seen, unsettled }, clashes };
+  // One is in place, and a copy of any sent for an older version can change nothing
+  // now. One sent for this very version still can: it stays in doubt.
+  const live = unsettled.filter((o) => o.version !== undefined && o.version >= version);
+  return { draft: { ...draft, values: merged, base: latest, version, sent: live.map((o) => o.input), unsettled: live }, clashes };
 }
 
 /**
@@ -164,7 +167,8 @@ function readOperations(raw, readInput) {
   return raw.flatMap((o) => {
     const input = isObject(o) ? readInput(o.input) : null;
     if (!isObject(o) || input === null || !str(o.id) || !str(o.content)) return [];
-    return [{ id: str(o.id), content: str(o.content), label: str(o.label), input, dataSetId: str(o.dataSetId) }];
+    const version = Number.isInteger(o.version) ? { version: /** @type {number} */ (o.version) } : {};
+    return [{ id: str(o.id), content: str(o.content), label: str(o.label), input, dataSetId: str(o.dataSetId), ...version }];
   });
 }
 
@@ -181,12 +185,17 @@ function readOutcome(raw) {
   return raw.kind === "clash" && fields.length > 0 ? { kind: "clash", message: str(raw.message), fields } : null;
 }
 
-/** @param {unknown} raw @returns {Missed[]} */
-function readMissed(raw) {
+/**
+ * @template I
+ * @param {unknown} raw
+ * @param {(raw: unknown) => I | null} readInput
+ * @returns {Missed<I>[]}
+ */
+function readMissed(raw, readInput) {
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((m) => {
-    const input = isObject(m) ? readForm(m.input) : null;
-    return isObject(m) && input && str(m.label) ? [{ label: str(m.label), input }] : [];
+    const input = isObject(m) ? readInput(m.input) : null;
+    return isObject(m) && input !== null && str(m.id) && str(m.label) ? [{ id: str(m.id), label: str(m.label), input, dataSetId: str(m.dataSetId) }] : [];
   });
 }
 
@@ -197,7 +206,7 @@ export function readRecordDraft(raw) {
   const unsettled = readOperations(raw.unsettled, readForm);
   const typed = isRecordTyped(form);
   const problem = readOutcome(raw.problem);
-  const missed = readMissed(raw.missed);
+  const missed = readMissed(raw.missed, readForm);
   if (!typed && unsettled.length === 0 && !problem && missed.length === 0) return null;
   return { form, unsettled, missed, sending: null, problem, kept: typed, name: str(raw.name), sku: str(raw.sku) };
 }
@@ -217,6 +226,7 @@ export function readProductDraft(raw) {
     categoryName: str(raw.categoryName),
     dataSetId: str(raw.dataSetId),
     unsettled: readOperations(raw.unsettled, readValues),
+    missed: readMissed(raw.missed, readValues),
     sending: null,
     problem: readOutcome(raw.problem),
     kept: false,
@@ -232,7 +242,8 @@ const readText = (raw) => (typeof raw === "string" && raw !== "" ? raw : null);
 export function readNewCategory(raw) {
   if (!isObject(raw)) return null;
   const unsettled = readOperations(raw.unsettled, readText);
-  return str(raw.text) === "" && unsettled.length === 0 ? null : { text: str(raw.text), unsettled, sending: null, problem: str(raw.text) === "" ? null : readOutcome(raw.problem) };
+  const missed = readMissed(raw.missed, readText);
+  return str(raw.text) === "" && unsettled.length === 0 && missed.length === 0 ? null : { text: str(raw.text), unsettled, missed, sending: null, problem: str(raw.text) === "" ? null : readOutcome(raw.problem) };
 }
 
 /** @param {unknown} raw @returns {CategoryDraft | null} */

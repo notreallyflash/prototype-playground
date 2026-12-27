@@ -8,6 +8,7 @@ import { CategoriesSheet } from "./categories-sheet";
 import { DataNotice } from "./data-notice";
 import { NEW_PRODUCT_KEY } from "./drafts.mjs";
 import { formatNumber } from "./format.mjs";
+import { MissedNotices } from "./missed";
 import { Overview } from "./overview";
 import { Panel } from "./panel";
 import { ProductForm } from "./product-form";
@@ -95,6 +96,8 @@ function StockroomList() {
   return (
     <div className="flex flex-col gap-6">
       <DataNotice dataSetId={stock.data?.dataSetId} onReset={() => void stock.reload()} />
+
+      {stock.data && <MissedNotices dataSetId={stock.data.dataSetId} onProduct={openFrom} onAdd={() => setAdding(true)} onCategories={() => setManaging(true)} />}
 
       <Overview
         overview={stock.data?.overview ?? null}
@@ -204,7 +207,10 @@ function StockroomList() {
           dataSetId={stock.data.dataSetId}
           isCurrent={stock.isCurrent}
           onClose={() => setManaging(false)}
-          onChanged={() => void stock.reload()}
+          onChanged={(saved) => {
+            if (saved) stock.showCategory(saved);
+            void stock.reload();
+          }}
         />
       )}
     </div>

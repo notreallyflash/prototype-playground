@@ -386,4 +386,11 @@ Add these only when a prototype needs them, installed at the repo root:
 - Compare values as they are saved, with the server's own tidying shared, never as typed: "2.5" and "2.50", or two spaces and one, looked like someone else's change.
 - `getByLabel` also finds the hidden copy of a control that Next streams on a cold server; `getByRole` skips hidden ones.
 - Playwright's `waitForLoadState("networkidle")` returns at once if the page has been idle before. Count the requests under way instead.
+- Playwright's `dblclick()` sends both clicks at once, before the page can change. A person's second click comes 100–300 ms later, on whatever has moved under the pointer by then: click twice at the same coordinates with a pause, at several widths, as a button lands under the pointer at some widths only.
+- When an answer settles several requests at once, say what became of each, on every branch. Stockroom told the user about the entries that were never saved only when the new one succeeded, not when it was refused because one of them had been.
+- "The version is older, so it can't be applied" has to be checked per request, not per form: a request sent again automatically carries the newer version.
+- A guard against accidental presses must let the same button be pressed again: "Record", "Saving…" and "Record" are one button.
+- Time a press by the event's `timeStamp`, not by the clock when it is handled: a busy page handles a quick second click late, and it then looked deliberate.
+- React can turn one button into another in place ("Review" became "Replace with mine", the same element). "The same button" means the same element with the same label.
+- A mutant that survives may mean a blind check, not a missing one. Stockroom's held-Enter check watched for a new `<li>`, but React keeps the `<li>` and adds only the form inside it.
 - When every mutant is caught, check that the unchanged code passes too. A failing control makes every mutant look caught.

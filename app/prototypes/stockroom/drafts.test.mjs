@@ -8,7 +8,7 @@ const VALUES = { name: "Box", sku: "BOX", categoryId: "c_01", unit: "each", unit
 const FORM = { ...emptyForm(), amount: "24", note: "PO-1" };
 const OPERATION = { id: "req-00000001", content: "{}", label: "Received 24", input: FORM, dataSetId: "d1" };
 const RECORD = { form: FORM, unsettled: [OPERATION], missed: [], sending: null, problem: null, kept: true, name: "Box", sku: "BOX" };
-const EDIT = { values: { ...VALUES, name: "Small box" }, base: VALUES, version: 3, sent: [], categoryName: "Packaging", dataSetId: "d1", unsettled: [], sending: null, problem: null, kept: true, name: "Box" };
+const EDIT = { values: { ...VALUES, name: "Small box" }, base: VALUES, version: 3, sent: [], categoryName: "Packaging", dataSetId: "d1", unsettled: [], missed: [], sending: null, problem: null, kept: true, name: "Box" };
 const roundTrip = (draft) => JSON.parse(JSON.stringify(toStored(draft)));
 
 describe("drafts", () => {
@@ -37,10 +37,14 @@ describe("drafts", () => {
   });
 
   test("an entry that was never recorded is news until the user deals with it", () => {
-    const missed = [{ label: "Received 7", input: FORM }, { label: "Received 8", input: { ...FORM, amount: "8" } }];
+    const missed = [{ id: "a", label: "Received 7", input: FORM, dataSetId: "d1" }, { id: "b", label: "Received 8", input: { ...FORM, amount: "8" }, dataSetId: "d1" }];
     const back = readRecordDraft(roundTrip({ ...RECORD, form: emptyForm(), unsettled: [], problem: { kind: "fields", fields: { amount: "x" } }, missed }));
     assert.deepEqual([back.missed, back.problem], [missed, null], "another message in the form doesn't take its place");
-    for (const raw of [5, [null], [{}], [{ label: "x" }], [{ input: FORM }]]) assert.deepEqual(readRecordDraft({ ...RECORD, missed: raw }).missed, []);
+    for (const raw of [5, [null], [{}], [{ id: "a", label: "x" }], [{ id: "a", input: FORM }], [{ label: "x", input: FORM }]]) assert.deepEqual(readRecordDraft({ ...RECORD, missed: raw }).missed, []);
+    const product = [{ id: "a", label: "Bags (BAG-1)", input: VALUES, dataSetId: "d1" }];
+    assert.deepEqual(readProductDraft(roundTrip({ ...EDIT, missed: product })).missed, product);
+    const garden = { text: "", unsettled: [], missed: [{ id: "a", label: "Garden", input: "Garden", dataSetId: "d1" }], sending: null, problem: null };
+    assert.deepEqual(readNewCategory(roundTrip(garden)), garden, "with nothing typed too");
   });
 
   test("what the user has to choose about comes back after a reload", () => {
@@ -50,7 +54,7 @@ describe("drafts", () => {
     assert.equal(readProductDraft(roundTrip({ ...EDIT, problem: { kind: "reviewed", message: "x" } })).problem, null);
     const already = { kind: "already", message: "Garden was already added.", again: null };
     assert.deepEqual(readProductDraft(roundTrip({ ...EDIT, problem: already })).problem, already);
-    const garden = { text: "Gardening", unsettled: [], sending: null, problem: already };
+    const garden = { text: "Gardening", unsettled: [], missed: [], sending: null, problem: already };
     assert.deepEqual(readNewCategory(roundTrip(garden)), garden);
     assert.equal(readNewCategory(roundTrip({ ...garden, text: "" })), null);
   });
@@ -134,6 +138,18 @@ describe("drafts", () => {
     const draft = { ...EDIT, values: VALUES, sent: [], unsettled: [{ ...OPERATION, input: sent }] };
     assert.deepEqual(rebase(draft, sent, 4).draft.unsettled, []);
     assert.equal(rebase(draft, { ...VALUES, name: "Theirs" }, 4).draft.unsettled.length, 1);
+  });
+
+  test("one sent on top of the user's own save, which can still arrive, stays in doubt", () => {
+    const first = { ...VALUES, name: "First" };
+    const second = { ...VALUES, name: "Second" };
+    const operations = [{ ...OPERATION, id: "one", input: first, version: 3 }, { ...OPERATION, id: "two", input: second, version: 4 }];
+    const draft = readProductDraft(roundTrip({ ...EDIT, values: second, sent: [first, second], unsettled: operations }));
+    const { draft: now, clashes } = rebase(draft, first, 4);
+    assert.deepEqual([now.unsettled, now.sent, now.values, clashes], [[operations[1]], [second], second, []]);
+    assert.ok(isProductChanged(now));
+    assert.deepEqual(rebase(now, second, 5).draft.unsettled, [], "once it is in place, it is settled");
+    assert.deepEqual(rebase(draft, second, 5).draft.unsettled, []);
   });
 
   test("say what they hold", () => {

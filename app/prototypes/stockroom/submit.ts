@@ -14,13 +14,16 @@ type Ids = { requestId: string; replaces?: string[] };
  * for this very attempt; only then may the caller change it, close its form or
  * move focus. `unknown`: it may have been saved, now or by an earlier try, so
  * the user must not be told that it wasn't. `unrecorded` are earlier unanswered
- * ones this one took the place of: the user must hear they weren't saved.
+ * ones that turned out never to have been saved. They go into the draft as
+ * `missed` in the same write that settles them, whoever the draft belongs to by
+ * now, so the news can't be lost in between. An edit has none: only its latest
+ * version was wanted.
  */
 export async function submitDraft<I, D extends SendingDraft<I>, T>(
   key: string,
   read: (raw: unknown) => D | null,
   draft: D,
-  what: { content: string; label: string; input: I; dataSetId: string },
+  what: { content: string; label: string; input: I; dataSetId: string; version?: number },
   send: (ids: Ids) => Promise<ApiResult<T>>,
   options: { edit?: boolean } = {},
 ): Promise<{ result: ApiResult<T>; mine: boolean; unknown: boolean; unrecorded: Operation<I>[] }> {
@@ -30,7 +33,17 @@ export async function submitDraft<I, D extends SendingDraft<I>, T>(
   const result = await send({ requestId: attempt.operation.id, ...(attempt.replaces.length > 0 ? { replaces: attempt.replaces } : {}) });
   const error = result.ok ? null : result.error;
   const mine = peekDraft(key, read)?.sending === token;
-  updateDraft(key, read, (d) => ({ ...d, unsettled: settle(d.unsettled, attempt, error, options), sending: mine ? null : d.sending }));
-  const unknown = settle(attempt.unsettled, attempt, error, options).includes(attempt.operation);
-  return { result, mine, unknown, unrecorded: result.ok ? unrecordedAfter(attempt) : [] };
+  const recorded = (result.ok ? (result.data as { recorded?: string[] }).recorded : result.error.recorded) ?? [];
+  const said = { ...options, recorded };
+  const decided = result.ok || result.error.code === "already_recorded";
+  const unrecorded = decided && !options.edit ? unrecordedAfter(attempt, recorded) : [];
+  const missed = unrecorded.map(({ id, label, input, dataSetId }) => ({ id, label, input, dataSetId }));
+  updateDraft(key, read, (d) => ({
+    ...d,
+    unsettled: settle(d.unsettled, attempt, error, said),
+    ...("missed" in d ? { missed: [...d.missed, ...missed] } : {}),
+    sending: mine ? null : d.sending,
+  }));
+  const unknown = settle(attempt.unsettled, attempt, error, said).includes(attempt.operation);
+  return { result, mine, unknown, unrecorded };
 }

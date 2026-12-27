@@ -61,16 +61,23 @@ function forThisData(store, body) {
  * @param {{ requestId: string, replaces: readonly string[] }} request
  * @param {RecordedRequest["kind"]} kind
  * @param {unknown} content
- * @returns {{ seen: "no" | "replaced" | "refused" } | { seen: "same" | "recorded", entry: RecordedRequest }}
+ * @returns {{ seen: "no" | "replaced" | "refused" } | { seen: "same" | "recorded", entry: RecordedRequest, recorded: string[] }}
+ *   recorded: every id in the request that was recorded, the entry's first
  */
 function earlierUse(store, { requestId, replaces }, kind, content) {
   const own = store.requests.get(requestId);
-  if (own && isRecorded(own)) return { seen: own.kind === kind && own.content === JSON.stringify(content) ? "same" : "recorded", entry: own };
-  for (const id of replaces) {
+  const recorded = [...new Set([requestId, ...replaces])].filter((id) => {
     const entry = store.requests.get(id);
-    if (entry && isRecorded(entry)) return { seen: "recorded", entry };
+    return entry !== undefined && isRecorded(entry);
+  });
+  const entry = store.requests.get(recorded[0]);
+  if (entry && isRecorded(entry)) {
+    // The answer says the others weren't recorded, so from now on they can't be.
+    // At the limit nothing new is taken anyway, and the memory stays bounded.
+    if (store.requests.size < MAX_REQUESTS) retire(store, [requestId, ...replaces]);
+    return { seen: entry === own && own.kind === kind && own.content === JSON.stringify(content) ? "same" : "recorded", entry, recorded };
   }
-  return { seen: own?.kind ?? "no" };
+  return { seen: own && !isRecorded(own) ? own.kind : "no" };
 }
 
 /** @param {RequestEntry} entry @returns {entry is RecordedRequest} */
@@ -135,7 +142,7 @@ function earlierEdit(store, requestId, kind, target, content) {
   return own.kind === kind && own.resultId === target && own.content === JSON.stringify(content) ? "same" : "other";
 }
 
-/** @param {string} what @param {Record<string, unknown>} [extra] */
+/** @param {string} what @param {{ recorded: string[] } & Record<string, unknown>} extra */
 const alreadyRecorded = (what, extra) => fail(409, "already_recorded", `${what}.`, extra);
 const replacedSince = () => fail(409, "replaced", "A later entry took the place of this one, so it wasn't saved.");
 const refusedBefore = () => fail(409, "refused", "This was refused the first time, so it wasn't saved. Send it again to save it now.");
@@ -208,8 +215,8 @@ export function createProduct(store, { body }, now) {
   if (earlier.seen === "replaced") return replacedSince();
   if (earlier.seen === "same" || earlier.seen === "recorded") {
     const made = earlier.entry.kind === "product" ? store.products.get(earlier.entry.resultId) : undefined;
-    if (earlier.seen === "same" && made) return ok(200, { ...view(store, made, now), replayed: true });
-    return alreadyRecorded(`${made?.name ?? "This"} was already added`);
+    if (earlier.seen === "same" && made) return ok(200, { ...view(store, made, now), replayed: true, recorded: earlier.recorded });
+    return alreadyRecorded(`${made?.name ?? "This"} was already added`, { recorded: earlier.recorded });
   }
   if (store.requests.size >= MAX_REQUESTS) return demoFull();
   if (!store.categories.has(fields.categoryId)) return refuse(store, request, fail(404, "category_not_found", "That category doesn't exist.", { fields: { categoryId: "Choose a category." } }));
@@ -250,7 +257,7 @@ export function updateProduct(store, { id, body }, now) {
   const product = store.products.get(id);
   const earlier = earlierEdit(store, requestId, "edit", id, changes);
   if (earlier === "same" && product) return ok(200, { ...view(store, product, now), replayed: true });
-  if (earlier === "other") return alreadyRecorded("Your earlier change was saved");
+  if (earlier === "other") return alreadyRecorded("Your earlier change was saved", { recorded: [requestId] });
   if (earlier === "replaced") return replacedSince();
   if (store.requests.size >= MAX_REQUESTS) return demoFull();
   if (!product) return refuseEdit(store, request, notFound());
@@ -299,12 +306,12 @@ export function recordMovement(store, { id, body }, now) {
   const earlier = earlierUse(store, request, "movement", content);
   if (earlier.seen === "replaced") return replacedSince();
   if (earlier.seen === "same" || earlier.seen === "recorded") {
-    const { entry } = earlier;
+    const { entry, recorded } = earlier;
     if (entry.kind !== "movement" || entry.productId !== id) return invalid({ requestId: "This request id was already used for something else." });
     const movement = (store.byProduct.get(id) ?? []).find((m) => m.id === entry.resultId);
     const current = view(store, product, now);
-    if (earlier.seen === "same") return ok(200, { movement, product: current, replayed: true });
-    return alreadyRecorded("Your earlier entry was recorded", { movement, current });
+    if (earlier.seen === "same") return ok(200, { movement, product: current, replayed: true, recorded });
+    return alreadyRecorded("Your earlier entry was recorded", { movement, current, recorded });
   }
 
   if (store.requests.size >= MAX_REQUESTS) return demoFull();
@@ -373,10 +380,10 @@ export function createCategory(store, { body }) {
   const earlier = earlierUse(store, request, "category", { name });
   if (earlier.seen === "replaced") return replacedSince();
   if (earlier.seen === "same" || earlier.seen === "recorded") {
-    const { entry } = earlier;
+    const { entry, recorded } = earlier;
     const made = entry.kind === "category" ? categoryViews(store).find((c) => c.id === entry.resultId) : undefined;
-    if (earlier.seen === "same" && made) return ok(200, { ...made, replayed: true });
-    return alreadyRecorded(`${made?.name ?? "This"} was already added`);
+    if (earlier.seen === "same" && made) return ok(200, { ...made, replayed: true, recorded });
+    return alreadyRecorded(`${made?.name ?? "This"} was already added`, { recorded });
   }
   if (store.requests.size >= MAX_REQUESTS) return demoFull();
   if (categoryNamed(store, name)) return refuse(store, request, fail(409, "duplicate_category", "That category already exists.", { fields: { name: "A category with this name already exists." } }));
@@ -405,7 +412,7 @@ export function updateCategory(store, { id, body }) {
   const current = categoryViews(store).find((c) => c.id === id);
   const earlier = earlierEdit(store, requestId, "rename", id, { name });
   if (earlier === "same" && current) return ok(200, { ...current, replayed: true });
-  if (earlier === "other") return alreadyRecorded("Your earlier change was saved");
+  if (earlier === "other") return alreadyRecorded("Your earlier change was saved", { recorded: [requestId] });
   if (earlier === "replaced") return replacedSince();
   if (store.requests.size >= MAX_REQUESTS) return demoFull();
   if (!category) return refuseEdit(store, request, fail(404, "not_found", "That category doesn't exist. It may have been reset."));

@@ -168,7 +168,7 @@ export function ProductSheet({ productId, dataSetId, categories, returnFocus, on
 
           {editing && edits ? (
             <section ref={editSection} data-edit={edits} aria-labelledby="edit-heading" className="flex flex-col gap-4">
-              <h3 id="edit-heading" className="font-display text-lg leading-none font-[650]">
+              <h3 id="edit-heading" tabIndex={-1} data-form-heading className="font-display text-lg leading-none font-[650]">
                 Edit product
               </h3>
               <ProductForm

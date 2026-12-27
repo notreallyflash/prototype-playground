@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { DataSetId } from "./types.mjs";
+import type { CategoryView, DataSetId } from "./types.mjs";
 import { api, type ApiError, type ProductDetail, type ProductList } from "./api-client";
 
 export type StockState = {
@@ -52,8 +52,18 @@ export function useStock() {
     [reload],
   );
 
+  /** A category as the server just answered, until the next list has it. */
+  const showCategory = useCallback((saved: CategoryView) => {
+    setState((s) => {
+      if (!s.data) return s;
+      const { id, name, version, productCount } = saved;
+      const categories = s.data.categories.map((c) => (c.id === id && c.version < version ? { id, name, version, productCount } : c));
+      return { ...s, data: { ...s.data, categories } };
+    });
+  }, []);
+
   /** Whether a change made for this data set still counts, as far as this page knows. */
   const isCurrent = useCallback((dataSetId: DataSetId) => dataSet.current === dataSetId, []);
 
-  return { ...state, reload, catchUp, isCurrent };
+  return { ...state, reload, catchUp, showCategory, isCurrent };
 }

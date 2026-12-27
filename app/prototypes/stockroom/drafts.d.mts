@@ -16,7 +16,7 @@ export type FormProblem =
   | { kind: "already"; message: string; again: RecordForm | null };
 
 /** An unanswered entry that turned out never to have been recorded: news until the user deals with it. */
-export type Missed = { label: string; input: RecordForm };
+export type Missed<I> = Pick<Operation<I>, "id" | "label" | "input" | "dataSetId">;
 
 /**
  * Every draft: `sending` is the attempt being answered, if any. An answer
@@ -25,11 +25,12 @@ export type Missed = { label: string; input: RecordForm };
  */
 type Sending = { sending: string | null; problem: FormProblem | null };
 /** A draft whose requests are kept until they are settled (operations.mjs). */
-type Creating<I> = Sending & { unsettled: Operation<I>[] };
+type Requests<I> = Sending & { unsettled: Operation<I>[] };
+/** A draft of something new. An edit has no `missed`: only its latest version was wanted. */
+type Creating<I> = Requests<I> & { missed: Missed<I>[] };
 
 export type RecordDraft = Creating<RecordForm> & {
   form: RecordForm;
-  missed: Missed[];
   /** typed in an earlier visit to the form */
   kept: boolean;
   /** the product when this was typed, to say whose it is */
@@ -54,7 +55,7 @@ export type NewCategoryDraft = Creating<string> & { text: string };
  * A rename: the new name, and the name and version it was typed over. `editing`
  * is false once cancelled, when only unanswered renames are still kept.
  */
-export type CategoryDraft = Creating<string> & { text: string; name: string; version: number; editing: boolean };
+export type CategoryDraft = Requests<string> & { text: string; name: string; version: number; editing: boolean };
 
 export const PRODUCT_FIELDS: readonly (keyof ProductValues)[];
 export const PRODUCT_LABELS: Record<keyof ProductValues, string>;

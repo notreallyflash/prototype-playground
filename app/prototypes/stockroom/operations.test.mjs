@@ -9,9 +9,9 @@ const what = (content, dataSetId = "d1") => ({ content, label: content, input: c
 const LOST = { status: 0, code: "network" };
 const ids = (operations) => operations.map((o) => o.id);
 /** Sends `content` and gets `error` (null: saved) back. */
-const step = (unsettled, content, error, dataSetId) => {
+const step = (unsettled, content, error, dataSetId, recorded) => {
   const attempt = attemptFor(unsettled, what(content, dataSetId), newId);
-  return { attempt, left: settle(attempt.unsettled, attempt, error) };
+  return { attempt, left: settle(attempt.unsettled, attempt, error, { recorded }) };
 };
 
 describe("operations", () => {
@@ -47,6 +47,32 @@ describe("operations", () => {
     const { left } = step([], "7", LOST);
     assert.deepEqual(unrecordedAfter(step(left, "8", null).attempt), left);
     assert.deepEqual(unrecordedAfter(step(left, "7", null).attempt), []);
+  });
+
+  test("refused because an earlier one was recorded, it says which others never were", () => {
+    const { left: one } = step([], "7", LOST);
+    const { left: two } = step(one, "9", LOST);
+    const [seven, nine] = two;
+    const already = { status: 409, code: "already_recorded" };
+    const third = step(two, "4", already, undefined, [nine.id]);
+    assert.deepEqual([unrecordedAfter(third.attempt, [nine.id]), third.left], [[seven], []]);
+    assert.deepEqual(unrecordedAfter(step(two, "4", already).attempt, [seven.id]), [nine]);
+    // Sent again and found recorded, the same goes for the ones it names.
+    assert.deepEqual(unrecordedAfter(step(two, "9", null).attempt, [nine.id]), [seven]);
+  });
+
+  test("another one that was recorded too waits until the user is told", () => {
+    const { left: one } = step([], "7", LOST);
+    const { left: two } = step(one, "9", LOST);
+    const [seven, nine] = two;
+    const both = step(two, "4", { status: 409, code: "already_recorded" }, undefined, [seven.id, nine.id]);
+    assert.deepEqual([unrecordedAfter(both.attempt, [seven.id, nine.id]), both.left], [[], [nine]]);
+  });
+
+  test("an edit sent again remembers the version it was last sent for", () => {
+    const first = attemptFor([], { ...what("x"), version: 1 }, newId, { edit: true });
+    const again = attemptFor(first.unsettled, { ...what("x"), version: 2 }, newId, { edit: true });
+    assert.deepEqual([again.operation.id, again.operation.version, again.unsettled], [first.operation.id, 2, [again.operation]]);
   });
 
   test("a refused retry is over: the same again is a new operation", () => {

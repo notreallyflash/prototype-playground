@@ -2,7 +2,7 @@
 
 import { draftKeys, peekDraft, useDraftChanges, writeDraft } from "./draft-store";
 import { describeEdit, describeEntry, isRecordTyped, parseKey, readProductDraft, readRecordDraft, recordKey, type RecordDraft } from "./drafts.mjs";
-import { focusHeading, focusSheet, Notice, NoticeButton } from "./form-problem";
+import { focusHeading, Notice, NoticeButton } from "./form-problem";
 import { unknownBasis } from "./record.mjs";
 
 /**
@@ -23,7 +23,7 @@ export function LeftoverEntries({ productId, current }: { productId: string; cur
   if (left.length === 0) return null;
 
   const discard = (key: string) => {
-    focusSheet();
+    focusHeading();
     writeDraft(key, null);
   };
 

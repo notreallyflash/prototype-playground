@@ -30,6 +30,12 @@ describe("reading an answer", () => {
     assert.equal(read(500, RECORDED), "unreadable", "nor is something saved a 500");
   });
 
+  test("that an earlier one was recorded is only an answer if it says which", () => {
+    const already = (recorded) => read(409, JSON.stringify({ error: { code: "already_recorded", message: "Recorded.", recorded } }));
+    assert.equal(already(["id-1"]), "already_recorded");
+    for (const recorded of [undefined, null, [], "id-1", [5]]) assert.equal(already(recorded), "unreadable");
+  });
+
   test("a refusal counts only with the status the server gives it", () => {
     assert.ok(isFinal({ status: 409, code: "insufficient_stock" }) && !isFinal({ status: 408, code: "insufficient_stock" }));
     assert.ok(isUnanswered({ status: 500, code: "internal" }) && isUnanswered({ status: 0, code: "network" }) && isUnanswered({ status: 409, code: "constructor" }));

@@ -5,7 +5,7 @@ import type { CategoryView, DataSetId, Movement, MovementType, Overview, Product
 
 export type ProductList = { products: ProductView[]; categories: CategoryView[]; overview: Overview; seededAt: string; dataSetId: DataSetId };
 export type ProductDetail = { product: ProductView; movements: Movement[]; series: number[]; dataSetId: DataSetId };
-export type Recorded = { movement: Movement; product: ProductView; replayed?: boolean };
+export type Recorded = Saved<{ movement: Movement; product: ProductView }>;
 
 export type ApiError = {
   /** HTTP status; 0 when the server couldn't be reached */
@@ -18,9 +18,11 @@ export type ApiError = {
   level?: number;
   /** with already_recorded: what the earlier request recorded */
   movement?: Movement;
+  /** with already_recorded: which of the ids in the request were recorded, the one described first */
+  recorded?: string[];
 };
-/** `replayed`: it had been saved by an earlier request with the same id. */
-export type Saved<T> = T & { replayed?: boolean };
+/** `replayed`: it had been saved by an earlier request with the same id. `recorded` then: as in ApiError. */
+export type Saved<T> = T & { replayed?: boolean; recorded?: string[] };
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: ApiError };
 
 /** Every write names the data it is for, so one made before a reset is refused. */

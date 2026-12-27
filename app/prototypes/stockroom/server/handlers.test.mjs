@@ -482,6 +482,45 @@ describe("a request that replaces an unanswered one", () => {
     assert.equal(product().level, level + 8);
   });
 
+  test("refused because one of several was recorded, it says which, and the others never will be", () => {
+    const { level } = product();
+    const never = delivery(7);
+    const saved = delivery(9, { replaces: [never.requestId] });
+    assert.equal(record(saved).status, 201);
+    const late = delivery(3); // named, but nothing has settled it yet
+    const other = delivery(4, { replaces: [late.requestId, never.requestId, saved.requestId] });
+    const answer = record(other);
+    refused(answer, "already_recorded");
+    assert.deepEqual(answer.body.error.recorded, [saved.requestId]);
+    for (const body of [never, late, other]) assert.notEqual(record(body).status, 201);
+    assert.equal(product().level, level + 9);
+    const again = record({ ...saved, replaces: [late.requestId] });
+    assert.deepEqual([again.status, again.body.data.recorded], [200, [saved.requestId]]);
+  });
+
+  test("and the same for products and categories", () => {
+    const make = {
+      product: (n, extra) => createProduct(store, { body: { ...NEW, sku: `TST-10${n}`, requestId: `request-p-${n}`, ...extra } }, NOW),
+      category: (n, extra) => createCategory(store, { body: { name: `Bay ${n}`, requestId: `request-c-${n}`, ...extra } }),
+    };
+    for (const [kind, send] of Object.entries(make)) {
+      const id = (n) => `request-${kind[0]}-${n}`;
+      assert.equal(send(2).status, 201);
+      const third = send(3, { replaces: [id(1), id(2)] });
+      assert.deepEqual([third.body.error?.code, third.body.error?.recorded], ["already_recorded", [id(2)]], kind);
+      refused(send(1), "replaced");
+    }
+  });
+
+  test("two that were both recorded are both named, the one described first", () => {
+    const first = delivery(7);
+    const second = delivery(9);
+    const { movement } = record(first).body.data;
+    record(second);
+    const { error } = record(delivery(4, { replaces: [first.requestId, second.requestId] })).body;
+    assert.deepEqual([error.movement.id, error.recorded], [movement.id, [first.requestId, second.requestId]]);
+  });
+
   test("a refused one leaves the first as it was", () => {
     const { level } = product();
     const first = delivery(7);
@@ -580,6 +619,8 @@ describe("a refused request", () => {
     refused(createProduct(store, { body: NEW }, NOW), "demo_full");
     refused(createCategory(store, { body: { name: "Garden" } }), "demo_full");
     assert.equal(record(saved).body.data.replayed, true, "a retry is still recognised");
+    refused(record({ ...saved, requestId: rid(), replaces: [saved.requestId, rid()] }), "already_recorded");
+    assert.equal(store.requests.size, MAX_REQUESTS, "and saying what was recorded remembers nothing more");
     assert.equal(product().level, level + 20);
     resetDemo(store, { body: { dataSetId: store.dataSetId } }, NOW);
     deliver(1);

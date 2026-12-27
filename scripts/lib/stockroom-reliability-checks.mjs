@@ -63,6 +63,13 @@ function driver(page, url) {
     sheet,
     active,
     button: (name) => sheet.getByRole("button", { name, exact: true }),
+    /** Presses a message's button as someone who has read it: not within the moment that counts as a repeated click. */
+    choose: async (name) => {
+      const button = sheet.getByRole("button", { name, exact: true });
+      await button.waitFor();
+      await pause(page);
+      await button.click();
+    },
     alert: (text) => sheet.getByRole("alert").filter({ hasText: text }),
     note: (text) => sheet.getByRole("note").filter({ hasText: text }),
     amount: (label = "Quantity received") => sheet.getByLabel(label),
@@ -143,7 +150,7 @@ async function lostAnswerChecks(open, other, check) {
     const already = d.alert("Already recorded: Received 24");
     check(say("the entry edited before the retry is not recorded again, and the page says so"), (await settles(already.waitFor({ timeout: 5000 }))) && (await d.levelIs(start + 24)) && (await other.product("p_001")).product.level === start + 24, `${start} → ${(await other.product("p_001")).product.level}`);
     check(say("what was typed is still there"), (await d.amount().inputValue()) === "24" && (await d.sheet.getByLabel("Note").inputValue()) === "PO-4117");
-    await d.button("Record this too").click();
+    await d.choose("Record this too");
     check(say("Record this too records the edited entry, once"), (await d.toast("Received 24")) && (await d.levelIs(start + 48)) && (await other.product("p_001")).product.level === start + 48);
   });
 
@@ -181,7 +188,7 @@ async function lostAnswerChecks(open, other, check) {
       const received = await page.locator("[data-toast]", { hasText: "Received 7" }).count();
       check(say(`${how}, the page says it was already recorded, not that it was received again`), already && received === 0);
       check(say(`${how}, then retried, a delivery counts once`), lost.saved === 1 && kept === "7" && (await level()) === start + 7 && (await d.levelIs(start + 7)), `${start} → ${await level()}, kept "${kept}"`);
-      await d.button("Record another").click();
+      await d.choose("Record another");
       await d.toast("Received 7");
       check(say(`${how}, a genuine second delivery is added to the stock`), (await level()) === start + 14 && (await d.levelIs(start + 14)), `${start} → ${await level()}`);
     }
@@ -239,7 +246,7 @@ async function lostAnswerChecks(open, other, check) {
     await d.button("Record").click();
     await d.alert("Already recorded: Received 7").waitFor();
     check(say("another entry is checked against it first, and isn't lost"), (await other.product("p_009")).product.level === start + 7 && (await d.amount().inputValue()) === "3");
-    await d.button("Record this too").click();
+    await d.choose("Record this too");
     await d.toast("Received 3");
     check(say("then recorded on its own"), (await other.product("p_009")).product.level === start + 10 && (await note.count()) === 0);
   });
@@ -347,7 +354,7 @@ async function unresolvedChecks(open, other, check) {
       await d.amount().fill("");
       const waiting = d.note("No answer came for Received 7");
       await waiting.waitFor();
-      await d.button("Use it here").click();
+      await d.choose("Use it here");
       check(say(`Use it here keeps the warning about the entry without an answer${how}`), (await d.amount().inputValue()) === "9" && (await settles(waiting.waitFor({ timeout: 2000 }))));
       if (reload) {
         await page.reload();
@@ -357,7 +364,7 @@ async function unresolvedChecks(open, other, check) {
       await d.amount().fill("7");
       await d.button("Record").click();
       check(say(`the first entry goes again under its own id, and is reported as already recorded${how}`), (await settles(d.alert("Already recorded: Received 7").waitFor({ timeout: 5000 }))) && lost.saved === 1 && sent.at(-1).requestId === lost.ids[0] && (await levelOf(id)) === start + 7, `${start} → ${await levelOf(id)}`);
-      await d.button("Done").click();
+      await d.choose("Done");
       await d.amount().fill("9");
       await d.button("Record").click();
       await d.toast("Received 9");
@@ -375,11 +382,11 @@ async function unresolvedChecks(open, other, check) {
     await d.button("Record").click();
     await d.alert("It may have been recorded").waitFor();
     await d.amount().fill("");
-    await d.button("Use it here").click();
+    await d.choose("Use it here");
     await d.button("Record").click();
     const told = await settles(d.alert("Already recorded: Received 7").waitFor({ timeout: 5000 }));
     check(say("recording what was put back is checked against the first entry, which was recorded"), told && (await levelOf("p_023")) === start + 7 && (await d.amount().inputValue()) === "9", `${start} → ${await levelOf("p_023")}`);
-    await d.button("Record this too").click();
+    await d.choose("Record this too");
     await d.levelIs(start + 16);
     check(say("then recorded as well, each once"), (await levelOf("p_023")) === start + 16, `${start} → ${await levelOf("p_023")}`);
   });
@@ -392,7 +399,7 @@ async function unresolvedChecks(open, other, check) {
     await d.button("Record").click();
     await d.alert("It may have been recorded").waitFor();
     await d.amount().fill("");
-    await d.button("Use it here").click();
+    await d.choose("Use it here");
     await d.button("Record").click();
     check(say("an entry that never arrived is reported as not recorded, not dropped"), (await settles(d.alert("Not recorded: Received 7").waitFor({ timeout: 5000 }))) && (await levelOf("p_024")) === start + 9, `${start} → ${await levelOf("p_024")}`);
     const late = await other.deliver("p_024", sent[0]);
@@ -401,7 +408,7 @@ async function unresolvedChecks(open, other, check) {
     await page.reload();
     await d.visit("p_024");
     check(say("the report is still there after closing and reloading"), await settles(d.alert("Not recorded: Received 7").waitFor({ timeout: 3000 })));
-    await d.button("Put it back").click();
+    await d.choose("Put it back");
     await d.button("Record").click();
     await d.toast("Received 7");
     check(say("put back, it is recorded once"), (await levelOf("p_024")) === start + 16, `${start} → ${await levelOf("p_024")}`);
@@ -424,8 +431,8 @@ async function unresolvedChecks(open, other, check) {
     await d.button("Record").click();
     await d.alert("Already recorded: Received 4").waitFor();
     check(say("nor the news that one was already recorded"), (await d.button("Use it here").count()) === 0);
-    await d.button("Done").click();
-    await d.button("Use it here").click();
+    await d.choose("Done");
+    await d.choose("Use it here");
     await d.button("Record").click();
     await d.levelIs(start + 20);
     check(say("once that is read, it can be used, and each counts once"), (await levelOf("p_025")) === start + 20, `${start} → ${await levelOf("p_025")}`);
@@ -561,12 +568,12 @@ async function resetChecks(open, other, check) {
     await d.button("Record").click();
     const refused = await settles(d.alert("demo data was reset").waitFor({ timeout: 5000 }));
     check(say("a delivery typed for the old product is refused, and kept"), refused && (await d.amount().inputValue()) === "50" && (await other.product(theirs.id)).product.level === 10);
-    await d.button("Show the current data").click();
+    await d.choose("Show the current data");
     await d.sheet.getByRole("heading", { name: "Theirs" }).waitFor();
     const note = d.note("Typed for Mine before the demo data was reset: Received 50");
     check(say("the current product shows, with the old entry named but not applied"), (await settles(note.waitFor({ timeout: 3000 }))) && (await d.amount().inputValue()) === "" && (await d.button("Use it here").count()) === 0);
-    check(say("focus moves to the form"), await d.focusBecomes("Quantity received"), await d.active());
-    await d.button("Discard").click();
+    check(say("focus stays in the sheet, on nothing Enter would press"), await focusRests(page), await d.active());
+    await d.choose("Discard");
     check(say("Discard clears it"), await settles(note.waitFor({ state: "hidden", timeout: 3000 })));
   });
 
@@ -580,11 +587,11 @@ async function resetChecks(open, other, check) {
     const theirs = await other.add("Theirs", "THEIRS-2");
     await d.button("Save changes").click();
     await d.alert("demo data was reset").waitFor();
-    await d.button("Review").click();
+    await d.choose("Review");
     const note = await settles(d.note("for Mine: Name: My new name.").waitFor({ timeout: 5000 }));
     check(say("an edit typed for the old product isn't applied, and is still shown"), note && (await d.sheet.getByLabel("Name").inputValue()) === "Theirs" && (await other.product(theirs.id)).product.name === "Theirs");
-    await d.button("Discard").click();
-    check(say("Discard with the edit form open moves focus to it"), await d.focusBecomes("Name"), await d.active());
+    await d.choose("Discard");
+    check(say("Discard with the edit form open moves focus to its heading"), await d.focusBecomes("Edit product"), await d.active());
   });
 
   await open(MOBILE, async (page, d) => {
@@ -598,8 +605,8 @@ async function resetChecks(open, other, check) {
     await d.button("Record").click();
     await d.alert("demo data was reset").waitFor();
     check(say("a retry from before the reset isn't recorded after it"), lost.saved === 1 && (await other.product("p_021")).product.level === start);
-    await d.button("Show the current data").click();
-    await d.button("Use it here").click();
+    await d.choose("Show the current data");
+    await d.choose("Use it here");
     check(say("for the same product, the entry can be used again"), (await d.amount().inputValue()) === "9");
     await d.button("Record").click();
     check(say("and is recorded once"), (await d.toast("Received 9")) && (await other.product("p_021")).product.level === start + 9);
@@ -649,13 +656,13 @@ async function resetChecks(open, other, check) {
     const list = `**${API}/products`;
     const fail = (route) => (route.request().method() === "GET" ? route.abort("failed") : route.fallback());
     await page.route(list, fail);
-    await d.button("Review").click();
+    await d.choose("Review");
     const told = await settles(d.alert("Couldn't load the latest").waitFor({ timeout: 5000 }));
     check(say("a failed Review keeps its warning, and says it failed"), told && (await d.button("Review").count()) === 1);
     await page.unroute(list, fail);
-    await d.button("Review").click();
+    await d.choose("Review");
     await d.alert("Couldn't load").waitFor({ state: "hidden" });
-    await d.button("Add product").click();
+    await d.choose("Add product");
     check(say("and once it succeeds, the product is added"), (await d.toast("Added After reset")) && (await other.data()).products.filter((p) => p.sku === "AFT-1").length === 1);
   });
 
@@ -751,13 +758,13 @@ async function inputChecks(open, other, check) {
     await page.route(`**${API}/products/p_034`, (route) => route.abort("failed"));
     await d.button("Record").click();
     await d.alert("changed since you opened").waitFor();
-    await d.button("Review").click();
+    await d.choose("Review");
     const told = await settles(d.alert("Couldn't refresh").waitFor({ timeout: 5000 }));
     check(say("a failed refresh keeps the count, and says what is shown may be old"), told && (await d.amount("Counted level").inputValue()) === "3");
     await page.unroute(`**${API}/products/p_034`);
     await d.button("Try again").click();
     await d.alert("Couldn't refresh").waitFor({ state: "hidden" });
-    await d.button("Keep my count").click();
+    await d.choose("Keep my count");
     await d.button("Record").click();
     check(say("and the count can then be recorded"), await d.toast("Counted 3"));
 
@@ -797,11 +804,11 @@ async function inputChecks(open, other, check) {
     await other.edit("p_037", { reorderPoint: 77, name: "Their name" });
     await d.button("Save changes").click();
     await d.alert("changed").waitFor();
-    await d.button("Review").click();
+    await d.choose("Review");
     await d.button("Review").waitFor({ state: "hidden" });
     check(say("and says which of them it would replace"), await settles(d.alert("Name is now Their name").waitFor({ timeout: 3000 })));
     check(say("Review takes in others' changes and keeps the user's"), (await d.sheet.getByLabel("Name").inputValue()) === "My name" && (await d.sheet.getByLabel("Reorder point").inputValue()) === "77");
-    await d.button("Replace with mine").click();
+    await d.choose("Replace with mine");
     check(say("and saving then succeeds"), (await d.toast("Saved My name")) && (await other.product("p_037")).product.name === "My name");
   });
 }
@@ -877,13 +884,13 @@ async function overlapChecks(open, other, check) {
     await page.keyboard.type("en tools");
     check(say("a slow rename leaves focus, and typing, where they are"), (await fresh.inputValue()) === "Garden tools", await fresh.inputValue());
 
-    await d.button("Rename Offices").click();
+    await d.choose("Rename Offices");
     await d.sheet.getByLabel("New name for Offices").fill("Bureaus");
     slow = await hold(page, `/categories/${office.id}`, "PATCH");
     await d.button("Save").click();
     await slow.started;
     await d.button("Cancel").click();
-    await d.button("Rename Offices").click();
+    await d.choose("Rename Offices"); // where Cancel was
     await d.sheet.getByLabel("New name for Offices").fill("Desks");
     await slow.release();
     await d.toast("Renamed to Bureaus before you cancelled");
@@ -1273,12 +1280,12 @@ async function countChecks(open, other, check) {
       check(say(`after ${how}, the page says what changed`), await settles(stale(d).filter({ hasText: `was ${start.toLocaleString("en-GB")} and is now ${(start - 3).toLocaleString("en-GB")}` }).waitFor({ timeout: 3000 })));
       check(say(`after ${how}, the count never goes with a newer version by itself`), sent.every((s) => s.version === version), JSON.stringify(sent.map((s) => s.version)));
       if (i % 2) {
-        await d.button("Keep my count").click();
+        await d.choose("Keep my count");
         await d.button("Record").click();
         await d.toast(`Counted ${(start - 1).toLocaleString("en-GB")}`);
         check(say(`after ${how}, kept on purpose, it is recorded once`), (await levelOf(id)) === start - 1 && sent.at(-1).version === version + 1, `${await levelOf(id)}`);
       } else {
-        await d.button("Count again").click();
+        await d.choose("Count again");
         const empty = await d.amount("Counted level").inputValue();
         await d.amount("Counted level").fill(`${start - 4}`);
         await d.button("Record").click();
@@ -1298,7 +1305,7 @@ async function countChecks(open, other, check) {
     await quiet(page);
     check(say("with the sheet left open, the count is refused and the new level shown"), (await levelOf("p_017")) === start - 3 && (await stale(d).count()) === 1 && (await d.level()) === start - 3);
     await other.ship("p_017", 2);
-    await d.button("Keep my count").click();
+    await d.choose("Keep my count");
     await d.button("Record").click();
     await quiet(page);
     check(say("kept, but the stock moves again: refused again"), (await levelOf("p_017")) === start - 5 && (await stale(d).count()) === 1, `${await levelOf("p_017")}`);
@@ -1327,7 +1334,7 @@ async function countChecks(open, other, check) {
       if (arrive) check(say("one saved without an answer, then a shipment: the retry changes nothing"), same && (await d.alert("Already recorded: Counted").count()) === 1 && (await levelOf(id)) === start - 4, `${await levelOf(id)}`);
       else check(say("one that never arrived, then a shipment: the retry is refused and shown"), same && (await stale(d).count()) === 1 && (await levelOf(id)) === start - 3, `${await levelOf(id)}`);
       if (!arrive) return;
-      await d.button("Record another").click();
+      await d.choose("Record another");
       await quiet(page);
       check(say("nor does Record another count over the shipment unasked"), (await levelOf(id)) === start - 4 && (await stale(d).count()) === 1, `${await levelOf(id)}`);
     });
@@ -1341,7 +1348,7 @@ async function countChecks(open, other, check) {
     const start = await levelOf("p_021");
     await page.reload();
     await d.loaded();
-    await d.button("Use it here").click();
+    await d.choose("Use it here");
     await d.button("Record").click();
     await quiet(page);
     check(say("one from before a reset has to be confirmed against the new data"), (await levelOf("p_021")) === start && (await d.button("Keep my count").count()) === 1, `${start} → ${await levelOf("p_021")}`);
@@ -1697,7 +1704,7 @@ async function pressChecks(open, other, check) {
       for (let i = 0; i < 3; i++) await page.keyboard.press("Enter");
       await quiet(page);
       check(say(`Record, or Enter, while "Already recorded" shows records nothing more (${size})`), sent.length === 2 && (await levelOf(id)) === start + 7 && (await d.alert("Already recorded").count()) === 1, `${sent.length} sent, ${start} → ${await levelOf(id)}`);
-      await d.button("Record another").click();
+      await d.choose("Record another");
       await d.toast("Received 7");
       check(say(`and its own button still does (${size})`), (await levelOf(id)) === start + 14);
     });
@@ -1799,9 +1806,15 @@ const PRESSES = {
     }
     await page.keyboard.up("Enter");
   },
-  "a double click": (page, button) => button.dblclick(),
+  "a double click": async (page, button) => {
+    await button.waitFor();
+    await pause(page); // the first of the two is meant
+    await button.dblclick();
+  },
 };
 /** What has focus, if pressing Enter there would do something. */
+/** In the open sheet, but on nothing that Enter would press or send. */
+const focusRests = (page) => settles(page.waitForFunction(() => document.activeElement?.closest("[role=dialog]") && !document.activeElement.matches("button, a, input, select, [role=dialog]"), null, { timeout: 3000 }));
 const actionInFocus = (page) => page.evaluate(() => (document.activeElement?.matches("button, a, input, select") ? document.activeElement.outerHTML.slice(0, 120) : ""));
 
 /** After "Already recorded", the next entry is of the kind the user had chosen. */
@@ -1869,6 +1882,7 @@ async function reviewChecks(open, other, check) {
     await other.edit(id, theirs);
     await d.button("Save changes").click();
     await d.button("Review").waitFor();
+    await pause(page); // Review came up next to where Save was pressed
     return writes(page, `/products/${id}`, "PATCH");
   };
 
@@ -1894,6 +1908,7 @@ async function reviewChecks(open, other, check) {
       await quiet(page);
       check(say(`nor does Enter in a field, or Save changes, until the user has chosen (${how})`), (await get(id)).name === "Theirs" && (await d.sheet.getByLabel("Name").inputValue()) === "Mine" && sent.length === 0, `${(await get(id)).name}, ${sent.length} sent`);
       if (i % 2) {
+        await pause(page);
         await d.button("Replace with mine").dblclick();
         await d.toast("Saved Mine");
         await quiet(page);
@@ -1909,7 +1924,7 @@ async function reviewChecks(open, other, check) {
 
   await open(DESKTOP, async (page, d) => {
     const sent = await conflict(page, d, "p_005", { name: "Theirs" });
-    await d.button("Review").click();
+    await d.choose("Review");
     await d.alert("Name is now Theirs").waitFor();
     await d.close();
     await page.reload();
@@ -1919,7 +1934,7 @@ async function reviewChecks(open, other, check) {
     await quiet(page);
     check(say("closed and reloaded before choosing, the question is still there and nothing is saved"), (await get("p_005")).name === "Theirs" && (await d.alert("Name is now Theirs").count()) === 1 && (await d.sheet.getByLabel("Name").inputValue()) === "Mine" && sent.length === 0, `${(await get("p_005")).name}, ${sent.length} sent`);
     await other.edit("p_005", { name: "Theirs again" });
-    await d.button("Replace with mine").click();
+    await d.choose("Replace with mine");
     await quiet(page);
     check(say("their name changed again since: asked again, not replaced"), (await get("p_005")).name === "Theirs again" && (await d.button("Review").count()) === 1, (await get("p_005")).name);
   });
@@ -1977,6 +1992,7 @@ async function categoryPressChecks(open, other, check) {
       check(say(`${how} on Add, after an unanswered one was added, doesn't add a second`), (await names(`Yard${i}`)) === first && sent.length === 2, `${await names(`Yard${i}`)}; ${sent.length} sent`);
       check(say(`and the page says which was added, without claiming the other (${how})`), (await d.alert(`${first} was already added`).count()) === 1 && (await page.locator("[data-toast]", { hasText: `Added ${second}` }).count()) === 0);
       if (i % 2) {
+        await pause(page);
         await d.button("Add this too").dblclick();
         await d.toast(`Added ${second}`);
         await quiet(page);
@@ -2009,6 +2025,7 @@ async function categoryPressChecks(open, other, check) {
         await d.button(`Keep Theirs ${i}`).click();
         check(say(`Keep leaves theirs, and focus on Rename (${how})`), (await read()).name === `Theirs ${i}` && (await d.focusBecomes(`Rename Theirs ${i}`)) && sent.length === 1);
       } else {
+        await pause(page);
         await d.button("Use my name").dblclick();
         await d.toast(`Renamed to Mine ${i}.`);
         await quiet(page);
@@ -2229,7 +2246,607 @@ async function tidyEditChecks(open, other, check) {
   });
 }
 
-export const RELIABILITY_GROUPS = { lostAnswerChecks, unresolvedChecks, refusedChecks, switchingChecks, resetChecks, inputChecks, overlapChecks, signOutChecks, focusChecks, displayChecks, countChecks, unreadableChecks, failedSignOutChecks, refusedEditChecks, pressChecks, sameKindChecks, reviewChecks, categoryPressChecks, tidyNameChecks, missedChecks, tidyEditChecks };
+/** Twice at one spot, as a person does it: by the second click the page may have changed under the pointer. */
+async function clickTwice(page, button, { gap = 200, times = 2 } = {}) {
+  await pause(page); // the first of them is meant, whatever was pressed here before
+  await button.scrollIntoViewIfNeeded();
+  const box = await button.boundingBox();
+  for (let i = 0; i < times; i++) {
+    if (i > 0) await page.waitForTimeout(gap);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  }
+}
+/** Long enough that the next press can only be meant (press-guard.mjs). */
+const pause = (page) => page.waitForTimeout(900);
+const SIZES = [320, 360, 375, 412, 768, 1280].map((width) => ({ width, height: width < 768 ? 740 : 800 }));
+
+/** Fates for the requests to `path`, in order: "never" arrives, or is saved and its answer "lost". */
+async function fates(page, path, ...list) {
+  await page.route(`**${API}${path}`, async (route) => {
+    if (route.request().method() !== "POST" || list.length === 0) return route.fallback();
+    if (list.shift() === "lost") await route.fetch();
+    await route.abort("failed");
+  });
+}
+
+/** A second click, 200 ms later, never presses a button that has moved there meanwhile. */
+async function movedButtonChecks(open, other, check) {
+  const say = (text) => `stockroom moved buttons: ${text}`;
+  const get = async (id) => (await other.product(id)).product;
+  let n = 0;
+  const next = () => `p_0${String(++n).padStart(2, "0")}`;
+  for (const size of SIZES) {
+    const at = `${size.width}px`;
+    await open(size, async (page, d) => {
+      const id = next();
+      await d.visit(id);
+      await d.button("Edit").click();
+      await d.sheet.getByLabel("Name").fill("Mine");
+      await other.edit(id, { name: "Theirs" });
+      await d.button("Save changes").click();
+      await d.button("Review").waitFor();
+      const sent = writes(page, `/products/${id}`, "PATCH");
+      await clickTwice(page, d.button("Review"));
+      await quiet(page);
+      const field = await d.sheet.getByLabel("Name").inputValue().catch(() => "closed");
+      check(say(`Review clicked twice only reviews (${at})`), (await get(id)).name === "Theirs" && field === "Mine" && sent.length === 0 && (await d.button("Replace with mine").count()) === 1, `server ${(await get(id)).name}, field ${field}`);
+      await clickTwice(page, d.button("Replace with mine"));
+      await d.toast("Saved Mine");
+      await quiet(page);
+      check(say(`Replace with mine, meant, then saves it once (${at})`), (await get(id)).name === "Mine" && sent.length === 1, `${(await get(id)).name}, ${sent.length} sent`);
+    });
+
+    await open(size, async (page, d) => {
+      const id = next();
+      const { level } = await get(id);
+      const news = d.alert("Not recorded: Received 5");
+      await d.visit(id);
+      await fates(page, `/products/${id}/movements`, "never", "lost");
+      for (const amount of ["5", "6"]) {
+        await d.amount().fill(amount);
+        await d.button("Record").click();
+        await d.alert("It may have been recorded").waitFor();
+      }
+      await d.button("Record").click();
+      await d.button("Done").waitFor();
+      const before = await news.count();
+      await clickTwice(page, d.button("Done"));
+      await quiet(page);
+      const after = [await news.count(), await d.alert("Already recorded").count()].join();
+      await page.reload();
+      await d.loaded();
+      check(say(`Done clicked twice closes only its own message (${at})`), before === 1 && after === "1,0" && (await news.count()) === 1 && (await get(id)).level === level + 6, `${before} → ${after}, after a reload ${await news.count()}; ${level} → ${(await get(id)).level}`);
+    });
+
+    await open(size, async (page, d) => {
+      const id = next();
+      const { level } = await get(id);
+      const news = d.alert("Not recorded");
+      await d.visit(id);
+      await fates(page, `/products/${id}/movements`, "never", "never");
+      for (const amount of ["5", "6"]) {
+        await d.amount().fill(amount);
+        await d.button("Record").click();
+        await d.alert("It may have been recorded").waitFor();
+      }
+      await d.amount().fill("7");
+      await d.button("Record").click();
+      await d.toast("Received 7");
+      await quiet(page);
+      const before = await news.count();
+      await clickTwice(page, d.button("Dismiss").first());
+      await quiet(page);
+      check(say(`Dismiss clicked twice lets go of one of two (${at})`), before === 2 && (await news.count()) === 1 && (await d.alert("Not recorded: Received 6").count()) === 1 && (await get(id)).level === level + 7, `${before} → ${await news.count()}`);
+      await pause(page);
+      await d.choose("Dismiss");
+      await quiet(page);
+      check(say(`and of the other when that is meant (${at})`), (await news.count()) === 0);
+    });
+  }
+
+  // The page is busy from just after the change until long after the second click.
+  await open(SIZES[4], async (page, d) => {
+    const id = next();
+    await d.visit(id);
+    await d.button("Edit").click();
+    await d.sheet.getByLabel("Name").fill("Mine");
+    await other.edit(id, { name: "Theirs" });
+    await d.button("Save changes").click();
+    await pause(page);
+    const box = await d.button("Review").boundingBox();
+    const at = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.click(...at);
+    await d.button("Use theirs").waitFor();
+    await page.waitForTimeout(150);
+    const busy = page.evaluate(() => {
+      for (const end = performance.now() + 1200; performance.now() < end; );
+    });
+    await page.waitForTimeout(100);
+    await page.mouse.click(...at);
+    await busy;
+    await quiet(page);
+    const field = await d.sheet.getByLabel("Name").inputValue().catch(() => "closed");
+    check(say("nor does a second click that a busy page handles late"), (await get(id)).name === "Theirs" && field === "Mine", `server ${(await get(id)).name}, field ${field}`);
+  });
+
+  for (const size of [SIZES[0], SIZES[4]]) {
+    await open(size, async (page, d) => {
+      const id = next();
+      await d.visit(id);
+      await d.button("Edit").click();
+      await d.sheet.getByLabel("Name").fill("Mine");
+      await other.edit(id, { name: "Theirs" });
+      await d.button("Save changes").click();
+      await d.button("Review").waitFor();
+      const slow = await hold(page, `/products/${id}`, "GET");
+      const clicking = clickTwice(page, d.button("Review"), { times: 12 });
+      await slow.started;
+      await page.waitForTimeout(700);
+      await slow.release();
+      await clicking;
+      await quiet(page);
+      const field = await d.sheet.getByLabel("Name").inputValue().catch(() => "closed");
+      check(say(`nor does clicking on and on while the latest loads (${size.width}px)`), (await get(id)).name === "Theirs" && field === "Mine", `server ${(await get(id)).name}, field ${field}`);
+    });
+  }
+}
+
+/** Of several unanswered entries, each that was never saved is said to be, whatever became of the others. */
+async function lostEntryChecks(open, other, check) {
+  const say = (text) => `stockroom lost entries: ${text}`;
+  const levelOf = async (id) => (await other.product(id)).product.level;
+  for (const [i, size] of [SIZES[0], MOBILE, DESKTOP].entries()) {
+    const at = `${size.width}px`;
+    await open(size, async (page, d) => {
+      const id = `p_01${i}`;
+      const start = await levelOf(id);
+      const seven = d.alert("Not recorded: Received 7");
+      const sent = [];
+      page.on("request", (r) => r.method() === "POST" && r.url().endsWith(`/products/${id}/movements`) && sent.push(r.postDataJSON()));
+      await d.visit(id);
+      await fates(page, `/products/${id}/movements`, "never", "lost");
+      for (const amount of ["7", "9"]) {
+        await d.amount().fill(amount);
+        await d.button("Record").click();
+        await d.alert("It may have been recorded").waitFor();
+      }
+      await d.amount().fill("4");
+      await d.button("Record").click();
+      await d.alert("Already recorded: Received 9").waitFor();
+      check(say(`7 never arrived, 9 did: entering 4 says so of both (${at})`), (await seven.count()) === 1 && (await levelOf(id)) === start + 9, `${start} → ${await levelOf(id)}, ${await seven.count()} said`);
+      await page.reload();
+      await d.loaded();
+      check(say(`and still does after a reload (${at})`), (await seven.count()) === 1 && (await d.alert("Already recorded: Received 9").count()) === 1);
+      await d.choose("Record this too");
+      await d.toast("Received 4");
+      await quiet(page);
+      check(say(`Record this too records the 4 and leaves the news about the 7 (${at})`), (await seven.count()) === 1 && (await levelOf(id)) === start + 13, `${start} → ${await levelOf(id)}`);
+      const late = await other.deliver(id, sent[0]);
+      check(say(`the 7, should it still arrive, is refused, as the page said (${at})`), late.status === 409 && (await levelOf(id)) === start + 13, `${late.status}, ${start} → ${await levelOf(id)}`);
+      await d.visit();
+      const notice = page.getByRole("note").filter({ hasText: "Received 7" });
+      const listed = await notice.count();
+      if (listed) await notice.getByRole("button", { name: "Show" }).click();
+      check(say(`with the product closed the page says it, and leads to it (${at})`), listed === 1 && (await settles(seven.waitFor({ timeout: 5000 }))));
+      if (!listed) return;
+      await pause(page);
+      await seven.getByRole("button", { name: "Put it back" }).click();
+      await d.button("Record").click();
+      await d.toast("Received 7");
+      await quiet(page);
+      check(say(`put back and recorded, everything entered counts once (${at})`), (await levelOf(id)) === start + 20 && (await seven.count()) === 0, `${start} → ${await levelOf(id)}`);
+    });
+  }
+
+  await open(MOBILE, async (page, d) => {
+    const start = await levelOf("p_013");
+    await d.visit("p_013");
+    await fates(page, "/products/p_013/movements", "never", "never", "lost");
+    for (const amount of ["5", "6", "9"]) {
+      await d.amount().fill(amount);
+      await d.button("Record").click();
+      await d.alert("It may have been recorded").waitFor();
+    }
+    await other.receive("p_013", 100);
+    await d.amount().fill("4");
+    await d.button("Record").click();
+    await d.alert("Already recorded: Received 9").waitFor();
+    await d.choose("Discard it");
+    await page.reload();
+    await d.loaded();
+    const said = (await d.alert("Not recorded").allInnerTexts()).map((t) => t.match(/Received \d+/)?.[0]).join();
+    check(say("two that never arrived are both named, with a colleague's delivery in between"), said === "Received 5,Received 6" && (await levelOf("p_013")) === start + 109, `${said}; ${start} → ${await levelOf("p_013")}`);
+  });
+
+  for (const size of [MOBILE, DESKTOP]) {
+    const at = `${size.width}px`;
+    const tag = size === MOBILE ? "M" : "D";
+    const names = async () => (await other.data()).categories.map((c) => c.name).filter((n) => /^(One|Two|Three) [MD]$/.test(n) && n.endsWith(tag)).join();
+    await open(size, async (page, d) => {
+      const news = d.alert(`Not added: One ${tag}`);
+      await d.manage();
+      await fates(page, "/categories", "never", "lost");
+      for (const name of ["One", "Two"]) {
+        await d.sheet.getByLabel("New category").fill(`${name} ${tag}`);
+        await d.button("Add").click();
+        await d.sheet.getByText("It may have been added").waitFor();
+      }
+      await d.sheet.getByLabel("New category").fill(`Three ${tag}`);
+      await d.button("Add").click();
+      await d.button("Add this too").waitFor();
+      check(say(`a category that never arrived is said not to be added (${at})`), (await news.count()) === 1 && (await names()) === `Two ${tag}`, await names());
+      await d.choose("Add this too");
+      await d.toast(`Added Three ${tag}`);
+      await page.goto(page.url());
+      await page.locator("main p[aria-live]").first().waitFor();
+      const notice = page.getByRole("note").filter({ hasText: `One ${tag}` });
+      const listed = await notice.count();
+      check(say(`and still is after a reload, on the page (${at})`), listed === 1 && (await names()) === `Three ${tag},Two ${tag}`, await names());
+      if (!listed) return;
+      await notice.getByRole("button", { name: "Show" }).click();
+      await news.getByRole("button", { name: "Put it back" }).click();
+      await d.button("Add").click();
+      await d.toast(`Added One ${tag}`);
+      await quiet(page);
+      check(say(`put back, it is added once (${at})`), (await names()) === `One ${tag},Three ${tag},Two ${tag}` && (await news.count()) === 0, await names());
+    });
+
+    const skus = async () => (await other.data()).products.map((p) => p.sku).filter((s) => s.startsWith(`LST-${tag}`)).sort().join();
+    await open(size, async (page, d) => {
+      const news = d.alert(`Not added: Lost 1 (LST-${tag}1)`);
+      const name = async (n) => {
+        await d.sheet.getByLabel("Name").fill(`Lost ${n}`);
+        await d.sheet.getByLabel("SKU").fill(`LST-${tag}${n}`);
+        await d.button("Add product").click();
+      };
+      await d.visit();
+      await page.getByRole("button", { name: "Add product" }).first().click();
+      await fates(page, "/products", "never", "lost");
+      await d.sheet.getByLabel("Unit cost (£)").fill("1.10");
+      await d.sheet.getByLabel("Reorder point").fill("2");
+      for (const n of [1, 2]) {
+        await name(n);
+        await d.alert("It may have been saved").waitFor();
+      }
+      await name(3);
+      await d.button("Add this too").waitFor();
+      check(say(`a product that never arrived is said not to be added (${at})`), (await news.count()) === 1 && (await skus()) === `LST-${tag}2`, await skus());
+      await d.choose("Add this too");
+      await d.toast("Added Lost 3");
+      await d.visit();
+      const notice = page.getByRole("note").filter({ hasText: "Lost 1" });
+      const listed = await notice.count();
+      check(say(`and still is after a reload, on the page (${at})`), listed === 1 && (await skus()) === `LST-${tag}2,LST-${tag}3`, await skus());
+      if (!listed) return;
+      await notice.getByRole("button", { name: "Show" }).click();
+      await news.getByRole("button", { name: "Put it back" }).click();
+      await d.button("Add product").click();
+      await d.toast("Added Lost 1");
+      await quiet(page);
+      check(say(`put back, it is added once (${at})`), (await skus()) === `LST-${tag}1,LST-${tag}2,LST-${tag}3` && (await page.getByRole("note").filter({ hasText: "Lost 1" }).count()) === 0, await skus());
+    });
+  }
+}
+
+/** Discard and Put it back, pressed more than once, save nothing, whatever else is in the form. */
+async function recoverChecks(open, other, check) {
+  const say = (text) => `stockroom recovery: ${text}`;
+  const get = async (id) => (await other.product(id)).product;
+  const categories = async () => (await other.data()).categories.map((c) => c.name);
+  for (const [i, [how, press]] of Object.entries(PRESSES).entries()) {
+    const size = i % 2 ? MOBILE : DESKTOP;
+    const idle = async (page) => (await actionInFocus(page)) === "";
+    // The second half of a double click may focus the field that is there by then.
+    const pointer = how === "a double click";
+    await open(size, async (page, d) => {
+      const id = `p_02${i}`;
+      await d.visit(id);
+      await d.amount().fill("9");
+      await other.reset();
+      const { level } = await get(id);
+      await page.reload();
+      await d.loaded();
+      await d.amount().fill("5");
+      await press(page, d.button("Discard"));
+      await quiet(page);
+      check(say(`${how} on Discard doesn't record what is in the form`), (await get(id)).level === level && (await d.amount().inputValue()) === "5" && (await d.sheet.getByText("before the demo data was reset").count()) === 0 && (await idle(page)), `${level} → ${(await get(id)).level}; ${await actionInFocus(page)}`);
+    });
+
+    await open(size, async (page, d) => {
+      const id = `p_03${i}`;
+      await d.visit(id);
+      await d.amount().fill("9");
+      await other.reset();
+      const { reorderPoint } = await get(id);
+      await page.reload();
+      await d.loaded();
+      await d.button("Edit").click();
+      await d.sheet.getByLabel("Reorder point").fill("77");
+      await press(page, d.button("Discard"));
+      await quiet(page);
+      const field = await d.sheet.getByLabel("Reorder point").inputValue().catch(() => "closed");
+      check(say(`nor save an open edit (${how})`), (await get(id)).reorderPoint === reorderPoint && field === "77" && (await idle(page)), `${reorderPoint} → ${(await get(id)).reorderPoint}, field ${field}`);
+    });
+
+    await open(size, async (page, d) => {
+      await d.manage();
+      await d.button("Rename Tools").click();
+      await d.sheet.getByLabel("New name for Tools").fill("Before the reset");
+      await other.reset();
+      await d.manage();
+      await d.sheet.getByLabel("New category").fill("Half typed");
+      await press(page, d.button("Discard"));
+      await quiet(page);
+      check(say(`nor add a half-typed category (${how})`), !(await categories()).includes("Half typed") && (await d.sheet.getByLabel("New category").inputValue()) === "Half typed" && (await idle(page)), (await categories()).join());
+      await d.sheet.getByLabel("New category").fill("");
+    });
+
+    await open(size, async (page, d) => {
+      const id = `p_04${i}`;
+      const { level } = await get(id);
+      const sent = writes(page, `/products/${id}/movements`);
+      await d.visit(id);
+      await fates(page, `/products/${id}/movements`, "never");
+      await d.amount().fill("7");
+      await d.button("Record").click();
+      await d.alert("It may have been recorded").waitFor();
+      await d.amount().fill("");
+      await press(page, d.button("Put it back"));
+      await quiet(page);
+      check(say(`${how} on Put it back fills the entry in and records nothing`), (await get(id)).level === level && (await d.amount().inputValue()) === "7" && sent.length === 1 && (pointer || (await idle(page))), `${level} → ${(await get(id)).level}, ${sent.length} sent; ${await actionInFocus(page)}`);
+      await pause(page);
+      await d.button("Record").click();
+      await d.toast("Received 7");
+      check(say(`Record then does, once (${how})`), (await get(id)).level === level + 7);
+    });
+
+    await open(size, async (page, d) => {
+      const name = `Alpha ${i}`;
+      const sent = writes(page, "/categories");
+      await d.manage();
+      await fates(page, "/categories", "never");
+      await d.sheet.getByLabel("New category").fill(name);
+      await d.button("Add").click();
+      await d.sheet.getByText("It may have been added").waitFor();
+      await d.sheet.getByLabel("New category").fill("");
+      await press(page, d.button("Put it back"));
+      await quiet(page);
+      check(say(`the same for a category (${how})`), !(await categories()).includes(name) && (await d.sheet.getByLabel("New category").inputValue()) === name && sent.length === 1 && (await idle(page)), `${sent.length} sent`);
+    });
+
+    await open(size, async (page, d) => {
+      const sku = `PUT-${i}`;
+      const added = async () => (await other.data()).products.filter((p) => p.sku === sku).length;
+      const sent = writes(page, "/products");
+      await d.visit();
+      await page.getByRole("button", { name: "Add product" }).first().click();
+      await fates(page, "/products", "never");
+      const fields = [["Name", "Put back"], ["SKU", sku], ["Unit cost (£)", "1.10"], ["Reorder point", "2"]];
+      for (const [label, text] of fields) await d.sheet.getByLabel(label).fill(text);
+      await d.button("Add product").click();
+      await d.alert("It may have been saved").waitFor();
+      for (const [label] of fields) await d.sheet.getByLabel(label).fill("");
+      await press(page, d.button("Put it back"));
+      await quiet(page);
+      const back = await d.sheet.getByLabel("SKU").inputValue().catch(() => "closed");
+      check(say(`and for a product (${how})`), (await added()) === 0 && back === sku && sent.length === 1 && (await idle(page)), `${await added()} added, ${sent.length} sent`);
+    });
+  }
+}
+
+/** Buttons that are below the sheet's edge, or under something else. */
+const hiddenButtons = (d, selector = "[role=alert] button") =>
+  d.sheet.evaluate(
+    (sheet, selector) =>
+      [...sheet.querySelectorAll(selector)]
+        .filter((b) => {
+          const r = b.getBoundingClientRect();
+          return r.bottom > innerHeight || !b.contains(document.elementFromPoint(r.x + r.width / 2, r.bottom - 2));
+        })
+        .map((b) => `${b.textContent} ${Math.round(b.getBoundingClientRect().bottom)}`),
+    selector,
+  );
+
+/** What the last review found besides, and protections nothing else would miss. */
+async function smallerChecks(open, other, check) {
+  const say = (text) => `stockroom smaller: ${text}`;
+  const get = async (id) => (await other.product(id)).product;
+  const category = async (name) => (await other.data()).categories.find((c) => c.name === name);
+
+  for (const size of SIZES) {
+    await open(size, async (page, d) => {
+      const tag = String(size.width);
+      await d.manage();
+      await fates(page, "/categories", "never", "lost");
+      for (const name of ["Aa", "Bb"]) {
+        await d.sheet.getByLabel("New category").fill(name + tag);
+        await d.button("Add").click();
+        await d.sheet.getByText("It may have been added").waitFor();
+      }
+      await d.sheet.getByLabel("New category").fill(`Cc${tag}`);
+      await page.keyboard.press("Enter");
+      await d.button("Add this too").waitFor();
+      await d.button(`Rename Bb${tag}`).waitFor();
+      await quiet(page);
+      const hidden = await hiddenButtons(d);
+      check(say(`the category question's buttons are in view once the list has loaded (${tag}px)`), hidden.length === 0, hidden.join());
+
+      // Their new name moves the row to the end of a list that no longer fits.
+      const [mine] = (await other.data()).categories.filter((c) => c.name === `Aa${tag}` || c.name === `Bb${tag}`);
+      await d.button(`Rename ${mine.name}`).click();
+      await d.sheet.getByLabel(`New name for ${mine.name}`).fill("Mine");
+      await other.rename(mine.id, `Zz${tag}`);
+      await page.keyboard.press("Enter");
+      await d.button("Use my name").waitFor();
+      await d.sheet.getByLabel(`New name for Zz${tag}`).waitFor();
+      await quiet(page);
+      const below = await hiddenButtons(d, "li [role=alert] button");
+      check(say(`and so are a rename's, when their name moves the row (${tag}px)`), below.length === 0, below.join());
+    });
+  }
+
+  await open(DESKTOP, async (page, d) => {
+    const { id } = await category("Tools");
+    const sent = writes(page, `/categories/${id}`, "PATCH");
+    await d.manage();
+    await d.button("Rename Tools").click();
+    await d.sheet.getByLabel("New name for Tools").fill("Slowly");
+    const slow = await hold(page, "/products", "GET");
+    await page.keyboard.press("Enter");
+    await d.toast("Renamed to Slowly");
+    await slow.started;
+    await page.keyboard.press("Enter"); // opens it again, before the list has loaded
+    const field = await d.sheet.getByRole("textbox").first().inputValue();
+    await slow.release();
+    await quiet(page);
+    await page.keyboard.press("Enter");
+    await quiet(page);
+    check(say("a rename opened again before the list has loaded starts from the new name, and blames nobody"), field === "Slowly" && (await d.alert("It is now called").count()) === 0 && (await category("Slowly"))?.id === id && sent.length === 1, `${field}, ${sent.length} sent`);
+  });
+
+  await open(DESKTOP, async (page, d) => {
+    const active = () => page.evaluate(() => document.activeElement?.textContent?.trim() ?? "");
+    const opener = page.getByRole("button", { name: "Reset demo data" });
+    await d.visit();
+    await opener.click();
+    await page.getByRole("button", { name: "Cancel" }).focus();
+    await page.keyboard.press("Enter");
+    check(say("cancelling Reset gives focus back"), (await active()) === "Reset demo data", await active());
+    const { dataSetId } = await other.data();
+    await page.keyboard.press("Enter");
+    await page.getByRole("button", { name: "Reset", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await d.toast("Demo data reset.");
+    check(say("and so does Reset"), (await active()) === "Reset demo data" && (await other.data()).dataSetId !== dataSetId, await active());
+  });
+
+  await open(DESKTOP, async (page, d) => {
+    await d.visit();
+    await page.getByRole("button", { name: "Add product" }).first().click();
+    await fates(page, "/products", "lost");
+    for (const [label, text] of [["Name", "Focus 1"], ["SKU", "FOC-1"], ["Unit cost (£)", "1"], ["Reorder point", "2"]]) await d.sheet.getByLabel(label).fill(text);
+    await d.button("Add product").click();
+    await d.alert("It may have been saved").waitFor();
+    await d.sheet.getByLabel("SKU").fill("FOC-2");
+    await d.button("Add product").click();
+    await d.button("Add this too").waitFor();
+    const slow = await hold(page, "/products", "POST");
+    await d.button("Add this too").focus();
+    await page.keyboard.press("Enter");
+    await slow.started;
+    await settled(page);
+    const during = await d.active();
+    await slow.release();
+    await d.sheet.waitFor({ state: "hidden" });
+    check(say("Add this too keeps focus on a button of the form, then gives it back"), during === "Saving…" && (await d.focusBecomes("Add product")) && (await other.data()).products.filter((p) => p.sku.startsWith("FOC-")).length === 2, `${during}, then ${await d.active()}`);
+  });
+
+  await open(DESKTOP, async (page, d) => {
+    // First is saved, its answer lost. Second is refused over it, goes out again by itself, and is held up.
+    const sent = [];
+    await page.route(`**${API}/products/p_050`, async (route) => {
+      if (route.request().method() !== "PATCH") return route.fallback();
+      sent.push(route.request().postDataJSON());
+      if (sent.length === 2) return route.fallback();
+      if (sent.length === 1) await route.fetch();
+      await route.abort("failed");
+    });
+    await d.visit("p_050");
+    await d.button("Edit").click();
+    for (const name of ["First", "Second"]) {
+      await d.sheet.getByLabel("Name").fill(name);
+      await d.button("Save changes").click();
+      await d.alert("It may have been saved").waitFor();
+    }
+    await page.reload();
+    await d.loaded();
+    await quiet(page);
+    const doubt = await d.sheet.getByText("It may have been saved").count();
+    await d.button("Cancel").click();
+    check(say("an edit that can still arrive is called in doubt after a reload, and on Cancel"), sent.length === 3 && doubt === 1 && (await d.toast("No answer came for Second")) && (await get("p_050")).name === "First", `${sent.length} sent, ${doubt} said, ${(await get("p_050")).name}`);
+    await d.button("Edit").click();
+    check(say("and when it is opened again"), (await d.note("No answer came for Second").count()) === 1);
+    await d.button("Cancel").click();
+    const late = await other.patch("/products/p_050", sent[2]);
+    await page.reload();
+    await d.loaded();
+    await d.button("Edit").click();
+    check(say("once it has arrived, the page shows it and nothing is left in doubt"), late.status === 200 && (await get("p_050")).name === "Second" && (await d.sheet.getByLabel("Name").inputValue()) === "Second" && (await d.note("No answer came").count()) === 0, `${late.status}, ${(await get("p_050")).name}`);
+  });
+
+  await open(DESKTOP, async (page, d) => {
+    await d.manage();
+    const { id } = await category("Safety");
+    const sent = writes(page, `/categories/${id}`, "PATCH");
+    await d.button("Rename Safety").click();
+    await d.sheet.getByLabel("New name for Safety").fill("Held");
+    await page.evaluate(() => {
+      window.opened = 0;
+      new MutationObserver((changes) => {
+        for (const { addedNodes } of changes) for (const node of addedNodes) if (node instanceof Element && (node.matches("form") || node.querySelector("form"))) window.opened++;
+      }).observe(document.querySelector("[role=dialog]"), { childList: true, subtree: true });
+    });
+    await PRESSES["Enter held down"](page, d.sheet.getByLabel("New name for Safety"));
+    await quiet(page);
+    const opened = await page.evaluate(() => window.opened);
+    check(say("Enter held down on a rename saves it once and doesn't open it again"), sent.length === 1 && opened === 0 && !!(await category("Held")), `${sent.length} sent, opened ${opened} times`);
+  });
+
+  await open(DESKTOP, async (page, d) => {
+    const { version } = await get("p_051");
+    const sent = writes(page, "/products/p_051", "PATCH");
+    await d.visit("p_051");
+    await d.button("Edit").click();
+    await d.button("Save changes").click();
+    await d.button("Edit").waitFor();
+    await quiet(page);
+    check(say("an edit with nothing changed closes, sends nothing and claims nothing"), sent.length === 0 && (await get("p_051")).version === version && (await page.locator("[data-toast]").count()) === 0, `${sent.length} sent`);
+  });
+
+  await open(DESKTOP, async (page, d) => {
+    const { id, version } = await category("Kitchen");
+    await d.manage();
+    await d.button("Rename Kitchen").click();
+    await d.sheet.getByLabel("New name for Kitchen").fill("Mine");
+    await other.rename(id, "Theirs");
+    await page.keyboard.press("Enter");
+    await d.alert("It is now called Theirs").waitFor();
+    await d.sheet.getByLabel("New name for Theirs").fill("Mine, edited");
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.press("Enter");
+      await quiet(page);
+    }
+    const now = (await other.data()).categories.find((c) => c.id === id);
+    check(say("editing the name after a conflict still doesn't replace a colleague's"), now.name === "Theirs" && now.version === version + 1 && (await d.button("Use my name").count()) === 1, `${now.name}, v${now.version}`);
+    await d.choose("Use my name");
+    await d.toast("Renamed to Mine, edited");
+    check(say("until Use my name is pressed"), (await other.data()).categories.find((c) => c.id === id).name === "Mine, edited");
+  });
+
+  // Last: it resets the data.
+  await open(DESKTOP, async (page, d) => {
+    await d.visit("p_052");
+    await d.amount().fill("8");
+    await other.reset();
+    const { level } = await get("p_052");
+    await page.reload();
+    await d.button("Use it here").waitFor();
+    await fates(page, "/products/p_052/movements", "never");
+    await d.amount().fill("7");
+    await d.button("Record").click();
+    await d.alert("It may have been recorded").waitFor();
+    await d.amount().fill("9");
+    await d.button("Record").click();
+    await d.alert("Not recorded: Received 7").waitFor();
+    await quiet(page);
+    check(say("Use it here waits while the form has an entry to tell of"), (await d.note("Received 8").count()) === 1 && (await d.button("Use it here").count()) === 0);
+    await d.button("Dismiss").focus();
+    await page.keyboard.press("Enter");
+    check(say("and is offered once that is dealt with, with focus on nothing Enter presses"), (await d.button("Use it here").count()) === 1 && (await actionInFocus(page)) === "" && (await get("p_052")).level === level + 9, `${await actionInFocus(page)}; ${level} → ${(await get("p_052")).level}`);
+  });
+}
+
+export const RELIABILITY_GROUPS = { lostAnswerChecks, unresolvedChecks, refusedChecks, switchingChecks, resetChecks, inputChecks, overlapChecks, signOutChecks, focusChecks, displayChecks, countChecks, unreadableChecks, failedSignOutChecks, refusedEditChecks, pressChecks, sameKindChecks, reviewChecks, categoryPressChecks, tidyNameChecks, missedChecks, tidyEditChecks, movedButtonChecks, lostEntryChecks, recoverChecks, smallerChecks };
 
 /** @param {{ call: Function, check: Function, withPage: Function }} tools */
 export async function stockroomReliabilityChecks(browser, url, { check, withPage, call }, groups = Object.values(RELIABILITY_GROUPS)) {

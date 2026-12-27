@@ -60,7 +60,9 @@ export function readAnswer(status, text, isExpected) {
   if (status >= 200 && status < 300) return isExpected(answer.data) ? { ok: true, data: answer.data } : { ok: false, code: "unreadable", error: {} };
   if (status === 401 && (text.trim() === SIGNED_OUT || answer.error === SIGNED_OUT)) return { ok: false, code: "signed_out", error: {} };
   const { error } = answer;
-  if (isObject(error) && typeof error.code === "string" && typeof error.message === "string") return { ok: false, code: error.code, error };
+  // "An earlier one was recorded" is only an answer if it says which.
+  const complete = isObject(error) && (error.code !== "already_recorded" || (Array.isArray(error.recorded) && error.recorded.length > 0 && error.recorded.every((id) => typeof id === "string")));
+  if (complete && typeof error.code === "string" && typeof error.message === "string") return { ok: false, code: error.code, error };
   return { ok: false, code: "unreadable", error: {} };
 }
 
