@@ -1,4 +1,5 @@
 import { Gallery } from "@/components/gallery/gallery";
+import { Intro } from "@/components/gallery/intro";
 import { SiteHeader } from "@/components/site-header";
 import { requireAccess } from "@/lib/access/server";
 import { getPrototypes } from "@/lib/prototypes";
@@ -19,7 +20,8 @@ export default async function Home() {
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-16 sm:px-6">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 sm:px-6 sm:pb-24">
+        <Intro />
         <Gallery prototypes={prototypes} now={requestTime()} />
       </main>
     </>

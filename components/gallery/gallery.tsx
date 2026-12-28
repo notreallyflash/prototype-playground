@@ -1,15 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { SearchIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import type { GalleryPrototype } from "@/lib/prototypes";
-import { collectTags, filterPrototypes } from "./filter";
+import { collectTags, filterPrototypes, type GalleryFilter } from "./filter";
 import { PrototypeCard } from "./prototype-card";
 import { TagFilter } from "./tag-filter";
+import { useGalleryFilter } from "./use-gallery-filter";
 
 /**
  * Applies a filter change inside a view transition, so cards fade and slide
@@ -33,111 +35,102 @@ function withViewTransition(update: () => void) {
     });
 }
 
+/** The first two cards are in view on most screens. */
+const EAGER = 2;
+
 /**
  * `now` comes from the server, so relative dates match on hydration.
  */
 export function Gallery({ prototypes, now }: { prototypes: GalleryPrototype[]; now: number }) {
-  // The input updates immediately; the filter query updates inside the
-  // transition, so fast typing never loses characters.
-  const [input, setInput] = useState("");
-  const [query, setQuery] = useState("");
-  const [tag, setTag] = useState<string | null>(null);
-  const [showHidden, setShowHidden] = useState(false);
+  const [filter, setFilter] = useGalleryFilter();
+  // The input updates immediately; the filter updates inside the transition,
+  // so fast typing never loses characters.
+  const [input, setInput] = useState(filter.query);
+  const searchRef = useRef<HTMLInputElement>(null);
 
-  const hasHidden = prototypes.some((p) => p.hidden);
-  const visibleSource = showHidden
-    ? prototypes
-    : prototypes.filter((p) => !p.hidden);
-  const tags = collectTags(visibleSource);
+  const { showHidden } = filter;
+  const listed = showHidden ? prototypes : prototypes.filter((p) => !p.hidden);
+  const tags = collectTags(listed);
+  // A tag only hidden entries have goes with them; an old address may name one that is gone.
+  const tag = filter.tag !== null && tags.includes(filter.tag) ? filter.tag : null;
+  const query = filter.query;
   const results = filterPrototypes(prototypes, { query, tag, showHidden });
+  const change = (next: Partial<GalleryFilter>) => withViewTransition(() => setFilter({ query: input, tag, showHidden, ...next }));
 
   const filtered = Boolean(query.trim() || tag);
-  const count = `${results.length} ${results.length === 1 ? "entry" : "entries"}`;
+  const total = `${listed.length} ${listed.length === 1 ? "entry" : "entries"}`;
   const clear = () => {
     setInput("");
-    withViewTransition(() => {
-      setQuery("");
-      setTag(null);
-    });
+    change({ query: "", tag: null });
+    // The button goes away, so focus moves to where filtering starts.
+    searchRef.current?.focus();
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="mt-6 mb-1 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-        <h1 className="font-display text-[clamp(2rem,6vw,3.25rem)] leading-none font-[650]">
+    <section aria-labelledby="experiments" className="flex flex-col gap-4">
+      <div className="flex items-baseline justify-between gap-4 border-t border-dashed pt-6">
+        <h2 id="experiments" className="font-display text-2xl leading-none font-[650]">
           Experiments
-        </h1>
-        <p className="annotation text-muted-foreground" aria-live="polite">
-          {count} · recently updated first
+        </h2>
+        <p data-entry-count className="annotation text-right text-muted-foreground" aria-live="polite">
+          {filtered ? `${results.length} of ${total}` : total}
+          <span className="hidden sm:inline"> · recently updated first</span>
         </p>
       </div>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            type="search"
-            aria-label="Search prototypes"
-            placeholder="Search experiments"
-            value={input}
-            onChange={(e) => {
-              const value = e.target.value;
-              setInput(value);
-              withViewTransition(() => setQuery(value));
-            }}
-            className="h-11 rounded-xl pl-9 text-base sm:text-sm"
-          />
-        </div>
-        {hasHidden && (
-          <div className="flex min-h-11 items-center gap-2">
-            <Switch
-              id="show-hidden"
-              checked={showHidden}
-              onCheckedChange={(checked) =>
-                withViewTransition(() => setShowHidden(checked))
-              }
+
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-x-5 gap-y-2 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
+            <SearchIcon aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              ref={searchRef}
+              type="search"
+              aria-label="Search prototypes"
+              placeholder="Search experiments"
+              value={input}
+              onChange={(e) => {
+                const value = e.target.value;
+                setInput(value);
+                change({ query: value });
+              }}
+              className="h-11 rounded-xl pl-10 text-base sm:text-sm"
             />
-            <Label htmlFor="show-hidden" className="text-muted-foreground">
-              Show hidden
-            </Label>
           </div>
-        )}
+          {prototypes.some((p) => p.hidden) && (
+            <div className="flex min-h-11 items-center gap-2">
+              <Switch id="show-hidden" checked={showHidden} onCheckedChange={(checked) => change({ showHidden: checked })} />
+              <Label htmlFor="show-hidden" className="flex min-h-11 items-center text-muted-foreground">
+                Show hidden
+              </Label>
+            </div>
+          )}
+        </div>
+        {tags.length > 0 && <TagFilter tags={tags} selected={tag} onSelect={(next) => change({ tag: next })} />}
       </div>
 
-      {tags.length > 0 && (
-        <TagFilter
-          tags={tags}
-          selected={tag}
-          onSelect={(next) => withViewTransition(() => setTag(next))}
-        />
-      )}
-
       {results.length > 0 ? (
-        <ul className="grid grid-cols-1 gap-x-5 gap-y-7 pt-2 sm:grid-cols-2 lg:grid-cols-3">
-          {results.map((p) => (
-            <li
-              key={p.slug}
-              style={{ viewTransitionName: `card-${p.slug}` }}
-            >
-              <PrototypeCard prototype={p} now={now} />
-            </li>
-          ))}
+        <ul className="grid grid-cols-1 gap-5 pt-2 md:grid-cols-2 lg:gap-6">
+          {results.map((p, index) => {
+            const wide = index === 0 && results.length % 2 === 1;
+            return (
+              <li key={p.slug} style={{ viewTransitionName: `card-${p.slug}` }} className={wide ? "md:col-span-2" : undefined}>
+                <PrototypeCard prototype={p} now={now} wide={wide} eager={index < EAGER} />
+              </li>
+            );
+          })}
         </ul>
       ) : (
-        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed py-14 text-center">
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed px-4 py-14 text-center">
           <p className="annotation text-muted-foreground">
             {prototypes.length === 0 ? "No prototypes yet." : "No matches."}
           </p>
           {filtered && (
-            <button
-              type="button"
-              onClick={clear}
-              className="min-h-11 rounded-lg px-3 text-sm font-medium text-foreground underline-offset-4 hover:underline active:underline"
-            >
+            <Button variant="outline" className="h-11 px-4" onClick={clear}>
               Clear filters
-            </button>
+            </Button>
           )}
         </div>
       )}
-    </div>
+    </section>
   );
 }

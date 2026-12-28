@@ -30,8 +30,10 @@ import {
   thumbnailPaths,
 } from "./lib/prototypes.mjs";
 import { startGatedServer } from "./lib/server.mjs";
+import { shotFor } from "./lib/thumbnail-shots.mjs";
 
-const VIEWPORT = { width: 640, height: 400 };
+/** Every image, whatever size its page was shown at: sharp on a card on a phone or a large screen. */
+const OUTPUT_WIDTH = 1280;
 const SETTLE_MS = 1000;
 
 function readOptions(argv) {
@@ -78,10 +80,11 @@ function build() {
 
 
 async function capture(browser, baseUrl, slug, cookie) {
+  const shot = shotFor(slug);
   for (const theme of THEMES) {
     const context = await browser.newContext({
-      viewport: VIEWPORT,
-      deviceScaleFactor: 1,
+      viewport: { width: shot.width, height: Math.round(shot.width / 1.6) },
+      deviceScaleFactor: OUTPUT_WIDTH / shot.width,
       colorScheme: theme,
       reducedMotion: "reduce",
     });
@@ -103,6 +106,7 @@ async function capture(browser, baseUrl, slug, cookie) {
       .catch(() => {
         throw new Error(`${slug} (${theme}): still loading (aria-busy) after 10 s`);
       });
+    await shot.prepare?.(page);
     const file = thumbnailPaths(slug)[theme];
     await page.screenshot({ path: file, type: "webp", quality: 80 });
     await context.close();

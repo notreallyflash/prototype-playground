@@ -177,7 +177,7 @@ export async function identityChecks(browser, url, { check, withPage, slugs = []
         // Structure: one h1, the count matches the cards, every card numbered
         const structure = await page.evaluate(() => {
           const cards = [...document.querySelectorAll("main li a")];
-          const count = /(\d+) entr(?:y|ies)/.exec(document.querySelector("h1 + p")?.textContent ?? "")?.[1];
+          const count = /(\d+) entr(?:y|ies)/.exec(document.querySelector("[data-entry-count]")?.textContent ?? "")?.[1];
           return {
             h1: document.querySelectorAll("h1").length,
             cards: cards.length,
