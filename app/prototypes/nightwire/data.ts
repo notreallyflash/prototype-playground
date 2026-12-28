@@ -3,10 +3,15 @@ import type { Filter, Priority, Status, Task } from "@/components/nightwire/type
 
 export const TASKS_KEY = "nightwire:tasks";
 export const NO_FILTER: Filter = { day: null, project: null };
+export const GUIDE_KEY = "nightwire:guide";
+export const EXAMPLE = "Call the printer tomorrow !high #launch";
 export const UNDO_MS = 8000;
+/** how long quick add says what it added */
+export const ADDED_MS = 6000;
 
 type Sample = [title: string, project: string | null, priority: Priority, dueIn: number | null, status: Status, notes?: string];
 
+/** Their words and order are how a stored one is recognised (untouchedSamples): add to the end, never reword. */
 const SAMPLES: Sample[] = [
   ["Trace the packet loss on the Osaka relay", "infra", "high", 0, "doing", "Starts around 02:00 and clears by itself. Compare the relay's logs with the upstream provider's."],
   ["Rewrite the onboarding emails", "launch", "medium", 2, "doing"],
@@ -21,6 +26,8 @@ const SAMPLES: Sample[] = [
   ["Replace the office door reader", null, "low", null, "todo"],
   ["Patch the VPN gateway", "security", "high", -1, "done"],
   ["Agree the launch date", "launch", "medium", -3, "done"],
+  ["Book the dentist", "home", "medium", 4, "todo"],
+  ["Plan Sunday lunch", "home", "low", 6, "todo", "Eight people, two of them vegetarian."],
 ];
 
 /** The tasks shown until the first change; dated from today, so the week is never empty. */

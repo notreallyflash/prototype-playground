@@ -12,7 +12,7 @@ export function byUrgency(a: Task, b: Task): number;
 export function isOnDay(task: Task, day: string, today: string): boolean;
 export function matches(task: Task, filter: Filter, today: string): boolean;
 export function groupTasks(tasks: readonly Task[], today: string): Record<Group, Task[]>;
-export function rescheduleDays(today: string): { day: string; label: string }[];
+export function rescheduleDays(today: string, due?: string | null): { day: string; label: string }[];
 export function dayInSentence(day: string, today: string): string;
 export function untouchedSamples(tasks: readonly Task[], samples: readonly Task[]): Task[];
 export function weekLoad(tasks: readonly Task[], today: string): DayLoad[];

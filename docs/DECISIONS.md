@@ -425,6 +425,13 @@ The theme decision was accepted with a System option; see D-13.
 - **Alternatives:** Drawn covers: more striking, but they promise something the prototype isn't. Preparation inside each prototype's folder: self-contained, but it would bump `updatedAt` and reorder the gallery for a change of picture.
 - **Trade-offs:** Each card near the screen loads two images (15 to 45 KB each). Control panel text in the two tuners' thumbnails is too small to read on a phone; it shows that there are controls, not which.
 
+### C-25: Nightwire's week stays beside the list, and takes dropped tasks
+- **Who:** Claude, 2026-12-28, for the Nightwire phase the owner asked for.
+- **Context:** On a desktop Nightwire was a phone column in the middle of the screen, the week only filtered, icon buttons had no visible names, and a first visit explained nothing.
+- **Decision:** From `lg:` up the week and projects sit in a column that stays in view, so a task can be dropped on a day from anywhere in the list. Dragging uses pointer events and is for a mouse only; every open task also has the calendar button, for touch and keyboard. A first visit gets three things to try, ticked off by doing them.
+- **Alternatives:** A column per day: a different app, and unusable on a phone. The browser's drag and drop: Firefox can't start it on a button, and the row is mostly one. A tour of pop-ups: it covers what it explains. Single-letter shortcuts: they clash with speech input unless they can be turned off.
+- **Trade-offs:** Project filters now come before quick add on a phone, so reading and Tab order match at every width. Nightwire Tuner's preview keeps the old order.
+
 ### C-17: accepted as D-22
 The gallery card naming was accepted by the owner; see D-22.
 

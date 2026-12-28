@@ -1,4 +1,5 @@
 import { CalendarIcon } from "lucide-react";
+import type { KeyboardEvent, PointerEvent } from "react";
 import { STATUS_LABELS } from "@/components/nightwire/labels";
 import { TaskRow } from "@/components/nightwire/task-row";
 import type { Status, Task } from "@/components/nightwire/types.mjs";
@@ -16,6 +17,9 @@ type TaskListProps = {
   groups: Record<Group, Task[]>;
   today: string;
   glitchId: string | null;
+  /** the task just added */
+  freshId: string | null;
+  onGrab: (task: Task, event: PointerEvent) => void;
   /** the words searched for */
   terms: readonly string[];
   onStatus: (task: Task, status: Status, control: string) => void;
@@ -25,7 +29,17 @@ type TaskListProps = {
   onClearDone: (tasks: Task[]) => void;
 };
 
-export function TaskList({ groups, today, glitchId, terms, onStatus, onEdit, onReschedule, onClearDone }: TaskListProps) {
+/** Up and Down go to the same control of the next task, across sections. Tab still visits everything. */
+export function moveBetweenTasks(event: KeyboardEvent<HTMLElement>) {
+  const kind = /^(check|edit|start)-/.exec(document.activeElement?.id ?? "")?.[0];
+  if (!kind || (event.key !== "ArrowDown" && event.key !== "ArrowUp") || event.altKey || event.ctrlKey || event.metaKey) return;
+  const controls = [...event.currentTarget.querySelectorAll<HTMLElement>(`[id^="${kind}"]`)];
+  const next = controls[controls.findIndex((control) => control === document.activeElement) + (event.key === "ArrowDown" ? 1 : -1)];
+  event.preventDefault();
+  next?.focus();
+}
+
+export function TaskList({ groups, today, glitchId, freshId, onGrab, terms, onStatus, onEdit, onReschedule, onClearDone }: TaskListProps) {
   return ORDER.filter((group) => groups[group].length > 0).map((group) => (
     <section key={group} aria-labelledby={`nightwire-${group}`} className="flex flex-col gap-1">
       <div
@@ -59,15 +73,19 @@ export function TaskList({ groups, today, glitchId, terms, onStatus, onEdit, onR
               task={task}
               today={today}
               glitch={glitchId === task.id}
+              fresh={freshId === task.id}
+              onGrab={onGrab}
               onStatus={onStatus}
               onEdit={onEdit}
               title={terms.length > 0 ? <Marked text={task.title} terms={terms} /> : undefined}
               excerpt={excerpt && <Marked text={excerpt} terms={terms} />}
               action={
-                group === "overdue" && (
+                group !== "done" && (
                   <RescheduleMenu
                     today={today}
-                    trigger={<Button variant="ghost" size="icon" className="size-11" aria-label={`Reschedule: ${task.title}`} />}
+                    due={task.due}
+                    tip="Move to another day"
+                    trigger={<Button variant="ghost" size="icon" className={cn("size-11", group !== "overdue" && "text-muted-foreground")} aria-label={`Move to another day: ${task.title}`} />}
                     onPick={(day) => onReschedule([task], day)}
                     onOther={() => onEdit(task, "due")}
                   >

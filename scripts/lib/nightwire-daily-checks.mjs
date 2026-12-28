@@ -68,8 +68,10 @@ export async function nightwireDailyChecks(browser, url, { check, withPage }) {
         const name = `nightwire ${label}`;
         check(`${name}: overdue tasks come first, started or not`, (await titles(page)).join() === "Oldest,Started late,Doing,Plain", (await titles(page)).join());
 
-        await button(page, "Reschedule: Oldest").click();
+        await button(page, "Move to another day: Oldest").click();
         await page.getByRole("menuitem", { name: /^Tomorrow/ }).waitFor();
+        // Measured once it has finished opening.
+        await page.waitForFunction(() => document.querySelector("[role=menu]").getAnimations({ subtree: true }).length === 0);
         const small = await smallButtons(page);
         check(`${name}: rows and the reschedule menu have 44px targets`, small.length === 0, small.join(" | "));
         await page.getByRole("menuitem", { name: /^Tomorrow/ }).click();
@@ -88,7 +90,7 @@ export async function nightwireDailyChecks(browser, url, { check, withPage }) {
         await section(page, "Overdue").waitFor();
         check(`${name}: and is undone in one press`, (await dueBecomes(page, "Started late", -1)) && (await dueBecomes(page, "Oldest", -9)));
 
-        await button(page, "Reschedule: Oldest").click();
+        await button(page, "Move to another day: Oldest").click();
         await page.getByRole("menuitem", { name: "Pick a date…" }).click();
         await page.getByRole("dialog").waitFor();
         await page.waitForFunction(() => document.activeElement?.id === "nightwire-due", null, { timeout: 2000 }).catch(() => {});
@@ -97,7 +99,7 @@ export async function nightwireDailyChecks(browser, url, { check, withPage }) {
     ),
 
     open({}, LATE, async (page) => {
-      await button(page, "Reschedule: Oldest").focus();
+      await button(page, "Move to another day: Oldest").focus();
       await page.keyboard.press("Enter");
       // Focus enters the menu a moment after it appears; keys pressed before that go to its button.
       await page.waitForFunction(() => document.activeElement?.closest("[role=menu]"));
@@ -184,11 +186,90 @@ export async function nightwireDailyChecks(browser, url, { check, withPage }) {
       await page.keyboard.press("Enter");
       await row(page, "My own").waitFor();
       await button(page, "Clear samples").click();
-      await page.getByText("Cleared 12 sample tasks").waitFor();
+      await page.getByText("Cleared 14 sample tasks").waitFor();
       check("nightwire: clearing samples keeps your tasks and samples you edited", (await tasks(page)).map((t) => t.title).sort().join() === "My own,Trace the packet loss on the Osaka relay");
       check("nightwire: the samples line goes with them", (await button(page, "Clear samples").count()) === 0);
       await button(page, "Undo").click();
-      check("nightwire: clearing samples can be undone", (await tasks(page)).length === 14);
+      check("nightwire: clearing samples can be undone", (await tasks(page)).length === 16);
+    }),
+
+    // The first visit's guide: each step ticks itself off when it is really done.
+    open({ reducedMotion: "no-preference" }, null, async (page) => {
+      const guide = section(page, "Three things to try");
+      const week = page.getByRole("group", { name: "Next seven days" });
+      await button(page, "Fill in an example").click();
+      const field = page.getByLabel("New task");
+      check("nightwire: the guide's example lands in the field, ready to add", (await field.inputValue()) !== "" && (await field.evaluate((el) => el === document.activeElement)));
+      await page.keyboard.press("Enter");
+      await row(page, "Call the printer").waitFor();
+      check("nightwire: adding says what was added and for when", await page.getByText("Added “Call the printer” for tomorrow in #launch").first().isVisible());
+      await week.getByRole("button").first().focus();
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("Enter");
+      await button(page, "Show all days").waitFor();
+      check("nightwire: arrow keys reach a day, and Enter shows only it", (await titles(page)).join() === "Call the printer,Cut the cold start below 400 ms", (await titles(page)).join());
+      check("nightwire: a chosen day is named in the field", /tomorrow/.test(await field.getAttribute("placeholder")));
+      await button(page, "Show all days").click();
+      check("nightwire: the guide ticks off what was tried", (await guide.getByText("Tried:").count()) === 2);
+
+      // Dragged from its title, onto the last day.
+      await row(page, "Call the printer").scrollIntoViewIfNeeded();
+      await page.waitForTimeout(500);
+      const from = await row(page, "Call the printer").boundingBox();
+      const to = await week.getByRole("button").nth(6).boundingBox();
+      await page.mouse.move(from.x + 40, from.y + 20);
+      await page.mouse.down();
+      await page.mouse.move(from.x, from.y - 20, { steps: 4 });
+      await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+      await page.mouse.up();
+      check("nightwire: a task dragged onto a day moves there", await dueBecomes(page, "Call the printer", 6));
+      check("nightwire: and the drag doesn't open the task", (await page.getByRole("dialog").count()) === 0);
+      check("nightwire: with every step tried, the guide says so", await section(page, "That’s all there is to it").isVisible());
+      await button(page, "Undo").click();
+      check("nightwire: a drag can be undone", await dueBecomes(page, "Call the printer", 1));
+      await row(page, "Call the printer").click();
+      await page.getByRole("dialog").waitFor();
+      check("nightwire: a press after a drag still opens the task", true);
+      await page.keyboard.press("Escape");
+      await page.getByRole("dialog").waitFor({ state: "detached" });
+      await button(page, "Hide the guide").click();
+      await page.getByText("sample tasks to try things on").waitFor();
+      await page.reload();
+      await row(page, "Call the printer").waitFor();
+      check("nightwire: a hidden guide stays hidden", (await button(page, "Hide the guide").count()) === 0);
+    }),
+
+    open({ viewport: PHONE }, null, async (page) => {
+      await page.getByRole("group", { name: "Next seven days" }).getByRole("button").nth(1).click();
+      await button(page, "Show all days").waitFor();
+      const box = await row(page, "Cut the cold start").boundingBox();
+      check("nightwire phone: on a first visit, pressing a day shows its tasks on screen", box.y + box.height < PHONE.height, String(box.y));
+    }),
+
+    open({}, [{ title: "First", due: 0 }, { title: "Second", due: 0 }, { title: "Later", due: 2, status: "done" }], async (page) => {
+      await row(page, "First").focus();
+      await page.keyboard.press("ArrowDown");
+      check("nightwire: Down goes to the next task", await row(page, "Second").evaluate((el) => el === document.activeElement));
+      await button(page, "Start: Second").hover();
+      const tip = page.getByText("Start: move to In progress");
+      await tip.waitFor();
+      check("nightwire: pointing at Start says what it does", await tip.isVisible());
+      await page.mouse.move(5, 5);
+      await button(page, "Move to another day: Second").click();
+      check("nightwire: any open task can move, and isn't offered its own day", (await page.getByRole("menuitem", { name: /^Today/ }).count()) === 0 && (await page.getByRole("menuitem", { name: /^Tomorrow/ }).count()) === 1);
+      await page.keyboard.press("Escape");
+      const days = page.getByRole("group", { name: "Next seven days" }).getByRole("button");
+      await days.nth(2).click();
+      check("nightwire: a day with everything done says so", await page.getByText("All clear").isVisible());
+      await days.nth(4).click();
+      await button(page, "Add a task").click();
+      await page.keyboard.type("Fifth day");
+      await page.keyboard.press("Enter");
+      check("nightwire: a task added from an empty day is due that day", await dueBecomes(page, "Fifth day", 4));
+    }),
+
+    open({}, Array.from({ length: 8 }, (_, i) => ({ title: `Busy ${i}`, due: 1 })), async (page) => {
+      check("nightwire: a day with more tasks than blocks says how many more", (await page.getByRole("group", { name: "Next seven days" }).getByRole("button").nth(1).innerText()).startsWith("+4"));
     }),
 
     ...["dark", "light"].flatMap((colorScheme) =>
