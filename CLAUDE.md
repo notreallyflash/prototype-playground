@@ -252,6 +252,7 @@ The in-app reader (`lib/markdown.mjs`) shows headings, paragraphs, nested lists,
 
 - A new prototype or any visual change means regenerating that prototype's thumbnails (`npm run thumbnails -- <slug>`) in the same change.
 - A global style change means regenerating all of them (`npm run thumbnails`).
+- If the first screen doesn't show what a prototype does, or looks like another prototype's, say how to take its picture in `scripts/lib/thumbnail-shots.mjs`: the page's width, and what to press first. Only states a visitor can reach.
 - Look at the captured images before finishing. A stale thumbnail is worse than none.
 - Mark chrome you don't want in thumbnails (headers, toggles) with `data-thumbnail-hide`. Capture emulates reduced motion, so animated prototypes should show a sensible resting state with it on.
 - The gallery checks for thumbnails on each request. They are served by `app/thumbnails/[file]/route.ts`: any thumbnail when signed in, and only a public prototype's when signed out.

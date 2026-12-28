@@ -38,17 +38,16 @@ if (process.env.NEXT_PHASE === "phase-production-build") {
   assertPublicRoutesCurrent(ROOT);
 }
 
-function readThumbnails(slug: string, version: string) {
+/** The version is the image's own date, so a browser never keeps an old one after a new capture. */
+function readThumbnails(slug: string) {
   const light = thumbnailFileName(slug, "light");
   const dark = thumbnailFileName(slug, "dark");
-  const exists = (file: string) =>
-    fs.existsSync(path.join(thumbnailsDir(ROOT), file));
-  if (!exists(light) || !exists(dark)) return null;
-  const v = encodeURIComponent(version);
-  return {
-    light: `/thumbnails/${light}?v=${v}`,
-    dark: `/thumbnails/${dark}?v=${v}`,
+  const url = (file: string) => {
+    const stat = fs.statSync(path.join(thumbnailsDir(ROOT), file), { throwIfNoEntry: false });
+    return stat ? `/thumbnails/${file}?v=${Math.round(stat.mtimeMs)}` : null;
   };
+  const [lightUrl, darkUrl] = [url(light), url(dark)];
+  return lightUrl && darkUrl ? { light: lightUrl, dark: darkUrl } : null;
 }
 
 /**
@@ -66,7 +65,7 @@ function readPrototypes(): Prototype[] {
     .map(({ slug, metadata }) => ({
       ...metadata,
       slug,
-      thumbnails: readThumbnails(slug, metadata.updatedAt),
+      thumbnails: readThumbnails(slug),
     }))
     .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
 }

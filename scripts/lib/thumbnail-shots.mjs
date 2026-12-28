@@ -1,0 +1,40 @@
+// How a prototype's thumbnail is taken, where its first screen doesn't say what
+// it does. Always the real page, put in a state anyone can reach by using it.
+//   width     the page's width; from 1024 a control panel stands beside the stage
+//   prepare   what to press before the picture
+
+/** Until a pressed button has its new colours. */
+const settle = (page) => page.waitForTimeout(500);
+
+/** The whole stage of most prototypes, large enough to read on a card. */
+const DEFAULT = { width: 640 };
+
+/** @type {Record<string, { width: number, prepare?: (page: import("playwright").Page) => Promise<void> }>} */
+const SHOTS = {
+  // Its curve and its controls, with the object on its way.
+  "motion-tuner": {
+    width: 1024,
+    async prepare(page) {
+      await page.getByRole("button", { name: "In-out cubic", exact: true }).filter({ visible: true }).click();
+      await settle(page);
+      await page.evaluate(() => {
+        for (const animation of document.getAnimations()) {
+          if (!(animation.effect instanceof KeyframeEffect) || animation instanceof CSSTransition) continue;
+          animation.pause();
+          animation.currentTime = Number(animation.effect.getComputedTiming().duration) * 0.55;
+        }
+      });
+    },
+  },
+  // Nightwire in another look, beside the controls that made it: on its own it is Nightwire's own picture.
+  "nightwire-tuner": {
+    width: 1024,
+    async prepare(page) {
+      await page.getByRole("button", { name: "Infrared", exact: true }).filter({ visible: true }).click();
+      await settle(page);
+    },
+  },
+};
+
+/** @param {string} slug */
+export const shotFor = (slug) => (Object.hasOwn(SHOTS, slug) ? SHOTS[slug] : DEFAULT);

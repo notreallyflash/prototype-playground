@@ -18,7 +18,7 @@ export function HeaderBar({ children, contained = false }: { children: ReactNode
       data-thumbnail-hide
       className={cn(
         "flex h-16 w-full shrink-0 items-center justify-between gap-2",
-        contained ? "mx-auto max-w-5xl px-2 sm:px-4" : "px-2 sm:px-4",
+        contained ? "mx-auto max-w-6xl px-2 sm:px-4" : "px-2 sm:px-4",
       )}
     >
       {children}

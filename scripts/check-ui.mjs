@@ -17,6 +17,7 @@ import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { chromium } from "playwright";
 import { ROOT, discover, failOnDiscoveryErrors, parseArgs } from "./lib/prototypes.mjs";
+import { galleryChecks } from "./lib/gallery-checks.mjs";
 import { identityChecks } from "./lib/identity-checks.mjs";
 import { lanChecks } from "./lib/lan-checks.mjs";
 import { nightwireChecks } from "./lib/nightwire-checks.mjs";
@@ -266,6 +267,8 @@ async function platformChecks(browser, url, prototypes) {
     await page.reload({ waitUntil: "networkidle" });
     check("theme: System choice persists, and only System is pressed", (await pressedName()) === "System");
   });
+
+  await galleryChecks(browser, url, { check, withPage, prototypes });
 
   // Gallery filtering
   await withPage(browser, { viewport: DESKTOP }, async (page, errors) => {

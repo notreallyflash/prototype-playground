@@ -418,6 +418,13 @@ The theme decision was accepted with a System option; see D-13.
 - **Alternatives:** Highlighting inside the field: closer to the references, but a text field can't hold pressable parts, and a drawn copy behind it drifts when long text scrolls. Delete to cancel: without a highlight, a first press that removes nothing looks broken. A date library: more phrases, but built to find dates, not to doubt them.
 - **Trade-offs:** Some real dates need one more press ("Call Sam Friday", "in 3 days"). The word lists are English and can't cover every title, so what was applied is always visible and reversible. Times and repeats aren't read: tasks have no fields for them.
 
+### C-24: The gallery introduces Trail, and thumbnails show what a prototype does
+- **Who:** Claude, 2026-12-28, for the gallery phase the owner asked for. (C-23 is taken by PR #30.)
+- **Context:** The gallery opened with no word on what Trail is, cut descriptions off, left one card alone on a row, and showed Nightwire and Nightwire Tuner with the same picture.
+- **Decision:** An introduction holds the page's `h1`; "Experiments" is the section below it. Cards are framed, two to a row, with full descriptions, and the first one takes a whole row when the number of cards is odd. The filters are mirrored in the address, so Back and reload keep them. Thumbnails are 1280 × 800. A prototype whose first screen doesn't explain it has its own width and preparation in `scripts/lib/thumbnail-shots.mjs`: always the real page, in a state a visitor can reach. Both themes' images are in the page and CSS shows one, so changing theme doesn't flash. The image address carries the file's own date, not `updatedAt`.
+- **Alternatives:** Drawn covers: more striking, but they promise something the prototype isn't. Preparation inside each prototype's folder: self-contained, but it would bump `updatedAt` and reorder the gallery for a change of picture.
+- **Trade-offs:** Each card near the screen loads two images (15 to 45 KB each). Control panel text in the two tuners' thumbnails is too small to read on a phone; it shows that there are controls, not which.
+
 ### C-17: accepted as D-22
 The gallery card naming was accepted by the owner; see D-22.
 
