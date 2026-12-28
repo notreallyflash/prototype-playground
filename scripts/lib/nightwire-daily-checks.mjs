@@ -210,6 +210,7 @@ export async function nightwireDailyChecks(browser, url, { check, withPage }) {
       check("nightwire: arrow keys reach a day, and Enter shows only it", (await titles(page)).join() === "Call the printer,Cut the cold start below 400 ms", (await titles(page)).join());
       check("nightwire: a chosen day is named in the field", /tomorrow/.test(await field.getAttribute("placeholder")));
       await button(page, "Show all days").click();
+      await guide.waitFor(); // it steps aside while a day is chosen
       check("nightwire: the guide ticks off what was tried", (await guide.getByText("Tried:").count()) === 2);
 
       // Dragged from its title, onto the last day.
@@ -224,6 +225,7 @@ export async function nightwireDailyChecks(browser, url, { check, withPage }) {
       await page.mouse.up();
       check("nightwire: a task dragged onto a day moves there", await dueBecomes(page, "Call the printer", 6));
       check("nightwire: and the drag doesn't open the task", (await page.getByRole("dialog").count()) === 0);
+      await section(page, "That’s all there is to it").waitFor();
       check("nightwire: with every step tried, the guide says so", await section(page, "That’s all there is to it").isVisible());
       await button(page, "Undo").click();
       check("nightwire: a drag can be undone", await dueBecomes(page, "Call the printer", 1));
@@ -256,15 +258,18 @@ export async function nightwireDailyChecks(browser, url, { check, withPage }) {
       check("nightwire: pointing at Start says what it does", await tip.isVisible());
       await page.mouse.move(5, 5);
       await button(page, "Move to another day: Second").click();
+      await page.getByRole("menuitem", { name: /^Tomorrow/ }).waitFor();
       check("nightwire: any open task can move, and isn't offered its own day", (await page.getByRole("menuitem", { name: /^Today/ }).count()) === 0 && (await page.getByRole("menuitem", { name: /^Tomorrow/ }).count()) === 1);
       await page.keyboard.press("Escape");
       const days = page.getByRole("group", { name: "Next seven days" }).getByRole("button");
       await days.nth(2).click();
+      await page.getByText("All clear").waitFor();
       check("nightwire: a day with everything done says so", await page.getByText("All clear").isVisible());
       await days.nth(4).click();
       await button(page, "Add a task").click();
       await page.keyboard.type("Fifth day");
       await page.keyboard.press("Enter");
+      await row(page, "Fifth day").waitFor();
       check("nightwire: a task added from an empty day is due that day", await dueBecomes(page, "Fifth day", 4));
     }),
 

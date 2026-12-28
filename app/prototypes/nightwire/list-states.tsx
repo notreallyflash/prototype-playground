@@ -12,7 +12,7 @@ export function DayHeading({ day, open, done, onShowAll }: DayHeadingProps) {
     <div className="flex min-h-11 items-center justify-between gap-3 border-b" style={{ viewTransitionName: "nightwire-day" }}>
       <p className="font-bold sm:text-lg">
         {longDay(day)}{" "}
-        <span className="annotation ml-1 inline-block font-normal whitespace-nowrap text-muted-foreground">
+        <span className="annotation inline-block sm:ml-1 font-normal whitespace-nowrap text-muted-foreground">
           {open > 0 || done === 0 ? `${open} open` : `all ${done} done`}
         </span>
       </p>
