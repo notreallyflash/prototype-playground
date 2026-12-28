@@ -5,18 +5,20 @@ import type { ReactNode, RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { useMediaQuery } from "./use-media-query";
-import { usePressGuard } from "./use-press-guard";
 
 type PanelProps = {
   open: boolean;
   onClose: () => void;
   title: ReactNode;
   description?: ReactNode;
-  /** Where focus returns on close; by default, the element that had it. */
-  returnFocus?: RefObject<HTMLElement | null>;
+  /** What opened it: focus returns there on close, or to the list's heading if it is gone. */
+  returnFocus: RefObject<HTMLElement | null>;
   busy?: boolean;
   children: ReactNode;
 };
+
+/** The id of the page's own heading for the list. */
+export const LIST_HEADING = "products-heading";
 
 /**
  * Stockroom's sheets: a side panel from lg: up, a bottom sheet below (the
@@ -25,16 +27,15 @@ type PanelProps = {
  */
 export function Panel({ open, onClose, title, description, returnFocus, busy, children }: PanelProps) {
   const wide = useMediaQuery("(min-width: 1024px)");
-  const guard = usePressGuard();
   return (
     <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
       <SheetContent
         side={wide ? "right" : "bottom"}
         showCloseButton={false}
-        finalFocus={returnFocus}
-        {...guard}
-        // Held down, Enter repeats: it presses once, not again on whatever has focus next.
-        onKeyDownCapture={(event) => event.key === "Enter" && event.repeat && event.preventDefault()}
+        finalFocus={() => {
+          const opener = returnFocus.current;
+          return opener?.isConnected && opener.checkVisibility() ? opener : document.getElementById(LIST_HEADING);
+        }}
         className={wide ? "w-full gap-0 motion-reduce:transition-none sm:max-w-md" : "max-h-[90dvh] gap-0 rounded-t-2xl motion-reduce:transition-none"}
       >
         <div className="flex items-start justify-between gap-2 border-b py-2 pr-2 pl-4">

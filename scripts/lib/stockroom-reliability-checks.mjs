@@ -2536,8 +2536,6 @@ async function recoverChecks(open, other, check) {
   for (const [i, [how, press]] of Object.entries(PRESSES).entries()) {
     const size = i % 2 ? MOBILE : DESKTOP;
     const idle = async (page) => (await actionInFocus(page)) === "";
-    // The second half of a double click may focus the field that is there by then.
-    const pointer = how === "a double click";
     await open(size, async (page, d) => {
       const id = `p_02${i}`;
       await d.visit(id);
@@ -2593,7 +2591,7 @@ async function recoverChecks(open, other, check) {
       await d.amount().fill("");
       await press(page, d.button("Put it back"));
       await quiet(page);
-      check(say(`${how} on Put it back fills the entry in and records nothing`), (await get(id)).level === level && (await d.amount().inputValue()) === "7" && sent.length === 1 && (pointer || (await idle(page))), `${level} → ${(await get(id)).level}, ${sent.length} sent; ${await actionInFocus(page)}`);
+      check(say(`${how} on Put it back fills the entry in and records nothing`), (await get(id)).level === level && (await d.amount().inputValue()) === "7" && sent.length === 1 && (await idle(page)), `${level} → ${(await get(id)).level}, ${sent.length} sent; ${await actionInFocus(page)}`);
       await pause(page);
       await d.button("Record").click();
       await d.toast("Received 7");
@@ -2632,6 +2630,293 @@ async function recoverChecks(open, other, check) {
       check(say(`and for a product (${how})`), (await added()) === 0 && back === sku && sent.length === 1 && (await idle(page)), `${await added()} added, ${sent.length} sent`);
     });
   }
+}
+
+/** Two clicks or taps at a point, as a person does them. */
+async function twiceAt(page, { x, y }, gap, touch) {
+  const press = () => (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+  await press();
+  await page.waitForTimeout(gap);
+  await press();
+}
+const centre = async (locator) => {
+  const { x, y, width, height } = await locator.boundingBox();
+  return { x: x + width / 2, y: y + height / 2 };
+};
+
+/** A second press never reaches what a sheet, opening or closing, has just put under the pointer. */
+async function openCloseChecks(open, other, check) {
+  const say = (text) => `stockroom opening and closing: ${text}`;
+  const get = async (id) => (await other.product(id)).product;
+  const rowOf = (page, id) => page.locator(`main a[href*="product=${id}"]`).filter({ visible: true }).first();
+  const news = (page) => page.getByText("Not recorded", { exact: false }).filter({ visible: true });
+  /** Scrolls the page so the product's row is under the point, and returns whether it is. */
+  const bring = (page, id, { x, y }) =>
+    rowOf(page, id).evaluate((link, { x, y }) => {
+      const r = link.getBoundingClientRect();
+      window.scrollBy(0, r.top + r.height / 2 - y);
+      return document.elementFromPoint(x, y)?.closest("a") === link;
+    }, { x, y });
+
+  // A kept entry: where Record and Clear come up. News: where Dismiss does.
+  const tall = { width: 412, height: 915 };
+  const cases = [
+    ["Record", tall, "p_020", 300], ["Record", tall, "p_021", 500],
+    ["Clear", SIZES[0], "p_022", 400], ["Clear", MOBILE, "p_023", 400], ["Clear", SIZES[4], "p_024", 300],
+    ["Dismiss", SIZES[0], "p_025", 400], ["Dismiss", MOBILE, "p_026", 300], ["Dismiss", SIZES[4], "p_027", 400], ["Dismiss", DESKTOP, "p_028", 400],
+  ];
+  for (const [name, size, id, gap] of cases) {
+    await open(size, async (page, d) => {
+      const at = `${size.width}px, ${gap} ms`;
+      const touch = size.width < 768;
+      await d.visit(id);
+      if (name === "Dismiss") {
+        await fates(page, `/products/${id}/movements`, "never");
+        await d.amount().fill("5");
+        await d.button("Record").click();
+        await d.alert("It may have been recorded").waitFor();
+        await d.amount().fill("6");
+        await d.button("Record").click();
+        await d.button("Dismiss").waitFor();
+      } else await d.amount().fill("24");
+      await d.close();
+      await quiet(page);
+      const { level } = await get(id);
+      // Once, to see where the button comes up; then twice at that point.
+      await rowOf(page, id).click();
+      await d.button(name).waitFor();
+      await quiet(page);
+      await page.waitForTimeout(400);
+      const point = await centre(d.button(name));
+      await d.close();
+      await page.waitForTimeout(400);
+      const under = await bring(page, id, point);
+      await pause(page);
+      await twiceAt(page, point, gap, touch);
+      await d.sheet.waitFor();
+      await quiet(page);
+      const kept = name === "Dismiss" ? (await d.alert("Not recorded: Received 5").count()) === 1 : (await d.amount().inputValue()) === "24";
+      check(say(`a row clicked twice doesn't press ${name}, which comes up there (${at})`), under && (await get(id)).level === level && kept, `row there: ${under}; ${level} → ${(await get(id)).level}, kept: ${kept}`);
+      if (name !== "Record") return;
+      await pause(page);
+      await page.touchscreen.tap(point.x, point.y);
+      await d.toast("Received 24");
+      check(say(`but does once the user means it (${at})`), (await get(id)).level === level + 24);
+    });
+  }
+
+  await open(tall, async (page, d) => {
+    const id = "p_019";
+    await d.visit();
+    await rowOf(page, id).click();
+    await d.loaded();
+    const { x, y } = await centre(d.button("Close"));
+    await d.close();
+    const other = "p_018";
+    await bring(page, id, { x: x - 60, y });
+    await pause(page);
+    await page.mouse.click(x - 60, y);
+    await d.sheet.waitFor();
+    await page.keyboard.press("Escape");
+    await d.sheet.waitFor({ state: "hidden" });
+    const there = await bring(page, other, { x: x - 60, y });
+    await page.mouse.click(x - 60, y);
+    check(say("but after Escape, a click at the same spot is meant, however soon"), there && (await settles(d.sheet.waitFor({ timeout: 3000 }))) && page.url().includes(other), `row there: ${there}; ${page.url().split("?")[1]}`);
+  });
+
+  for (const [size, gap] of [[DESKTOP, 400], [DESKTOP, 500], [SIZES[0], 300], [MOBILE, 300], [SIZES[4], 300]])
+    await open(size, async (page, d) => {
+      const at = `${size.width}px, ${gap} ms`;
+      await d.visit("p_001"); // by its address, so the header, Sign out included, is behind Close
+      await d.amount().fill("24");
+      await pause(page);
+      await twiceAt(page, await centre(d.button("Close")), gap, size.width < 768);
+      await page.waitForTimeout(900);
+      await quiet(page);
+      const drafts = await page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.includes(":draft:")).length);
+      const confirming = await page.getByRole("button", { name: "Reset demo data" }).getAttribute("aria-expanded").catch(() => "gone");
+      check(say(`Close clicked twice only closes (${at})`), !page.url().includes("/login") && !page.url().includes("product=") && drafts === 1 && confirming === "false" && (await d.sheet.count()) === 0, `${new URL(page.url()).pathname + new URL(page.url()).search}, ${drafts} drafts, confirm ${confirming}`);
+    });
+
+  for (const size of [MOBILE, SIZES[4], DESKTOP])
+    await open(size, async (page, d) => {
+      await d.visit();
+      await page.getByRole("button", { name: "Add product" }).first().click();
+      await d.sheet.getByLabel("Name").fill("Half");
+      await pause(page);
+      await twiceAt(page, await centre(d.button("Cancel")), 300, size.width < 768);
+      await page.waitForTimeout(900);
+      check(say(`nor does Cancel press what is behind it (${size.width}px)`), new URL(page.url()).search === "" && (await d.sheet.count()) === 0, page.url().split("?")[1]);
+    });
+
+  for (const name of ["Cancel", "Reset"])
+    await open(DESKTOP, async (page, d) => {
+      await d.visit();
+      await page.getByRole("button", { name: "Reset demo data" }).click();
+      const button = page.locator("#stockroom-reset").getByRole("button", { name, exact: true });
+      await pause(page);
+      await twiceAt(page, await centre(button), 300, false);
+      await page.waitForTimeout(600);
+      await quiet(page);
+      check(say(`${name} in the reset confirm doesn't press the figure that moves there`), new URL(page.url()).search === "", page.url().split("?")[1]);
+    });
+
+  await open(MOBILE, async (page, d) => {
+    await d.visit();
+    await page.getByRole("button", { name: "Add product" }).first().click();
+    await PRESSES["Enter held down"](page, d.button("Cancel"));
+    await page.waitForTimeout(400);
+    check(say("Enter held down on Cancel closes the sheet and leaves it closed"), (await d.sheet.count()) === 0);
+  });
+
+  /** Focus after closing: on something of the page. */
+  const landed = (page) => settles(page.waitForFunction(() => document.activeElement && document.activeElement !== document.body && !document.activeElement.closest("[role=dialog]"), null, { timeout: 3000 }));
+  await open(MOBILE, async (page, d) => {
+    const id = "p_031";
+    await d.visit(id);
+    await fates(page, `/products/${id}/movements`, "never");
+    for (const amount of ["5", "6"]) {
+      await d.amount().fill(amount);
+      await d.button("Record").click();
+      await (amount === "5" ? d.alert("It may have been recorded") : d.button("Dismiss")).waitFor();
+    }
+    await d.close();
+    await page.getByRole("button", { name: "Show", exact: true }).click();
+    await d.choose("Dismiss");
+    await d.close();
+    check(say("focus goes to the list when the Show that opened the sheet is gone"), (await news(page).count()) === 0 && (await landed(page)), await d.active());
+  });
+  await open(DESKTOP, async (page, d) => {
+    const id = "p_032";
+    const { level } = await get(id);
+    await other.ship(id, level);
+    await d.visit();
+    await page.getByRole("button", { name: "Out", exact: true }).click();
+    await rowOf(page, id).click();
+    await d.amount().fill("9000");
+    await d.button("Record").click();
+    await d.toast("Received 9,000");
+    await quiet(page);
+    await d.close();
+    check(say("and when the row that did has left the list"), (await rowOf(page, id).count()) === 0 && (await landed(page)), await d.active());
+  });
+}
+
+/** What the servers' and the forms' bookkeeping must still say when answers cross. */
+async function crossedChecks(open, other, check) {
+  const say = (text) => `stockroom crossed answers: ${text}`;
+  const add = async (d, name) => {
+    await d.sheet.getByLabel("Name").fill(name);
+    await d.sheet.getByLabel("SKU").fill(`X-${name}`);
+    await d.sheet.getByLabel("Unit cost (£)").fill("1.10");
+    await d.sheet.getByLabel("Reorder point").fill("2");
+    await d.button("Add product").click();
+  };
+  const start = async (page, d) => {
+    await d.visit();
+    await page.getByRole("button", { name: "Add product" }).first().click();
+  };
+  const reopen = async (page) => {
+    await pause(page);
+    await page.getByRole("button", { name: "Add product" }).first().click();
+  };
+
+  await open(DESKTOP, async (page, d) => {
+    await start(page, d);
+    await fates(page, "/products", "lost");
+    await add(d, "Alpha");
+    await d.alert("It may have been saved").waitFor();
+    const slow = await hold(page, "/products", "POST");
+    await add(d, "Beta");
+    await slow.started;
+    await d.button("Cancel").click();
+    await slow.release();
+    check(say("cancelled meanwhile, a refusal still says that the earlier one was added"), await d.toast("Alpha was already added. Not saved: Beta."));
+  });
+
+  await open(DESKTOP, async (page, d) => {
+    await start(page, d);
+    await fates(page, "/products", "never");
+    await add(d, "Gamma");
+    await d.alert("It may have been saved").waitFor();
+    const first = await hold(page, "/products", "POST");
+    await add(d, "Delta");
+    await first.started;
+    await d.button("Cancel").click();
+    await reopen(page);
+    await add(d, "Epsilon");
+    await page.waitForTimeout(500);
+    await first.release();
+    await d.toast("Added Epsilon");
+    await quiet(page);
+    const said = await page.getByRole("note").filter({ hasText: "Gamma" }).innerText();
+    await reopen(page);
+    const notices = await d.alert("Not added: Gamma").count();
+    check(say("two answers about the same entry say so once"), notices === 1 && said.split("Gamma (").length === 2, `${notices} notices; ${said}`);
+    await d.choose("Dismiss");
+    check(say("and it stays dismissed"), (await d.alert("Not added: Gamma").count()) === 0);
+  });
+
+  await open(DESKTOP, async (page, d) => {
+    const id = "p_033";
+    const late = [];
+    let n = 0;
+    await page.route(`**${API}/products/${id}`, async (route) => {
+      if (route.request().method() !== "PATCH") return route.fallback();
+      n++;
+      if (n === 1) await route.fetch();
+      if (n === 2) return route.fallback();
+      if (n > 2) late.push(route.request().postDataJSON());
+      await route.abort("failed");
+    });
+    await d.visit(id);
+    await d.button("Edit").click();
+    for (const name of ["Name A", "Name B"]) {
+      await d.sheet.getByLabel("Name").fill(name);
+      await d.button("Save changes").click();
+      await d.alert("It may have been saved").waitFor();
+      await quiet(page);
+    }
+    await d.button("Save changes").click();
+    await quiet(page);
+    await page.reload();
+    await d.button("Cancel").waitFor();
+    await quiet(page);
+    await d.choose("Cancel");
+    const told = await d.toast("No answer came for Name B");
+    const { status: answer } = await other.patch(`/products/${id}`, late[0]);
+    check(say("an edit whose newer copy can still arrive stays in doubt, though it was sent again for an older version"), told && late.length === 2 && late[0].requestId === late[1].requestId && answer === 200, `said: ${told}; versions ${late.map((b) => b.version)}; the late copy: ${answer}`);
+  });
+
+  await open(MOBILE, async (page, d) => {
+    await d.manage();
+    await fates(page, "/categories", "never");
+    const field = d.sheet.getByLabel("New category");
+    await field.fill("Lost one");
+    await page.keyboard.press("Enter");
+    await d.sheet.getByText("It may have been added").waitFor();
+    await field.fill("Aaa kept");
+    await page.keyboard.press("Enter");
+    await d.button("Rename Aaa kept").waitFor();
+    await quiet(page);
+    const hidden = await hiddenButtons(d);
+    check(say("a category's Not added is in view once the list has loaded"), hidden.length === 0 && (await d.alert("Not added: Lost one").count()) === 1, hidden.join());
+  });
+
+  await open(MOBILE, async (page, d) => {
+    await d.manage();
+    const [safety] = (await other.data()).categories.filter((c) => c.name === "Safety");
+    await d.button("Rename Safety").click();
+    await d.sheet.getByLabel("New name for Safety").fill("Mine");
+    await other.rename(safety.id, "Theirs");
+    await d.button("Save").focus();
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.press("Space");
+      await page.waitForTimeout(150);
+    }
+    await quiet(page);
+    check(say("Space pressed again doesn't type over the question about a rename"), (await d.alert("It is now called Theirs").count()) === 1 && (await d.sheet.getByRole("textbox").first().inputValue()) === "Mine", await d.sheet.getByRole("textbox").first().inputValue());
+  });
 }
 
 /** Buttons that are below the sheet's edge, or under something else. */
@@ -2846,7 +3131,7 @@ async function smallerChecks(open, other, check) {
   });
 }
 
-export const RELIABILITY_GROUPS = { lostAnswerChecks, unresolvedChecks, refusedChecks, switchingChecks, resetChecks, inputChecks, overlapChecks, signOutChecks, focusChecks, displayChecks, countChecks, unreadableChecks, failedSignOutChecks, refusedEditChecks, pressChecks, sameKindChecks, reviewChecks, categoryPressChecks, tidyNameChecks, missedChecks, tidyEditChecks, movedButtonChecks, lostEntryChecks, recoverChecks, smallerChecks };
+export const RELIABILITY_GROUPS = { lostAnswerChecks, unresolvedChecks, refusedChecks, switchingChecks, resetChecks, inputChecks, overlapChecks, signOutChecks, focusChecks, displayChecks, countChecks, unreadableChecks, failedSignOutChecks, refusedEditChecks, pressChecks, sameKindChecks, reviewChecks, categoryPressChecks, tidyNameChecks, missedChecks, tidyEditChecks, movedButtonChecks, lostEntryChecks, recoverChecks, smallerChecks, openCloseChecks, crossedChecks };
 
 /** @param {{ call: Function, check: Function, withPage: Function }} tools */
 export async function stockroomReliabilityChecks(browser, url, { check, withPage, call }, groups = Object.values(RELIABILITY_GROUPS)) {

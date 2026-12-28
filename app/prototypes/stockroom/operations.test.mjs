@@ -26,6 +26,22 @@ describe("operations", () => {
     assert.deepEqual([other.retry, other.replaces, ids(other.unsettled)], [false, [id], [id, other.operation.id]]);
   });
 
+  test("an edit sent again for an older version is still remembered for the latest one it was sent for", () => {
+    const at = (unsettled, version) => attemptFor(unsettled, { ...what("B"), version }, newId, { edit: true });
+    const first = at([], 2);
+    const again = at(first.unsettled, 1);
+    assert.deepEqual([again.operation.id, again.operation.version], [first.operation.id, 2]);
+    assert.equal(at(again.unsettled, 3).operation.version, 3);
+  });
+
+  test("turned away, one copy says nothing about the next one sent", () => {
+    const first = attemptFor([], what("7"), newId);
+    const again = attemptFor(first.unsettled, what("7"), newId);
+    const signedOut = { status: 401, code: "signed_out" };
+    assert.deepEqual(ids(settle(again.unsettled, first, signedOut)), [first.operation.id]);
+    assert.deepEqual(settle(first.unsettled, first, signedOut), []);
+  });
+
   test("once saved, the same content is a new operation", () => {
     const first = step([], "7", null);
     assert.deepEqual(first.left, []);
@@ -88,8 +104,8 @@ describe("operations", () => {
 
   test("signed out on the retry, the first try is as unknown as before", () => {
     const { left } = step([], "7", LOST);
-    assert.deepEqual(step(left, "7", { status: 401, code: "signed_out" }).left, left);
-    assert.deepEqual(step(left, "7", LOST).left, left);
+    assert.deepEqual(ids(step(left, "7", { status: 401, code: "signed_out" }).left), ids(left));
+    assert.deepEqual(ids(step(left, "7", LOST).left), ids(left));
   });
 
   test("a reset leaves nothing from before it to retry or replace", () => {

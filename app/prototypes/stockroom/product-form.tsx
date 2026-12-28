@@ -228,7 +228,9 @@ export function ProductForm({ product, categories, dataSetId, draftKey, onSaved,
     else if (error.code === "already_recorded") problem = { kind: "already", message: `${error.message} What you see here is different and isn't saved.`, again: null };
     else if (Object.keys(fields).length > 0) problem = { kind: "fields", fields };
     if (mine) updateDraft(draftKey, readProductDraft, (d) => ({ ...d, problem }));
-    if (!mine) toast(unknown ? `No answer for ${name}. It may have been saved.` : `Not saved: ${name}.`);
+    // Cancelled meanwhile: only here can the user hear that an earlier one was added.
+    const earlier = error.code === "already_recorded" ? `${error.message} ` : "";
+    if (!mine) toast(unknown ? `No answer for ${name}. It may have been saved.` : `${earlier}Not saved: ${name}.`);
     else if (!mounted.current) toast(`${unknown ? "No answer for" : "Not saved:"} ${name}. What you typed is kept.`);
     else if (mayMoveFocus(formRef.current)) focusFirst(fields);
     if (error.code === "already_recorded") void onStale();

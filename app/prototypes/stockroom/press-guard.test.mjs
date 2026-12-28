@@ -62,6 +62,26 @@ describe("press guard", () => {
     assert.equal(guard.press({ key: SAVE, x: 310, y: 310 }, 200), true);
   });
 
+  test("a button that was covered counts as new once it can be reached", () => {
+    const guard = createPressGuard();
+    guard.look([at(REVIEW, "Close", 100, 100)], 0);
+    guard.press({ key: REVIEW, x: 110, y: 110 }, 0);
+    guard.look([], 100); // the sheet is closing
+    guard.look([at(SAVE, "Sign out", 95, 95)], 300);
+    assert.equal(guard.isStray({ key: SAVE, x: 110, y: 110 }, 400), true);
+    assert.equal(guard.press({ key: SAVE, x: 110, y: 110 }, 400), false);
+    assert.equal(guard.press({ key: SAVE, x: 110, y: 110 }, 400 + SETTLE_MS), true);
+  });
+
+  test("so does one that was there before it was covered", () => {
+    const guard = createPressGuard();
+    guard.look([at(REVIEW, "Close", 100, 100), at(SAVE, "Reset", 120, 100)], 0);
+    guard.press({ key: REVIEW, x: 110, y: 110 }, 0);
+    guard.look([], 100);
+    guard.look([at(SAVE, "Reset", 120, 100)], 1000);
+    assert.equal(guard.press({ key: SAVE, x: 125, y: 110 }, 1100), false);
+  });
+
   test("after a scroll nothing counts as moved", () => {
     const guard = swapped();
     guard.forget();

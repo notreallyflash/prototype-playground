@@ -36,7 +36,9 @@ export async function submitDraft<I, D extends SendingDraft<I>, T>(
   const recorded = (result.ok ? (result.data as { recorded?: string[] }).recorded : result.error.recorded) ?? [];
   const said = { ...options, recorded };
   const decided = result.ok || result.error.code === "already_recorded";
-  const unrecorded = decided && !options.edit ? unrecordedAfter(attempt, recorded) : [];
+  // One that another answer has settled meanwhile has been told already.
+  const open = peekDraft(key, read)?.unsettled.map((o) => o.id) ?? [];
+  const unrecorded = decided && !options.edit ? unrecordedAfter(attempt, recorded).filter((o) => open.includes(o.id)) : [];
   const missed = unrecorded.map(({ id, label, input, dataSetId }) => ({ id, label, input, dataSetId }));
   updateDraft(key, read, (d) => ({
     ...d,

@@ -393,4 +393,6 @@ Add these only when a prototype needs them, installed at the repo root:
 - Time a press by the event's `timeStamp`, not by the clock when it is handled: a busy page handles a quick second click late, and it then looked deliberate.
 - React can turn one button into another in place ("Review" became "Replace with mine", the same element). "The same button" means the same element with the same label.
 - A mutant that survives may mean a blind check, not a missing one. Stockroom's held-Enter check watched for a new `<li>`, but React keeps the `<li>` and adds only the form inside it.
+- A guard inside a dialog doesn't cover the moment it opens or closes. The second click of a double click on a row pressed Record in the sheet that opened over it, and one on Close pressed Sign out behind it. Guard the page, and go by what is reachable at the spot.
+- A job that hits its time limit reads "cancelled", not "failed". Look at how long the steps took, and read the log: a check may have failed as well.
 - When every mutant is caught, check that the unchanged code passes too. A failing control makes every mutant look caught.

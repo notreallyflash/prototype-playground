@@ -1,8 +1,9 @@
 // @ts-check
 // Tells a second click or tap that was meant for the button before it from one
 // meant for the button that is there now. When an action takes a notice away or
-// changes its buttons, others move under a pointer that hasn't moved: the second
-// half of a double click then landed on "Dismiss" or "Replace with mine".
+// changes its buttons, others move under a pointer that hasn't moved, and a sheet
+// that opens or closes covers or uncovers them: the second half of a double click
+// then landed on "Dismiss", "Replace with mine", "Record" or "Sign out".
 //
 // The rule: a press where the last press was does nothing if what is there now is
 // another button, which appeared, moved or changed its label less than SETTLE_MS
@@ -26,9 +27,17 @@ export function createPressGuard() {
   let known = null;
   /** The last press that went through, and where the last one of all was. @type {{ key: object, label: string, x: number, y: number } | null} */
   let last = null;
+  const isNear = (/** @type {{ x: number, y: number }} */ { x, y }) => last !== null && Math.hypot(x - last.x, y - last.y) <= SAME_SPOT_PX;
+  /** Whether a press was meant for what was there before. @param {{ key: object, x: number, y: number }} press @param {number} now */
+  const isStray = ({ key, x, y }, now) => {
+    const target = known?.get(key);
+    const again = last !== null && last.key === key && last.label === target?.label;
+    return isNear({ x, y }) && target !== undefined && !again && now - target.since < SETTLE_MS;
+  };
   return {
     /**
-     * What there is to press now. The first look takes everything as settled.
+     * What there is to press now; what isn't in it can't be reached. The first
+     * look takes everything as settled.
      * @param {readonly Pressable[]} pressables
      * @param {number} now
      */
@@ -42,16 +51,19 @@ export function createPressGuard() {
         }),
       );
     },
+    /** Whether this is where the last press was. @param {{ x: number, y: number }} press */
+    isNear,
+    /** Where the last press was. */
+    spot: () => last && { x: last.x, y: last.y },
+    isStray,
     /**
      * Whether a press goes through.
      * @param {{ key: object, x: number, y: number }} press
-     * @param {number} now
+     * @param {number} now  when it was made
      */
     press({ key, x, y }, now) {
-      const sameSpot = last !== null && Math.hypot(x - last.x, y - last.y) <= SAME_SPOT_PX;
       const target = known?.get(key);
-      const again = last !== null && last.key === key && last.label === target?.label;
-      if (last && sameSpot && target && !again && now - target.since < SETTLE_MS) {
+      if (last && target && isStray({ key, x, y }, now)) {
         last = { ...last, x, y };
         target.since = now;
         return false;
@@ -59,7 +71,7 @@ export function createPressGuard() {
       last = { key, label: target?.label ?? "", x, y };
       return true;
     },
-    /** The user scrolled, or it is long ago: nothing moved by itself. */
+    /** The user scrolled or pressed a key, or it is long ago: the next press is a new one. */
     forget() {
       known = null;
       last = null;

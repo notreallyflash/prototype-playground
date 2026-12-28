@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -111,16 +111,21 @@ function CategoryRow({ category, dataSetId, onChanged, isCurrent }: RowProps) {
     const { error: refused } = result;
     if (mine) {
       const conflict = refused.code === "version_conflict" ? refused.current : undefined;
-      updateDraft(key, readCategoryDraft, (d) => ({
+      const settled = (d: CategoryDraft): CategoryDraft => ({
         ...d,
         ...(conflict
           ? { problem: { kind: "renamed", message: `It is now called ${conflict.name}.`, name: conflict.name, version: conflict.version } }
           : { problem: say(unknown ? `${refused.message} It may have been saved; press Save again to check.` : problemOf(refused)) }),
-      }));
+      });
+      flushSync(() => updateDraft(key, readCategoryDraft, settled));
     }
     if (!mine) toast(unknown ? `No answer for renaming ${category.name}. It may have been renamed.` : `Not renamed: ${category.name}.`);
     else if (!mounted.current) toast(`${unknown ? "No answer for renaming" : "Not renamed:"} ${category.name}. The name you typed is kept.`);
-    else if (mayMoveFocus(formRef.current)) inputRef.current?.focus();
+    else if (mayMoveFocus(formRef.current)) {
+      // In the field, the next Space would type over the question.
+      if (refused.code === "version_conflict") focusNotice(`${ids}-renamed`);
+      else inputRef.current?.focus();
+    }
     if (refused.code === "version_conflict" || refused.code === "data_reset") onChanged();
   }
 
@@ -225,12 +230,12 @@ function LeftoverNames({ dataSetId }: { dataSetId: string }) {
   });
 }
 
-type CategoriesSheetProps = Pick<RowProps, "dataSetId" | "onChanged" | "isCurrent"> & { open: boolean; categories: CategoryView[]; onClose: () => void };
+type CategoriesSheetProps = Pick<RowProps, "dataSetId" | "onChanged" | "isCurrent"> & { open: boolean; categories: CategoryView[]; returnFocus: RefObject<HTMLElement | null>; onClose: () => void };
 
 const NEW: NewCategoryDraft = { text: "", unsettled: [], missed: [], sending: null, problem: null };
 
 /** Categories (W6): each with its product count, renamed in place, and Add. No deleting in v1. */
-export function CategoriesSheet({ open, categories, dataSetId, onClose, onChanged, isCurrent }: CategoriesSheetProps) {
+export function CategoriesSheet({ open, categories, dataSetId, returnFocus, onClose, onChanged, isCurrent }: CategoriesSheetProps) {
   const draft = useDraft(NEW_CATEGORY_KEY, readNewCategory) ?? NEW;
   const { text } = draft;
   const saving = !!draft.sending;
@@ -243,7 +248,7 @@ export function CategoriesSheet({ open, categories, dataSetId, onClose, onChange
   const toast = useToast();
 
   // The one that was added joins the list, which pushes this down after it came into view.
-  const asks = already !== null;
+  const asks = already !== null || draft.missed.length > 0;
   useEffect(() => {
     if (asks && mayMoveFocus(formRef.current)) reveal(formRef.current);
   }, [asks, categories]);
@@ -286,7 +291,7 @@ export function CategoriesSheet({ open, categories, dataSetId, onClose, onChange
   }
 
   return (
-    <Panel open={open} onClose={onClose} title="Categories" description={`${formatNumber(categories.length)} categories`}>
+    <Panel open={open} returnFocus={returnFocus} onClose={onClose} title="Categories" description={`${formatNumber(categories.length)} categories`}>
       <LeftoverNames dataSetId={dataSetId} />
       <ul aria-label="Categories">
         {categories.map((c) => (

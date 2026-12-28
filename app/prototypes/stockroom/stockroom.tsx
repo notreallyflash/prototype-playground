@@ -10,7 +10,7 @@ import { NEW_PRODUCT_KEY } from "./drafts.mjs";
 import { formatNumber } from "./format.mjs";
 import { MissedNotices } from "./missed";
 import { Overview } from "./overview";
-import { Panel } from "./panel";
+import { LIST_HEADING, Panel } from "./panel";
 import { ProductForm } from "./product-form";
 import { ProductSheet } from "./product-sheet";
 import { ProductCards, ProductTable } from "./product-table";
@@ -20,6 +20,7 @@ import { ToastProvider, useToast } from "./toast";
 import { Toolbar } from "./toolbar";
 import type { Query, SortKey } from "./types.mjs";
 import { useListQuery, useOpenProduct } from "./use-list-query";
+import { usePressGuard } from "./use-press-guard";
 import { useStock } from "./use-stock";
 
 /**
@@ -50,6 +51,7 @@ export function Stockroom() {
 }
 
 function StockroomList() {
+  usePressGuard();
   const stock = useStock();
   const toast = useToast();
   const [adding, setAdding] = useState(false);
@@ -63,11 +65,22 @@ function StockroomList() {
   // The search box updates at once; the list follows inside the transition.
   const [search, setSearch] = useState(query.q);
   const { open, openProduct, closeProduct } = useOpenProduct();
-  // The link that opened the sheet, so focus goes back to it on close.
+  // What opened the sheet, so focus goes back to it on close.
   const opener = useRef<HTMLElement | null>(null);
+  const from = () => {
+    opener.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+  };
   const openFrom = (id: string) => {
-    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    from();
     openProduct(id);
+  };
+  const openAdd = () => {
+    from();
+    setAdding(true);
+  };
+  const openCategories = () => {
+    from();
+    setManaging(true);
   };
 
   const change = (next: Query) => withViewTransition(() => setQuery(next));
@@ -87,7 +100,7 @@ function StockroomList() {
 
   const canAdd = !!stock.data && stock.data.categories.length > 0;
   const addButton = (
-    <Button variant="outline" className="h-11 min-w-11 shrink-0 rounded-xl px-3 sm:px-4" onClick={() => setAdding(true)} disabled={!canAdd}>
+    <Button variant="outline" className="h-11 min-w-11 shrink-0 rounded-xl px-3 sm:px-4" onClick={openAdd} disabled={!canAdd}>
       <PlusIcon aria-hidden />
       <span className="sr-only sm:not-sr-only">Add product</span>
     </Button>
@@ -97,7 +110,7 @@ function StockroomList() {
     <div className="flex flex-col gap-6">
       <DataNotice dataSetId={stock.data?.dataSetId} onReset={() => void stock.reload()} />
 
-      {stock.data && <MissedNotices dataSetId={stock.data.dataSetId} onProduct={openFrom} onAdd={() => setAdding(true)} onCategories={() => setManaging(true)} />}
+      {stock.data && <MissedNotices dataSetId={stock.data.dataSetId} onProduct={openFrom} onAdd={openAdd} onCategories={openCategories} />}
 
       <Overview
         overview={stock.data?.overview ?? null}
@@ -106,9 +119,9 @@ function StockroomList() {
         onRecent={() => change({ ...query, sort: "recent", dir: "desc" })}
       />
 
-      <section aria-labelledby="products-heading" className="flex flex-col gap-4">
+      <section aria-labelledby={LIST_HEADING} className="flex flex-col gap-4">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 id="products-heading" className="font-display text-2xl leading-none font-[650]">
+          <h2 id={LIST_HEADING} tabIndex={-1} className="font-display text-2xl leading-none font-[650]">
             Products
           </h2>
           {stock.data && (
@@ -128,7 +141,7 @@ function StockroomList() {
           }}
           onChange={change}
           actions={addButton}
-          onManageCategories={stock.data ? () => setManaging(true) : undefined}
+          onManageCategories={stock.data ? openCategories : undefined}
         />
 
         {signedOut ? <SignedOut /> : stock.error && <LoadError message={stock.error.message} onRetry={() => void stock.reload()} retrying={stock.loading} />}
@@ -140,7 +153,7 @@ function StockroomList() {
             ) : null
           ) : total === 0 ? (
             <EmptyState message="No products yet.">
-              <Button variant="outline" className="h-11 rounded-xl" onClick={() => setAdding(true)} disabled={!canAdd}>
+              <Button variant="outline" className="h-11 rounded-xl" onClick={openAdd} disabled={!canAdd}>
                 Add product
               </Button>
             </EmptyState>
@@ -180,7 +193,7 @@ function StockroomList() {
         onLoaded={stock.catchUp}
       />
 
-      <Panel open={adding} onClose={() => setAdding(false)} title="Add product">
+      <Panel open={adding} returnFocus={opener} onClose={() => setAdding(false)} title="Add product">
         {stock.data && (
           <ProductForm
             product={null}
@@ -203,6 +216,7 @@ function StockroomList() {
       {stock.data && (
         <CategoriesSheet
           open={managing}
+          returnFocus={opener}
           categories={stock.data.categories}
           dataSetId={stock.data.dataSetId}
           isCurrent={stock.isCurrent}

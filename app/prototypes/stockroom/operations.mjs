@@ -16,9 +16,10 @@ import { isFinal, isUnanswered } from "./outcome.mjs";
 
 /**
  * @template I
- * @typedef {{ id: string, content: string, label: string, input: I, dataSetId: string, version?: number }} Operation
+ * @typedef {{ id: string, content: string, label: string, input: I, dataSetId: string, version?: number, tries?: number }} Operation
  * content: what is sent, as JSON; label and input: to show it and put it back;
- * version: the one an edit was last sent for, as it can't be saved over a later one
+ * version: the latest one an edit was sent for, as no copy of it can be saved over a later one;
+ * tries: how often it was sent, as an answer to one copy may not speak for the next
  */
 /**
  * @template I
@@ -38,7 +39,8 @@ export function attemptFor(unsettled, what, newId, { edit = false } = {}) {
   // A reset forgets every request, and refuses the ones made before it.
   const open = unsettled.filter((o) => o.dataSetId === what.dataSetId);
   const earlier = (edit ? open.slice(-1) : open).find((o) => o.content === what.content);
-  const operation = earlier ? { ...earlier, ...what } : { id: newId(), ...what };
+  const versions = [earlier?.version, what.version].filter((v) => v !== undefined);
+  const operation = { ...(earlier ?? { id: newId() }), ...what, ...(versions.length > 0 ? { version: Math.max(...versions) } : {}), tries: (earlier?.tries ?? 0) + 1 };
   const others = open.filter((o) => o !== earlier);
   return { operation, retry: earlier !== undefined, replaces: others.slice(-LIMITS.maxReplaces).map((o) => o.id), unsettled: [...others, operation] };
 }
@@ -62,7 +64,9 @@ export function settle(unsettled, { operation, retry, replaces }, error, { edit 
   }
   if (isUnanswered(error)) return [...unsettled];
   // Turned away before it reached the data (signed out, say): an earlier try is as unknown as it was.
-  if (retry && !isFinal(error)) return [...unsettled];
+  // The same if it has been sent again meanwhile.
+  const again = unsettled.some((o) => o.id === operation.id && (o.tries ?? 0) > (operation.tries ?? 0));
+  if ((retry || again) && !isFinal(error)) return [...unsettled];
   return without(edit && (error.status === 404 || error.status === 409) ? [operation.id, ...replaces] : [operation.id]);
 }
 
