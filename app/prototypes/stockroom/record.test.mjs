@@ -1,7 +1,7 @@
 // Unit tests for the record form's rules (W2–W4). npm run test:units
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { buildRequest, changeOf, confirmationOf, contentOf, emptyForm, isStaleCount, previewOf, reasonsFor, rebaseCount, staleCountText, unknownBasis, withBasis } from "./record.mjs";
+import { asSent, buildRequest, changeOf, confirmationOf, contentOf, emptyForm, isStaleCount, previewOf, reasonsFor, rebaseCount, staleCountText, unknownBasis, withBasis } from "./record.mjs";
 
 const form = (kind, amount, extra = {}) => ({ ...emptyForm(kind), amount, ...extra });
 const CTX = { requestId: "req-00000001" };
@@ -72,5 +72,20 @@ describe("record form", () => {
     assert.equal(confirmationOf({ type: "shipped", reason: "order", quantity: -1 }, product), "Shipped 1 × Bin liners 50L. Level 41 boxes.");
     assert.equal(confirmationOf({ type: "adjusted", reason: "damaged", quantity: -2 }, product), "Adjusted −2 × Bin liners 50L (damaged). Level 41 boxes.");
     assert.equal(confirmationOf({ type: "adjusted", reason: "stocktake", quantity: -3, countedLevel: 41 }, product), "Counted 41 × Bin liners 50L: −3. Level 41 boxes.");
+  });
+});
+
+describe("a count from before a reset", () => {
+  const typed = { ...emptyForm("counted"), amount: "14", basis: unknownBasis(7) };
+  const sent = { ...typed, basis: { version: 3, level: 7 } };
+
+  test("goes again as the same one was sent", () => {
+    assert.deepEqual(asSent(typed, sent).basis, sent.basis);
+  });
+
+  test("stays without a version if it wasn't sent, and keeps one of its own", () => {
+    assert.equal(asSent(typed, undefined), typed);
+    const later = { ...typed, basis: { version: 5, level: 9 } };
+    assert.equal(asSent(later, sent), later);
   });
 });

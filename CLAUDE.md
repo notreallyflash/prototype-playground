@@ -394,5 +394,10 @@ Add these only when a prototype needs them, installed at the repo root:
 - React can turn one button into another in place ("Review" became "Replace with mine", the same element). "The same button" means the same element with the same label.
 - A mutant that survives may mean a blind check, not a missing one. Stockroom's held-Enter check watched for a new `<li>`, but React keeps the `<li>` and adds only the form inside it.
 - A guard inside a dialog doesn't cover the moment it opens or closes. The second click of a double click on a row pressed Record in the sheet that opened over it, and one on Close pressed Sign out behind it. Guard the page, and go by what is reachable at the spot.
+- Checks that all run with reduced motion never see what motion breaks. During a view transition the browser captures the whole page and takes every click, and `elementFromPoint` answers `<html>`: Stockroom's press guard then took every filter for new. Run anything about pressing with motion on and off, and keep the root out of the transition (`view-transition-name: none`).
+- `history.back()` takes effect later. Called again before it lands, it goes back twice and leaves the page.
+- Playwright's `mouse.click` with `clickCount: 2` sends two clicks. For the second half of a double click, use `mouse.down` and `mouse.up` with the count.
+- A real press lasts about 80 ms, so the page can change between its start and its end, and its click then goes to neither button. Checks that send both at once miss it. Playwright's own mouse waits for the next frame: send raw input through CDP to press while the page isn't drawing.
+- A listener that sends a click on hears that click too. Stockroom's handed on the next one from inside the first, so they ran in the wrong order. Ignore events with `isTrusted` false there.
 - A job that hits its time limit reads "cancelled", not "failed". Look at how long the steps took, and read the log: a check may have failed as well.
 - When every mutant is caught, check that the unchanged code passes too. A failing control makes every mutant look caught.

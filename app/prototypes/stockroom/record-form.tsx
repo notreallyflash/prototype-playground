@@ -13,7 +13,8 @@ import { describeEntry, isRecordTyped, readRecordDraft, recordKey, type FormProb
 import { focusHeading, focusNotice, mayMoveFocus, Notice, NoticeButton, reveal, SignInLink } from "./form-problem";
 import { MissedEntries } from "./missed";
 import { unansweredIn } from "./operations.mjs";
-import { amountOf, buildRequest, confirmationOf, contentOf, emptyForm, isStaleCount, KIND_LABELS, nextForm, previewOf, reasonsFor, rebaseCount, RECORD_KINDS, staleCountText, withBasis, type RecordForm as Form, type RecordKind } from "./record.mjs";
+import { amountOf, asSent, buildRequest, confirmationOf, contentOf, emptyForm, isStaleCount, KIND_LABELS, nextForm, previewOf, reasonsFor, rebaseCount, RECORD_KINDS, staleCountText, withBasis, type RecordForm as Form, type RecordKind } from "./record.mjs";
+import { SETTLE_MS } from "./press-guard.mjs";
 import { submitDraft } from "./submit";
 import { NativeSelect } from "./toolbar";
 import { useToast } from "./toast";
@@ -61,6 +62,7 @@ export function RecordForm({ product, dataSetId, onRecorded, onStale, isCurrent 
   const formRef = useRef<HTMLFormElement>(null);
   const amountRef = useRef<HTMLInputElement>(null);
   const noteRef = useRef<HTMLInputElement>(null);
+  const savedAt = useRef(-Infinity);
   const toast = useToast();
   const ids = useId();
 
@@ -104,22 +106,25 @@ export function RecordForm({ product, dataSetId, onRecorded, onStale, isCurrent 
   async function send() {
     const now = read();
     if (now.sending) return;
-    const { form } = now;
+    // The second half of a double click finds the form saved and empty: nothing is wrong with it.
+    if (!isRecordTyped(now.form) && performance.now() - savedAt.current < SETTLE_MS) return;
+    const content = contentOf(now.form);
+    const form = asSent(now.form, now.unsettled.find((o) => o.dataSetId === dataSetId && o.content === content)?.input);
     const built = buildRequest(form, { requestId: "" });
-    const content = contentOf(form);
     if (!built.ok || content === null) {
       const fields = built.ok ? {} : { [built.field]: built.message };
       patch({ problem: { kind: "fields", fields } });
       focusField(fields);
       return;
     }
-    const { result, mine, unknown, unrecorded } = await submitDraft(key, readRecordDraft, now, { content, label: describeEntry(form), input: form, dataSetId }, (requestIds) =>
+    const { result, mine, unknown, told, unrecorded } = await submitDraft(key, readRecordDraft, now, { content, label: describeEntry(form), input: form, dataSetId }, (requestIds) =>
       api.record(product.id, { ...built.body, ...requestIds, dataSetId }),
     );
     const here = mine && mounted.current;
     const change = (next: Partial<RecordDraft>) => mine && updateDraft(key, readRecordDraft, (d) => ({ ...d, ...next }));
 
     if (result.ok) {
+      if (mine) savedAt.current = performance.now();
       const { movement, product: recorded, replayed } = result.data;
       const said = confirmationOf(movement, recorded);
       const gone = !isCurrent(dataSetId);
@@ -151,7 +156,8 @@ export function RecordForm({ product, dataSetId, onRecorded, onStale, isCurrent 
     change({ problem: next });
     // The sheet was closed or moved on meanwhile: say it where it can be seen.
     // Signing out meanwhile dropped it.
-    if (!here) toast(`${unknown ? "No answer for" : "Not recorded:"} ${product.name}.${peekDraft(key, readRecordDraft) ? " Your entry is kept; open the product to try again." : ""}`);
+    const tell = (text: string) => !told && toast(text);
+    if (!here) tell(`${unknown ? "No answer for" : "Not recorded:"} ${product.name}.${peekDraft(key, readRecordDraft) ? " Your entry is kept; open the product to try again." : ""}`);
     else if (next.kind === "fields" && mayMoveFocus(formRef.current)) focusField(next.fields);
     // The level shown was wrong; what was typed stays.
     if (["insufficient_stock", "version_conflict", "already_recorded", "refused"].includes(error.code)) void onStale();

@@ -71,6 +71,26 @@ export function settle(unsettled, { operation, retry, replaces }, error, { edit 
 }
 
 /**
+ * What a failed attempt says about its own operation, given what is still
+ * unsettled now and not when it was sent: "unknown" if it may have been saved;
+ * "told" if there is nothing to add, because another answer has settled it, or
+ * because it is being sent again and that copy will say.
+ * @template I
+ * @param {readonly Operation<I>[]} unsettled  before this answer
+ * @param {Attempt<I>} attempt
+ * @param {{ status: number, code: string } | null} error
+ * @param {{ edit?: boolean, recorded?: readonly string[], settled?: boolean, sending?: boolean }} [options]
+ *   settled: another answer has settled it; sending: something else is being sent now
+ */
+export function reportOn(unsettled, attempt, error, { settled = false, sending = false, ...options } = {}) {
+  if (error === null || settled) return { unknown: false, told: error !== null };
+  const now = unsettled.find((o) => o.id === attempt.operation.id);
+  const unknown = settle(unsettled, attempt, error, options).some((o) => o.id === attempt.operation.id);
+  const again = (now?.tries ?? 0) > (attempt.operation.tries ?? 0);
+  return { unknown, told: unknown && again && sending };
+}
+
+/**
  * The one to tell the user about: the latest, as it replaced the others.
  * @template I
  * @param {readonly Operation<I>[]} unsettled

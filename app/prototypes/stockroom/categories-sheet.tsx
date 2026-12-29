@@ -14,6 +14,7 @@ import { focusHeading, focusNotice, mayMoveFocus, Notice, NoticeButton, reveal }
 import { MissedEntries } from "./missed";
 import { unansweredIn } from "./operations.mjs";
 import { Panel } from "./panel";
+import { SETTLE_MS } from "./press-guard.mjs";
 import { submitDraft } from "./submit";
 import { useToast } from "./toast";
 import type { CategoryView } from "./types.mjs";
@@ -100,7 +101,7 @@ function CategoryRow({ category, dataSetId, onChanged, isCurrent }: RowProps) {
       return;
     }
     const what = { content: JSON.stringify({ name }), label: name, input: name, dataSetId };
-    const { result, mine, unknown } = await submitDraft(key, readCategoryDraft, now, what, (requestIds) => api.renameCategory(category.id, { name, version: over ?? now.version, ...requestIds, dataSetId }), { edit: true });
+    const { result, mine, unknown, told } = await submitDraft(key, readCategoryDraft, now, what, (requestIds) => api.renameCategory(category.id, { name, version: over ?? now.version, ...requestIds, dataSetId }), { edit: true });
     if (result.ok) {
       if (mine) stop();
       toast(`Renamed to ${name}${result.data.replayed && result.data.name !== name ? `, but someone has renamed it ${result.data.name} since` : !isCurrent(dataSetId) ? RESET_SINCE : mine ? "" : " before you cancelled"}.`);
@@ -109,6 +110,7 @@ function CategoryRow({ category, dataSetId, onChanged, isCurrent }: RowProps) {
       return;
     }
     const { error: refused } = result;
+    if (told === "saved" && mine) return stop();
     if (mine) {
       const conflict = refused.code === "version_conflict" ? refused.current : undefined;
       const settled = (d: CategoryDraft): CategoryDraft => ({
@@ -119,8 +121,9 @@ function CategoryRow({ category, dataSetId, onChanged, isCurrent }: RowProps) {
       });
       flushSync(() => updateDraft(key, readCategoryDraft, settled));
     }
-    if (!mine) toast(unknown ? `No answer for renaming ${category.name}. It may have been renamed.` : `Not renamed: ${category.name}.`);
-    else if (!mounted.current) toast(`${unknown ? "No answer for renaming" : "Not renamed:"} ${category.name}. The name you typed is kept.`);
+    const tell = (text: string) => !told && toast(text);
+    if (!mine) tell(unknown ? `No answer for renaming ${category.name}. It may have been renamed.` : `Not renamed: ${category.name}.`);
+    else if (!mounted.current) tell(`${unknown ? "No answer for renaming" : "Not renamed:"} ${category.name}. The name you typed is kept.`);
     else if (mayMoveFocus(formRef.current)) {
       // In the field, the next Space would type over the question.
       if (refused.code === "version_conflict") focusNotice(`${ids}-renamed`);
@@ -244,6 +247,7 @@ export function CategoriesSheet({ open, categories, dataSetId, returnFocus, onCl
   const waiting = !saving && !draft.problem ? unansweredIn(draft.unsettled, dataSetId) : null;
   const formRef = useRef<HTMLFormElement>(null);
   const newRef = useRef<HTMLInputElement>(null);
+  const savedAt = useRef(-Infinity);
   const ids = useId();
   const toast = useToast();
 
@@ -263,6 +267,8 @@ export function CategoriesSheet({ open, categories, dataSetId, returnFocus, onCl
   async function add() {
     const now = peekDraft(NEW_CATEGORY_KEY, readNewCategory) ?? NEW;
     if (now.sending) return;
+    // The second half of a double click finds the name added and the field empty: nothing is wrong with it.
+    if (now.text === "" && performance.now() - savedAt.current < SETTLE_MS) return;
     const name = cleanText(now.text);
     if (!isValid(name)) {
       writeDraft(NEW_CATEGORY_KEY, { ...now, problem: LENGTH_PROBLEM });
@@ -270,9 +276,10 @@ export function CategoriesSheet({ open, categories, dataSetId, returnFocus, onCl
       return;
     }
     const what = { content: JSON.stringify({ name }), label: name, input: name, dataSetId };
-    const { result, mine, unknown, unrecorded } = await submitDraft(NEW_CATEGORY_KEY, readNewCategory, now, what, (requestIds) => api.createCategory({ name, ...requestIds, dataSetId }));
+    const { result, mine, unknown, told, unrecorded } = await submitDraft(NEW_CATEGORY_KEY, readNewCategory, now, what, (requestIds) => api.createCategory({ name, ...requestIds, dataSetId }));
     const change = (next: Partial<NewCategoryDraft>) => mine && updateDraft(NEW_CATEGORY_KEY, readNewCategory, (d) => ({ ...d, ...next }));
     if (result.ok) {
+      if (mine) savedAt.current = performance.now();
       change({ text: "" });
       toast(`${result.data.replayed ? "Already added" : "Added"} ${result.data.name}${isCurrent(dataSetId) ? "" : RESET_SINCE}.${unrecorded.length > 0 ? ` Not added: ${unrecorded.map((o) => o.label).join(", ")}.` : ""}`);
       onChanged();
@@ -284,7 +291,7 @@ export function CategoriesSheet({ open, categories, dataSetId, returnFocus, onCl
             ? { kind: "already", message: `${refused.message} ${name} isn't added.`, again: null }
             : say(unknown ? `${refused.message} It may have been added; press Add again to check.` : problemOf(refused)),
       });
-      if (!newRef.current) toast(`${unknown ? "No answer for" : "Not added:"} ${name}.${mine ? " The name you typed is kept." : ""}`);
+      if (!told && !newRef.current) toast(`${unknown ? "No answer for" : "Not added:"} ${name}.${mine ? " The name you typed is kept." : ""}`);
       if (refused.code === "already_recorded" || refused.code === "data_reset") onChanged();
     }
     if (mine && mayMoveFocus(formRef.current)) newRef.current?.focus();

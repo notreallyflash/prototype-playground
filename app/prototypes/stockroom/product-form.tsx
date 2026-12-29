@@ -12,7 +12,7 @@ import { cleanSku, cleanText, parsePounds, parseWhole, penceToInput, unitLabel }
 import { focusHeading, focusNotice, mayMoveFocus, Notice, NoticeButton, reveal, SignInLink } from "./form-problem";
 import { MissedEntries } from "./missed";
 import { unansweredIn } from "./operations.mjs";
-import { submitDraft } from "./submit";
+import { submitDraft, type Told } from "./submit";
 import { useToast } from "./toast";
 import { NativeSelect } from "./toolbar";
 import type { CategoryView, ProductView, Unit } from "./types.mjs";
@@ -218,7 +218,14 @@ export function ProductForm({ product, categories, dataSetId, draftKey, onSaved,
   };
 
   /** Says why it wasn't saved: in the form if it is still this attempt's, else in a toast. */
-  function refuse(error: ApiError, name: string, mine: boolean, unknown: boolean) {
+  function refuse(error: ApiError, name: string, mine: boolean, unknown: boolean, told: Told) {
+    // Another answer about the same request came first, and said it was saved.
+    if (told === "saved" && mine) {
+      if (creating) empty();
+      else writeDraft(draftKey, null);
+      if (mounted.current) onClose();
+      return;
+    }
     const fields: Partial<Record<Field, string>> = {};
     for (const f of ORDER) if (error.fields?.[f]) fields[f] = error.fields[f];
     let problem: FormProblem = { kind: "form", message: unknown ? `${error.message} ${unansweredText(creating)}` : error.message };
@@ -228,10 +235,11 @@ export function ProductForm({ product, categories, dataSetId, draftKey, onSaved,
     else if (error.code === "already_recorded") problem = { kind: "already", message: `${error.message} What you see here is different and isn't saved.`, again: null };
     else if (Object.keys(fields).length > 0) problem = { kind: "fields", fields };
     if (mine) updateDraft(draftKey, readProductDraft, (d) => ({ ...d, problem }));
+    const tell = (text: string) => !told && toast(text);
     // Cancelled meanwhile: only here can the user hear that an earlier one was added.
     const earlier = error.code === "already_recorded" ? `${error.message} ` : "";
-    if (!mine) toast(unknown ? `No answer for ${name}. It may have been saved.` : `${earlier}Not saved: ${name}.`);
-    else if (!mounted.current) toast(`${unknown ? "No answer for" : "Not saved:"} ${name}. What you typed is kept.`);
+    if (!mine) tell(unknown ? `No answer for ${name}. It may have been saved.` : `${earlier}Not saved: ${name}.`);
+    else if (!mounted.current) tell(`${unknown ? "No answer for" : "Not saved:"} ${name}. What you typed is kept.`);
     else if (mayMoveFocus(formRef.current)) focusFirst(fields);
     if (error.code === "already_recorded") void onStale();
   }
@@ -250,8 +258,8 @@ export function ProductForm({ product, categories, dataSetId, draftKey, onSaved,
     if (creating) {
       const opening = checked.openingLevel > 0 ? { openingLevel: checked.openingLevel } : {};
       const what = { content: contentOf(now.values, true) ?? "", label: `${fields.name} (${fields.sku})`, input: now.values, dataSetId };
-      const { result, mine, unknown, unrecorded } = await submitDraft(draftKey, readProductDraft, now, what, (ids) => api.createProduct({ ...fields, ...opening, ...ids, dataSetId }));
-      if (!result.ok) return refuse(result.error, fields.name, mine, unknown);
+      const { result, mine, unknown, told, unrecorded } = await submitDraft(draftKey, readProductDraft, now, what, (ids) => api.createProduct({ ...fields, ...opening, ...ids, dataSetId }));
+      if (!result.ok) return refuse(result.error, fields.name, mine, unknown, told);
       if (mine) empty();
       return onSaved(result.data, { mine, replayed: !!result.data.replayed, dataSetId, unrecorded: unrecorded.map((o) => o.label) });
     }
@@ -267,7 +275,7 @@ export function ProductForm({ product, categories, dataSetId, draftKey, onSaved,
     const own = answer.mine && conflict && isOwnSave(now, initialValues(conflict, categories)) ? peekDraft(draftKey, readProductDraft) : null;
     // Refused only because of the user's own earlier save: this goes on top of it, as a new request.
     if (own && conflict) answer = await attempt(own, conflict.version);
-    const { result, mine, unknown } = answer;
+    const { result, mine, unknown, told } = answer;
     if (result.ok) {
       if (mine) writeDraft(draftKey, null);
       const { data } = result;
@@ -277,7 +285,7 @@ export function ProductForm({ product, categories, dataSetId, draftKey, onSaved,
     const { error } = result;
     // Review needs the earlier ones to tell the user's changes from others'.
     if (mine) updateDraft(draftKey, readProductDraft, (d) => ({ ...d, sent: unknown ? d.sent : d.unsettled.length > 0 || error.code === "version_conflict" ? now.sent : [] }));
-    refuse(error, fields.name, mine, unknown);
+    refuse(error, fields.name, mine, unknown, told);
   }
 
   /**

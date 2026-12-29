@@ -20,9 +20,16 @@ const describe = (key: HTMLElement) => {
   return { key, label: key.textContent ?? "", left, top };
 };
 
-/** What a press around a spot could reach now. What a sheet covers isn't there. */
-const reachable = ({ x, y }: { x: number; y: number }, also: HTMLElement | null) =>
-  [...new Set([also, ...AROUND.map(([dx, dy]) => pressableAt(document.elementFromPoint(x + dx, y + dy)))])].filter((key) => key !== null).map(describe);
+/**
+ * What a press around a spot could reach now. What a sheet covers isn't there.
+ * Null when nothing can be pressed at all: while the browser takes its picture
+ * for a list transition, every point is <html>. That says nothing about the buttons.
+ */
+const reachable = ({ x, y }: { x: number; y: number }, also: HTMLElement | null) => {
+  const there = AROUND.map(([dx, dy]) => document.elementFromPoint(x + dx, y + dy));
+  if (!also && there.every((element) => element === null || element === document.documentElement)) return null;
+  return [...new Set([also, ...there.map(pressableAt)])].filter((key) => key !== null).map(describe);
+};
 
 /**
  * For the whole page: stops a repeated click or tap from pressing something
@@ -48,7 +55,7 @@ export function usePressGuard() {
       const press = { key, x: event.clientX, y: event.clientY };
       // Somewhere else, everything there counts as settled.
       if (!rules.isNear(press)) rules.forget();
-      rules.look(reachable(rules.spot() ?? press, key), performance.now());
+      rules.look(reachable(rules.spot() ?? press, key) ?? [], performance.now());
       return press;
     };
     const stop = (event: Event) => {
@@ -65,8 +72,9 @@ export function usePressGuard() {
       const until = performance.now() + WATCH_MS;
       timer = setInterval(() => {
         const spot = rules.spot();
-        if (!spot || performance.now() > until) forget();
-        else rules.look(reachable(spot, null), performance.now());
+        if (!spot || performance.now() > until) return forget();
+        const now = reachable(spot, null);
+        if (now) rules.look(now, performance.now());
       }, LOOK_EVERY_MS);
     };
     // A press that is going to be ignored doesn't move focus or open a list either.

@@ -1519,8 +1519,11 @@ async function failedSignOutChecks(open, other, check) {
       await slow.release();
       if (leaves) {
         // Playwright can't go Back from the browser's own error page: open the product again there.
-        if (reopen) await d.visit(id);
-        else await page.goBack();
+        // It can come late, and would then interrupt the visit.
+        if (reopen) {
+          await page.waitForURL(/^chrome-error:/, { waitUntil: "commit" });
+          await d.visit(id);
+        } else await page.goBack();
         await d.loaded();
       }
       await quiet(page);
@@ -3131,15 +3134,677 @@ async function smallerChecks(open, other, check) {
   });
 }
 
-export const RELIABILITY_GROUPS = { lostAnswerChecks, unresolvedChecks, refusedChecks, switchingChecks, resetChecks, inputChecks, overlapChecks, signOutChecks, focusChecks, displayChecks, countChecks, unreadableChecks, failedSignOutChecks, refusedEditChecks, pressChecks, sameKindChecks, reviewChecks, categoryPressChecks, tidyNameChecks, missedChecks, tidyEditChecks, movedButtonChecks, lostEntryChecks, recoverChecks, smallerChecks, openCloseChecks, crossedChecks };
+/** Filters and sorting answer to every deliberate click, also while the list is still sliding, and only to those. */
+async function motionChecks(open, other, check) {
+  const rowOf = (page, id) => page.locator(`main a[href*="product=${id}"]`).filter({ visible: true }).first();
+  for (const motion of [true, false])
+    for (const size of [DESKTOP, MOBILE]) {
+      const touch = size.width < 768;
+      const say = (text) => `stockroom motion ${motion ? "on" : "reduced"}, ${size.width}px: ${text}`;
+      await open(size, async (page, d) => {
+        await d.visit();
+        const chip = (name) => page.getByRole("button", { name, exact: true });
+        const press = (x, y) => (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+        const status = () => new URL(page.url()).searchParams.get("status") ?? "all";
+        const results = [];
+        for (const gap of [300, 600, 900, 1100]) {
+          await chip("Low").click();
+          await page.waitForTimeout(1500);
+          const [all, low] = [await chip("All").boundingBox(), await chip("Low").boundingBox()];
+          await press(all.x + all.width - 6, all.y + 20);
+          await page.waitForTimeout(gap);
+          await press(low.x + 6, low.y + 20);
+          await page.waitForTimeout(300);
+          results.push(`${gap}: ${status()}`);
+        }
+        check(say("a filter next to the one just pressed applies, 300 to 1100 ms later"), results.every((r) => r.endsWith("low")), results.join(", "));
+
+        const far = [];
+        for (const gap of [200, 250, 350, 450]) {
+          await chip("All").click();
+          await page.waitForTimeout(1200);
+          const [low, out] = [await centre(chip("Low")), await centre(chip("Out"))];
+          await press(low.x, low.y);
+          await page.waitForTimeout(gap);
+          await press(out.x, out.y);
+          await page.waitForTimeout(300);
+          far.push(`${gap}: ${status()}`);
+        }
+        check(say("so does one further away, while the list is still sliding"), far.every((r) => r.endsWith("out")), far.join(", "));
+        check(say("and the list shows it"), await settles(page.waitForFunction(() => [...document.querySelectorAll("main a[href*='product=']")].filter((a) => a.checkVisibility()).length > 0, null, { timeout: 3000 })) && (await chip("Out").getAttribute("aria-pressed")) === "true");
+
+        await chip("All").click();
+        await page.waitForTimeout(250);
+        const add = await centre(page.getByRole("button", { name: "Add product" }).first());
+        await press(add.x, add.y);
+        const opened = await settles(d.sheet.waitFor({ timeout: 3000 }));
+        const clean = await page.evaluate(() => !document.getAnimations().some((a) => a.effect?.pseudoElement?.startsWith("::view-transition")));
+        check(say("a sheet opens while the list slides, and no row is drawn over it"), opened && clean, `${opened}, ${clean}`);
+      }, { motion });
+    }
+
+  for (const motion of [true, false])
+    await open(DESKTOP, async (page, d) => {
+      const say = (text) => `stockroom motion ${motion ? "on" : "reduced"}: ${text}`;
+      await d.visit();
+      const head = (name) => page.getByRole("columnheader").getByRole("button", { name });
+      const at = await centre(head("Level"));
+      const days = await centre(head("Days left"));
+      const sort = () => new URL(page.url()).search;
+      await page.mouse.click(at.x, at.y);
+      await page.waitForTimeout(250);
+      await page.mouse.click(days.x, days.y);
+      await page.waitForTimeout(1500);
+      check(say("another heading sorts 250 ms after the first"), sort().includes("sort=days"), sort());
+      await page.mouse.click(at.x, at.y);
+      await page.waitForTimeout(1500);
+      const once = sort();
+      await page.mouse.click(days.x, days.y);
+      await page.waitForTimeout(1500);
+      await page.mouse.click(at.x, at.y);
+      await page.waitForTimeout(250);
+      // One more click, counted as the second: `click` with a count of 2 would send two.
+      await page.mouse.down({ clickCount: 2 });
+      await page.mouse.up({ clickCount: 2 });
+      await page.waitForTimeout(500);
+      check(say("a double click on a heading sorts by it once"), sort() === once, `${once} and ${sort()}`);
+      await page.waitForTimeout(700);
+      await page.mouse.click(at.x, at.y);
+      await page.waitForTimeout(500);
+      check(say("pressed again later, it turns the order round"), sort() !== once, sort());
+    }, { motion });
+
+  // The still moment before the rows slide, when the browser sends every click to <html>. A slow computer makes it
+  // long; here it lasts half a second every time.
+  for (const size of [DESKTOP, MOBILE])
+    await open(size, async (page, d) => {
+      const press = ({ x, y }) => (size.width < 768 ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+      await d.visit();
+      const chip = (name) => page.getByRole("button", { name, exact: true });
+      const [all, lowBox] = [await chip("All").boundingBox(), await chip("Low").boundingBox()];
+      const edges = [{ x: all.x + all.width - 6, y: all.y + 20 }, { x: lowBox.x + 6, y: lowBox.y + 20 }];
+      const far = [await centre(chip("Low")), await centre(chip("Out"))];
+      await page.evaluate(() => {
+        const start = document.startViewTransition;
+        document.startViewTransition = (update) =>
+          start.call(document, async () => {
+            await new Promise((r) => setTimeout(r, 500));
+            update();
+          });
+        addEventListener("click", (e) => (window.__still ??= []).push(e.isTrusted && e.target === document.documentElement), true);
+      });
+      for (const [what, first, [one, two], wanted] of [["a filter", "All", far, "out"], ["the filter next to the first one", "Out", edges, "low"]]) {
+        const results = [];
+        let still = 0;
+        for (const gap of [150, 250, 350]) {
+          await chip(first).click();
+          await page.waitForTimeout(1800);
+          await page.evaluate(() => (window.__still = []));
+          await press(one);
+          await page.waitForTimeout(gap);
+          await press(two);
+          await settles(page.waitForFunction((status) => new URLSearchParams(location.search).get("status") === status, wanted, { timeout: 4000 }));
+          await page.waitForTimeout(300);
+          if (await page.evaluate(() => window.__still.some(Boolean))) still++;
+          results.push(`${gap}: ${new URL(page.url()).searchParams.get("status")}`);
+        }
+        // Playwright's taps wait for the next frame, so they come just after that moment and not in it.
+        check(`stockroom motion on, ${size.width}px: ${what} pressed while the browser is taking its pictures still applies`, (size.width < 768 || still > 0) && results.every((r) => r.endsWith(wanted)), `${still} fell in that moment; ${results.join(", ")}`);
+      }
+    }, { motion: true });
+
+  // The same moment, with presses of a normal length, and with several presses in it.
+  await open(DESKTOP, async (page, d) => {
+    await d.visit();
+    await page.evaluate(() => {
+      const start = document.startViewTransition;
+      document.startViewTransition = (update) =>
+        start.call(document, async () => {
+          await new Promise((r) => setTimeout(r, 500));
+          update();
+        });
+      addEventListener("pointerdown", (e) => (window.__downs ??= []).push(e.target === document.documentElement), true);
+      addEventListener("pointerup", (e) => (window.__ups ??= []).push(e.target === document.documentElement), true);
+    });
+    const chip = (name) => page.getByRole("button", { name, exact: true });
+    const head = (name) => page.getByRole("columnheader").getByRole("button", { name });
+    const [all, low, out] = await Promise.all([chip("All"), chip("Low"), chip("Out")].map(centre));
+    const params = () => new URL(page.url()).search;
+    const arrives = (wanted) => settles(page.waitForFunction((w) => location.search === w, wanted, { timeout: 5000 }));
+    // Straight to the browser: Playwright's own mouse waits for the next frame, and there is none in that moment.
+    const cdp = await page.context().newCDPSession(page);
+    const raw = (type, { x, y }) => cdp.send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+    const straddles = [];
+    for (const [one, two, wanted] of [[chip("Low"), chip("Out"), "?status=out"], [head("Level"), head("Value"), "?status=out&sort=value"]]) {
+      // Measured each time: the columns change width with what is in them.
+      const [first, second] = [await centre(one), await centre(two)];
+      await page.mouse.click(first.x, first.y);
+      await page.evaluate(() => (window.__downs = window.__ups = undefined));
+      await page.waitForTimeout(250);
+      const down = raw("mousePressed", second);
+      // Until the page can be pressed again.
+      await page.waitForFunction(({ x, y }) => document.elementFromPoint(x, y) !== document.documentElement, second);
+      await page.waitForTimeout(100);
+      await Promise.all([down, raw("mouseReleased", second)]);
+      await arrives(wanted);
+      await page.waitForTimeout(1200);
+      straddles.push(`${params()} (${await page.evaluate(() => `${window.__downs} to ${window.__ups}`)})`);
+    }
+    check("stockroom motion on: a press that begins in that moment and ends after it applies", straddles[0].startsWith("?status=out (true to false") && /sort=value.* \(true to false/.test(straddles[1]), straddles.join(", "));
+
+    await page.mouse.click(all.x, all.y);
+    await page.waitForTimeout(1800);
+    await head("Level").click();
+    await page.waitForTimeout(1800);
+    const value = await centre(head("Value"));
+    for (const { x, y } of [low, out, value]) {
+      await page.mouse.click(x, y);
+      await page.waitForTimeout(80);
+    }
+    await settles(page.waitForFunction(() => /status=out/.test(location.search) && /sort=value/.test(location.search), null, { timeout: 6000 }));
+    await page.waitForTimeout(400);
+    check("stockroom motion on: three presses in that moment all count, in order", /status=out/.test(params()) && /sort=value/.test(params()), params());
+
+    const [sorted, elsewhere] = [new URLSearchParams(params()).get("sort"), await centre(head("Level"))];
+    await page.mouse.click(low.x, low.y);
+    await page.waitForTimeout(150);
+    await Promise.all([raw("mousePressed", out), raw("mouseReleased", elsewhere)]);
+    await page.waitForTimeout(1800);
+    check("stockroom motion on: a press let go of somewhere else does nothing", /status=low/.test(params()) && new URLSearchParams(params()).get("sort") === sorted, params());
+  }, { motion: true });
+
+  await open(DESKTOP, async (page, d) => {
+    await d.visit();
+    await page.evaluate(() => {
+      const start = document.startViewTransition;
+      document.startViewTransition = (update) =>
+        start.call(document, async () => {
+          await new Promise((r) => setTimeout(r, 500));
+          update();
+        });
+    });
+    const row = await centre(page.locator("main a[href*='product=']").filter({ visible: true }).first());
+    const cdp = await page.context().newCDPSession(page);
+    await page.getByRole("columnheader").getByRole("button", { name: "Level" }).click();
+    await page.waitForTimeout(150);
+    await Promise.all([1, 2].flatMap((clickCount) => ["mousePressed", "mouseReleased"].map((type) => cdp.send("Input.dispatchMouseEvent", { type, ...row, button: "left", clickCount }))));
+    await d.sheet.waitFor();
+    await d.loaded();
+    await pause(page);
+    await d.button("Close").click();
+    const closed = await settles(d.sheet.waitFor({ state: "detached", timeout: 3000 }));
+    await page.waitForTimeout(500);
+    check("stockroom motion on: a row double-clicked in that moment opens once, and one Close closes it", closed && (await d.sheet.count()) === 0, page.url());
+  }, { motion: true });
+
+  // Before that moment the page can still be pressed, though the change before hasn't been made yet: here for 300 ms.
+  await open(DESKTOP, async (page, d) => {
+    await d.visit();
+    await page.evaluate(() => {
+      document.startViewTransition = (update) => {
+        const done = new Promise((r) => setTimeout(r, 300)).then(update);
+        return { ready: done, updateCallbackDone: done, finished: done, skipTransition: () => {} };
+      };
+    });
+    const chip = (name) => page.getByRole("button", { name, exact: true });
+    const head = (name) => page.getByRole("columnheader").getByRole("button", { name });
+    const points = await Promise.all([chip("Low"), chip("Out"), head("Value")].map(centre));
+    for (const { x, y } of points) {
+      await page.mouse.click(x, y);
+      await page.waitForTimeout(40);
+    }
+    await page.getByLabel("Search by name or SKU").fill("a");
+    await page.waitForTimeout(900);
+    const { search } = new URL(page.url());
+    check("stockroom motion on: changes asked for before the last one is made all count", search.includes("status=out") && search.includes("sort=value") && search.includes("q=a"), search);
+    await chip("Low").click();
+    await chip("All").click();
+    await page.waitForTimeout(900);
+    check("stockroom motion on: also one that goes back to what is still shown", !page.url().includes("status="), page.url());
+  }, { motion: true });
+
+  // On a slow computer the page can also say, in that moment, that there is nothing at a spot but <html>.
+  // It rarely lasts until the guard looks, so here it is made to: for two rounds of 17 looks after every change.
+  await open(DESKTOP, async (page, d) => {
+    await d.visit();
+    await page.evaluate(() => {
+      const start = document.startViewTransition;
+      const at = document.elementFromPoint;
+      let left = 0;
+      window.__unseen = 0;
+      document.startViewTransition = function (update) {
+        left = 34;
+        return start.call(document, update);
+      };
+      document.elementFromPoint = function (x, y) {
+        if (left === 0) return at.call(document, x, y);
+        left--;
+        window.__unseen++;
+        return document.documentElement;
+      };
+    });
+    const chip = (name) => page.getByRole("button", { name, exact: true });
+    await chip("Out").click();
+    await page.waitForTimeout(1500);
+    const [all, low] = [await chip("All").boundingBox(), await chip("Low").boundingBox()];
+    await page.evaluate(() => (window.__unseen = 0));
+    await page.mouse.click(all.x + all.width - 6, all.y + 20);
+    // The guard looks at 17 points every 100 ms; then once more at the real page.
+    await settles(page.waitForFunction(() => window.__unseen === 34, null, { timeout: 5000 }));
+    await page.waitForTimeout(150);
+    const looks = await page.evaluate(() => window.__unseen);
+    await page.mouse.click(low.x + 6, low.y + 20);
+    await page.waitForTimeout(500);
+    const status = new URL(page.url()).searchParams.get("status");
+    check("stockroom motion on: buttons the page couldn't see for a moment don't count as new", looks > 0 && status === "low", `${looks} looks, ${status}`);
+  }, { motion: true });
+
+  // What the guard is for still holds while things move.
+  const tall = { width: 412, height: 915 };
+  await open(tall, async (page, d) => {
+    const id = "p_034";
+    await d.visit(id);
+    await d.amount().fill("24");
+    await d.close();
+    const { level } = (await other.product(id)).product;
+    await rowOf(page, id).click();
+    await d.button("Record").waitFor();
+    await page.waitForTimeout(1000);
+    const point = await centre(d.button("Record"));
+    await d.close();
+    await page.waitForTimeout(1000);
+    await rowOf(page, id).evaluate((link, y) => {
+      const r = link.getBoundingClientRect();
+      window.scrollBy(0, r.top + r.height / 2 - y);
+    }, point.y);
+    await pause(page);
+    await twiceAt(page, point, 400, true);
+    await d.sheet.waitFor();
+    await quiet(page);
+    await page.waitForTimeout(500);
+    const now = (await other.product(id)).product.level;
+    check("stockroom motion on: a row tapped twice doesn't press Record as the sheet slides in", now === level && (await d.amount().inputValue()) === "24", `${level} → ${now}`);
+  }, { motion: true });
+}
+
+/** Close goes back once, however fast it is pressed and however slow the page is. */
+async function closeTwiceChecks(open, other, check) {
+  const say = (text) => `stockroom Close twice: ${text}`;
+  for (const motion of [true, false])
+    for (const size of [DESKTOP, MOBILE])
+      await open(size, async (page, d) => {
+        const touch = size.width < 768;
+        const cdp = await page.context().newCDPSession(page);
+        await d.visit();
+        const here = new URL(page.url()).origin;
+        const left = [];
+        for (const [rate, gap] of [[1, 0], [1, 0], [1, 10], [1, 20], [1, 80], [6, 0], [6, 60], [6, 100], [6, 150]]) {
+          await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+          await page.goto(`${here}/`);
+          await d.visit();
+          await d.pick("p_001");
+          await d.loaded();
+          await d.amount().fill("7");
+          await page.waitForTimeout(motion ? 800 : 300);
+          const { x, y } = await centre(d.button("Close"));
+          await cdp.send("Emulation.setCPUThrottlingRate", { rate });
+          const one = () =>
+            touch
+              ? [cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] }), cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })]
+              : ["mousePressed", "mouseReleased"].map((type) => cdp.send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 }));
+          const sent = one();
+          if (gap) await page.waitForTimeout(gap);
+          sent.push(...one());
+          await Promise.all(sent);
+          await page.waitForTimeout(rate > 1 ? 1500 : 700);
+          await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+          const at = new URL(page.url());
+          if (at.pathname !== "/prototypes/stockroom" || at.search !== "" || (await d.sheet.count()) > 0) left.push(`×${rate} ${gap} ms: ${at.pathname}${at.search}`);
+        }
+        const name = `${size.width}px, motion ${motion ? "on" : "reduced"}`;
+        check(say(`stays in Stockroom, 0 to 150 ms apart, also on a slow computer (${name})`), left.length === 0, left.join("; "));
+        await pause(page);
+        await d.pick("p_002");
+        await d.loaded();
+        await d.close("Close");
+        await pause(page);
+        await d.pick("p_001");
+        await d.loaded();
+        const kept = await d.amount().inputValue();
+        await d.close("Back");
+        check(say(`the next sheets still close, by Close and by Back, and what was typed is kept (${name})`), new URL(page.url()).search === "" && kept === "7", `${page.url()}, ${kept}`);
+      }, { motion });
+}
+
+/** Holds the first request only; the rest go on. */
+async function holdFirst(page, path, method, { arrive }) {
+  let release;
+  let arrived;
+  const gate = new Promise((r) => (release = r));
+  const started = new Promise((r) => (arrived = r));
+  let n = 0;
+  await page.route(`**${API}${path}`, async (route) => {
+    if (route.request().method() !== method || n++ > 0) return route.fallback();
+    const response = arrive ? await route.fetch() : null;
+    arrived();
+    await gate;
+    await (response ? route.fulfill({ response }) : route.abort("failed")).catch(() => {});
+  });
+  return { started, release };
+}
+
+/** An answer that comes after its entry was settled adds nothing false. */
+async function lateNewsChecks(open, other, check) {
+  const say = (text) => `stockroom late news: ${text}`;
+  const toasts = (page) =>
+    page.evaluate(() => {
+      window.__toasts = [];
+      new MutationObserver(() => {
+        const text = document.querySelector("[data-toast]")?.textContent;
+        if (text && window.__toasts.at(-1) !== text) window.__toasts.push(text);
+      }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+  const heard = (page) => page.evaluate(() => window.__toasts);
+  const doubt = (list) => list.filter((t) => /No answer|may have been/.test(t));
+  const fill = async (d, name) => {
+    await d.sheet.getByLabel("Name").fill(name);
+    await d.sheet.getByLabel("SKU").fill(`L-${name}`);
+    await d.sheet.getByLabel("Unit cost (£)").fill("1.10");
+    await d.sheet.getByLabel("Reorder point").fill("2");
+    await d.button("Add product").click();
+  };
+  const adding = async (page) => {
+    await pause(page);
+    await page.getByRole("button", { name: "Add product" }).first().click();
+  };
+
+  await open(DESKTOP, async (page, d) => {
+    await d.visit();
+    await toasts(page);
+    await adding(page);
+    const first = await holdFirst(page, "/products", "POST", { arrive: false });
+    await fill(d, "Alpha");
+    await first.started;
+    await d.button("Cancel").click();
+    await adding(page);
+    await fill(d, "Beta");
+    await d.toast("Not added: Alpha");
+    first.release();
+    await page.waitForTimeout(700);
+    const list = await heard(page);
+    const names = (await other.data()).products.map((p) => p.name);
+    check(say("a product said not to be added isn't said to be in doubt afterwards"), doubt(list).length === 0 && names.includes("Beta") && !names.includes("Alpha") && (await page.getByRole("note").filter({ hasText: "Alpha" }).count()) === 1, list.join(" | "));
+  });
+
+  await open(DESKTOP, async (page, d) => {
+    const id = "p_035";
+    await d.visit(id);
+    await toasts(page);
+    const first = await holdFirst(page, `/products/${id}`, "PATCH", { arrive: false });
+    for (const name of ["First name", "Second name"]) {
+      await pause(page);
+      await d.button("Edit").click();
+      await d.sheet.getByLabel("Name").fill(name);
+      await d.button("Save changes").click();
+      if (name === "First name") {
+        await first.started;
+        await d.button("Cancel").click();
+      }
+    }
+    await d.toast("Saved Second name");
+    first.release();
+    await page.waitForTimeout(700);
+    const list = await heard(page);
+    check(say("nor is an edit that a later one replaced"), doubt(list).length === 0 && (await other.product(id)).product.name === "Second name", list.join(" | "));
+  });
+
+  await open(DESKTOP, async (page, d) => {
+    await d.manage();
+    await toasts(page);
+    const { id } = (await other.data()).categories.find((c) => c.name === "Kitchen");
+    const first = await holdFirst(page, `/categories/${id}`, "PATCH", { arrive: false });
+    for (const name of ["One", "Two"]) {
+      await pause(page);
+      await d.button("Rename Kitchen").click();
+      await d.sheet.getByLabel("New name for Kitchen").fill(name);
+      await d.button("Save").click();
+      if (name === "One") {
+        await first.started;
+        await d.button("Cancel").click();
+      }
+    }
+    await d.toast("Renamed to Two");
+    first.release();
+    await page.waitForTimeout(700);
+    const list = await heard(page);
+    check(say("nor is a rename"), doubt(list).length === 0 && (await other.category(id)).name === "Two", list.join(" | "));
+  });
+
+  await open(DESKTOP, async (page, d) => {
+    await d.visit();
+    await toasts(page);
+    const sent = writes(page, "/products");
+    // First in line, so it is asked first: the second copy arrives, and its answer is lost once the first one's has come.
+    let release;
+    const gate = new Promise((r) => (release = r));
+    const first = await holdFirst(page, "/products", "POST", { arrive: true });
+    await adding(page);
+    await fill(d, "Gamma");
+    await first.started;
+    await d.button("Cancel").click();
+    await page.route(`**${API}/products`, async (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      await route.fetch();
+      await gate;
+      await route.abort("failed");
+    });
+    await adding(page);
+    await fill(d, "Gamma");
+    await page.waitForTimeout(300);
+    first.release();
+    await d.toast("Added Gamma before you cancelled");
+    release();
+    await page.waitForTimeout(700);
+    const list = await heard(page);
+    const inDoubt = await page.getByText("It may have been saved").count();
+    const made = (await other.data()).products.filter((p) => p.name === "Gamma").length;
+    check(say("a product known to be added isn't in doubt when a second copy's answer is lost, and its form closes"), doubt(list).length === 0 && inDoubt === 0 && made === 1 && sent.length === 2 && (await d.sheet.count()) === 0, `${list.join(" | ")}; ${inDoubt} in doubt, ${made} made, ${sent.length} sent, ${await d.sheet.count()} open`);
+  });
+
+  /** Answers each POST in turn: "never" (it doesn't arrive), or a fate held until its turn is let go. */
+  const inTurn = async (page, ...list) => {
+    const turns = list.map(([fate]) => {
+      let go;
+      const gate = new Promise((r) => (go = r));
+      return { fate, gate, go };
+    });
+    let n = 0;
+    await page.route(`**${API}/products`, async (route) => {
+      const turn = route.request().method() === "POST" ? turns[n++] : undefined;
+      if (!turn) return route.fallback();
+      if (turn.fate === "never") return route.abort("failed");
+      const response = await route.fetch();
+      await turn.gate;
+      await (turn.fate === "lost" ? route.abort("failed") : route.fulfill({ response })).catch(() => {});
+    });
+    return turns.map((turn) => turn.go);
+  };
+
+  await open(DESKTOP, async (page, d) => {
+    await d.visit();
+    const [, first, second] = await inTurn(page, ["never"], ["answered"], ["lost"]);
+    const sent = writes(page, "/products");
+    await adding(page);
+    await fill(d, "Delta");
+    await d.alert("It may have been saved").waitFor();
+    await fill(d, "Epsilon");
+    await page.waitForTimeout(400);
+    await d.button("Cancel").click();
+    await adding(page);
+    await fill(d, "Epsilon");
+    await page.waitForTimeout(400);
+    first();
+    await d.toast("Not added: Delta");
+    second();
+    await d.sheet.waitFor({ state: "detached" });
+    await page.waitForTimeout(400);
+    const notice = page.getByRole("note").filter({ hasText: "Delta" });
+    const made = (await other.data()).products.map((p) => p.name).filter((name) => /Delta|Epsilon/.test(name));
+    check(say("news of another one that wasn't added stays when the form closes for that reason"), (await notice.count()) === 1 && sent.length === 3 && made.join() === "Epsilon", `${await notice.count()} notices, ${sent.length} sent, made ${made.join()}`);
+  });
+
+  await open(DESKTOP, async (page, d) => {
+    const { sku } = (await other.product("p_001")).product;
+    await d.visit();
+    const [first, second] = await inTurn(page, ["answered"], ["answered"]);
+    const taken = async () => {
+      await adding(page);
+      await d.sheet.getByLabel("Name").fill("Taken");
+      await d.sheet.getByLabel("SKU").fill(sku);
+      await d.sheet.getByLabel("Unit cost (£)").fill("1.10");
+      await d.sheet.getByLabel("Reorder point").fill("2");
+      await d.button("Add product").click();
+      await page.waitForTimeout(400);
+    };
+    await taken();
+    await d.button("Cancel").click();
+    await taken();
+    first();
+    await d.toast("Not saved: Taken");
+    second();
+    const there = await settles(page.waitForFunction((value) => document.activeElement?.matches("input") && document.activeElement.value === value, sku, { timeout: 3000 }));
+    check(say("a refusal heard twice still puts focus on the field it is about"), there, await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 100)));
+  });
+
+  await open(DESKTOP, async (page, d) => {
+    const id = "p_036";
+    const count = async (n) => {
+      await d.sheet.getByText("Counted", { exact: true }).click();
+      await d.amount("Counted level").fill(String(n));
+    };
+    await d.visit(id);
+    await count(14);
+    await other.reset();
+    await page.reload();
+    await d.button("Use it here").waitFor();
+    await fates(page, `/products/${id}/movements`, "lost");
+    await count(14);
+    await d.button("Record").click();
+    await d.alert("It may have been recorded").waitFor();
+    await quiet(page);
+    await d.amount("Counted level").fill("");
+    await d.choose("Use it here");
+    const sent = writes(page, `/products/${id}/movements`);
+    await d.button("Record").click();
+    const told = await settles(d.alert("Already recorded: Counted 14").waitFor({ timeout: 5000 }));
+    const { product, movements } = await other.product(id);
+    check(say("a count without an answer is told of, also when the same one from before a reset is used"), told && sent.length === 1 && product.level === 14 && movements.filter((m) => m.countedLevel === 14).length === 1, `told: ${told}, ${sent.length} sent, level ${product.level}`);
+  });
+}
+
+/** When what had focus goes away, focus goes to the list's heading. */
+async function keptFocusChecks(open, other, check) {
+  const at = (page) => page.evaluate(() => document.activeElement?.id || document.activeElement?.tagName);
+  const lands = (page) => settles(page.waitForFunction(() => document.activeElement?.id === "products-heading", null, { timeout: 3000 }));
+  for (const motion of [true, false])
+    for (const size of [DESKTOP, MOBILE]) {
+      const say = (text) => `stockroom kept focus, ${size.width}px, motion ${motion ? "on" : "reduced"}: ${text}`;
+      await other.reset();
+      for (const elsewhere of [false, true])
+        await open(size, async (page, d) => {
+          await d.visit();
+          await page.getByRole("button", { name: "Low", exact: true }).click();
+          await page.waitForTimeout(800);
+          const row = page.locator("main a[href*='product=']").filter({ visible: true }).first();
+          const href = await row.getAttribute("href");
+          await row.focus();
+          await page.keyboard.press("Enter");
+          await d.loaded();
+          await d.amount().fill("500");
+          const slow = await hold(page, "/products", "GET");
+          await d.button("Record").click();
+          await d.toast("Received 500");
+          await d.close();
+          await settles(page.waitForFunction((h) => document.activeElement?.getAttribute("href") === h, href, { timeout: 3000 }));
+          const before = await page.evaluate(() => document.activeElement?.getAttribute("href"));
+          if (elsewhere) await page.mouse.click(3, size.height - 3);
+          await slow.release();
+          await page.locator(`main a[href="${href}"]`).first().waitFor({ state: "detached" });
+          if (elsewhere) {
+            await page.waitForTimeout(400);
+            check(say("a row that goes doesn't take focus from someone who clicked elsewhere"), before === href && (await at(page)) === "BODY", `${before}, ${await at(page)}`);
+          } else check(say("a row that leaves the list after its sheet closed hands focus on"), before === href && (await lands(page)), `${before}, ${await at(page)}`);
+        }, { motion });
+
+      await open(size, async (page, d) => {
+        await d.visit();
+        await page.getByLabel("Search by name or SKU").fill("zzzz");
+        await page.getByRole("button", { name: "Clear filters" }).focus();
+        await page.keyboard.press("Enter");
+        check(say("so does Clear filters"), await lands(page), await at(page));
+        await page.waitForTimeout(500);
+        let broken = true;
+        await page.route(`**${API}/products`, (route) => (broken && route.request().method() === "GET" ? route.abort("failed") : route.fallback()));
+        await page.reload();
+        const again = page.getByRole("button", { name: "Try again" });
+        await again.focus();
+        await page.keyboard.press("Enter");
+        await quiet(page);
+        const stays = await settles(page.waitForFunction(() => document.activeElement?.textContent === "Try again", null, { timeout: 3000 }));
+        broken = false;
+        await page.keyboard.press("Enter");
+        check(say("and Try again, which keeps it while it fails"), stays && (await lands(page)), `${stays}, ${await at(page)}`);
+      }, { motion });
+    }
+}
+
+/** The second half of a double click on Record or Add finds the form saved and empty, and says nothing. */
+async function tapTwiceChecks(open, other, check) {
+  for (const motion of [true, false])
+    for (const [size, id] of [[SIZES[0], motion ? "p_040" : "p_041"], [DESKTOP, motion ? "p_042" : "p_043"]]) {
+      const say = (text) => `stockroom double press, ${size.width}px, motion ${motion ? "on" : "reduced"}: ${text}`;
+      const touch = size.width < 768;
+      await open(size, async (page, d) => {
+        await d.visit(id);
+        const start = await d.level();
+        const errors = () => d.sheet.getByText(/^Enter a /).count();
+        await d.amount().fill("5");
+        await d.button("Record").scrollIntoViewIfNeeded();
+        await twiceAt(page, await centre(d.button("Record")), 250, touch);
+        await d.toast("Received 5");
+        await quiet(page);
+        await page.waitForTimeout(300);
+        const level = (await other.product(id)).product.level;
+        check(say("Record saves once, without an error after it"), (await errors()) === 0 && level === start + 5, `${await errors()} errors, ${start} → ${level}`);
+        await pause(page);
+        await d.button("Record").click();
+        check(say("pressed later with nothing typed, it says what is missing"), await settles(d.sheet.getByText(/^Enter a /).waitFor({ timeout: 3000 })));
+
+        await d.manage();
+        const name = `Twice ${id}`;
+        await d.sheet.getByLabel("New category").fill(name);
+        await d.button("Add").scrollIntoViewIfNeeded();
+        await page.waitForTimeout(500);
+        await twiceAt(page, await centre(d.button("Add")), 250, touch);
+        await d.button(`Rename ${name}`).waitFor();
+        await quiet(page);
+        await page.waitForTimeout(300);
+        const made = (await other.data()).categories.filter((c) => c.name === name).length;
+        check(say("Add adds a category once, without an error after it"), (await errors()) === 0 && made === 1, `${await errors()} errors, ${made} added`);
+      }, { motion });
+    }
+}
+
+export const RELIABILITY_GROUPS = { lostAnswerChecks, unresolvedChecks, refusedChecks, switchingChecks, resetChecks, inputChecks, overlapChecks, signOutChecks, focusChecks, displayChecks, countChecks, unreadableChecks, failedSignOutChecks, refusedEditChecks, pressChecks, sameKindChecks, reviewChecks, categoryPressChecks, tidyNameChecks, missedChecks, tidyEditChecks, movedButtonChecks, lostEntryChecks, recoverChecks, smallerChecks, openCloseChecks, crossedChecks, motionChecks, closeTwiceChecks, lateNewsChecks, keptFocusChecks, tapTwiceChecks };
 
 /** @param {{ call: Function, check: Function, withPage: Function }} tools */
 export async function stockroomReliabilityChecks(browser, url, { check, withPage, call }, groups = Object.values(RELIABILITY_GROUPS)) {
   const other = someoneElse(call);
   for (const group of groups) {
     await other.reset();
-    const open = (viewport, fn) =>
-      withPage(browser, { viewport, hasTouch: viewport.width < 768, reducedMotion: "reduce" }, async (page, errors) => {
+    /** Without motion unless asked for: most checks are about what is said and saved. */
+    const open = (viewport, fn, { motion = false } = {}) =>
+      withPage(browser, { viewport, hasTouch: viewport.width < 768, reducedMotion: motion ? "no-preference" : "reduce" }, async (page, errors) => {
         page.setDefaultTimeout(10_000);
         watchRequests(page);
         await fn(page, driver(page, url));

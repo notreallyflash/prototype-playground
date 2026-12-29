@@ -1,7 +1,7 @@
 // Requests whose answers may never come. npm run test:units
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { attemptFor, settle, unansweredIn, unrecordedAfter } from "./operations.mjs";
+import { attemptFor, reportOn, settle, unansweredIn, unrecordedAfter } from "./operations.mjs";
 
 let n = 0;
 const newId = () => `id-${++n}`;
@@ -147,5 +147,33 @@ describe("operations", () => {
     const attempt = attemptFor(left, what("last"), newId);
     assert.deepEqual(attempt.replaces, ids(left).slice(-10));
     assert.equal(settle(attempt.unsettled, attempt, null).length, 4, "the rest wait for the next");
+  });
+});
+
+describe("what a failed attempt says", () => {
+  const send = (left, text) => attemptFor(left, what(text), newId);
+  const TURNED = { status: 401, code: "signed_out" };
+
+  test("it may have been saved, while nothing else has settled it", () => {
+    const attempt = send([], "a");
+    assert.deepEqual(reportOn(attempt.unsettled, attempt, LOST), { unknown: true, told: false });
+  });
+
+  test("a refusal is said, and isn't in doubt", () => {
+    const attempt = send([], "a");
+    assert.deepEqual(reportOn(attempt.unsettled, attempt, { status: 409, code: "refused" }), { unknown: false, told: false });
+  });
+
+  test("nothing, once another answer has settled it", () => {
+    const attempt = send([], "a");
+    assert.deepEqual(reportOn([], attempt, LOST, { settled: true }), { unknown: false, told: true });
+  });
+
+  test("nothing for a copy turned away while the next one is on its way, which will say", () => {
+    const first = send([], "a");
+    const second = send(first.unsettled, "a");
+    assert.equal(reportOn(second.unsettled, first, TURNED, { sending: true }).told, true);
+    assert.equal(reportOn(second.unsettled, first, LOST, { sending: true }).told, true);
+    assert.deepEqual(reportOn(second.unsettled, first, TURNED), { unknown: true, told: false });
   });
 });

@@ -43,7 +43,8 @@ function SortHeader({ label, sort, query, onSort, align = "left", className = ""
     <th scope="col" aria-sort={active ? (query.dir === "asc" ? "ascending" : "descending") : undefined} className={`${align === "right" ? "text-right" : "text-left"} ${className}`}>
       <button
         type="button"
-        onClick={() => onSort(sort)}
+        // The second half of a double click would turn the order round again.
+        onClick={(event) => event.detail !== 2 && onSort(sort)}
         className={`inline-flex min-h-11 items-center gap-1 rounded-md px-1 font-medium transition-colors hover:text-foreground active:text-foreground ${active ? "text-foreground" : "text-muted-foreground"}`}
       >
         {label}

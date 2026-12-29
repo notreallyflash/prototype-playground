@@ -55,7 +55,7 @@ The data is a **shared demo**: one in-memory data set on the server, the same fo
 - **List (W1, W5)**:
   - Three overview figures act as shortcuts: need attention → Low and Out; in stock → sort by value; movements this week → sort by most recent.
   - Search by name or SKU, a category select, a sort select and All / Low / Out chips.
-  - All of it is kept in the URL (`history.replaceState`), so it survives a reload and can be shared. A category that no longer exists is taken out, so it can't match one made later. Changes run inside a view transition (instant with reduced motion).
+  - All of it is kept in the URL (`history.replaceState`), so it survives a reload and can be shared. A category that no longer exists is taken out, so it can't match one made later. Changes run inside a view transition (instant with reduced motion). Only the rows are pictures while they slide; everything else can be used meanwhile (`stockroom.module.css`). A click in the moment the browser takes those pictures is kept and passed on to its button, one after another (`list-transition.ts`). The rows themselves can't be pressed until they have stopped, about a quarter of a second. Opening a sheet ends the slide. A double click on a heading sorts by it once.
   - A table from `md:` up, with sortable headers (`aria-sort`); Category and Value show from `lg:`. Cards below `md:`. Each row is one link: a 44px target that also covers the row.
 - **Product sheet (W2–W4, W7, W8)**:
   - `?product=<id>` opens it, so it can be linked. Opening pushes a history entry, so Back closes it, and focus returns to the row.
@@ -79,7 +79,7 @@ The data is a **shared demo**: one in-memory data set on the server, the same fo
   - Held down, Enter counts once: its repeats are ignored in every sheet (`panel.tsx`).
   - While a form asks something, Enter and its save button only move focus to the question. Only the question's own buttons go on: Replace with mine, Use my name, Keep my count, Record another, Add this too.
   - Where a button only reviews, confirms or fills in (Review, Keep my count, Put it back, Use it here), focus goes to the message, the form's heading or the sheet's title, where a second Enter does nothing. The same for Discard and Dismiss.
-  - A click or tap repeated at the same spot doesn't press another button that appeared, moved or was uncovered there less than 0.7 seconds ago (`press-guard.mjs`). This holds for the whole page, Trail's header included: a double click on a product doesn't reach Record in the sheet that opens over it, nor one on Close the Sign out button behind it. An ignored click doesn't move focus either. The time that counts is when the click was made, not when a busy page handled it. Clicking on and on keeps it waiting; pressing somewhere else, scrolling or pressing a key ends it.
+  - A click or tap repeated at the same spot doesn't press another button that appeared, moved or was uncovered there less than 0.7 seconds ago (`press-guard.mjs`). This holds for the whole page, Trail's header included: a double click on a product doesn't reach Record in the sheet that opens over it, nor one on Close the Sign out button behind it. An ignored click doesn't move focus either. Neither does it hold up a click on a button that was there all along, such as another filter while the list slides. The time that counts is when the click was made, not when a busy page handled it. Clicking on and on keeps it waiting; pressing somewhere else, scrolling or pressing a key ends it.
   - An edit or rename with nothing changed is closed without being sent, and nothing says it was saved.
 - **Values as saved**: spaces inside a name or note become one and SKUs go to upper case, by the same functions on the page and the server (`cleanText`, `cleanSku`). The page compares values as they are saved, not as typed: 2.5 is 2.50, `cln-1` is `CLN-1`. So an edit whose answer was lost is recognised once it shows up, and nobody else is blamed for the user's own.
 - **Late answers**: each attempt marks its draft with a token. An answer changes the draft, closes the form or moves focus only while the draft still carries that token, so one that comes after Cancel only updates the figures and shows a toast ("Saved … before you cancelled"). Focus moves only if it is still in that form.
@@ -95,7 +95,7 @@ The data is a **shared demo**: one in-memory data set on the server, the same fo
   - A stale edit is refused. Review takes the latest values for the fields the user didn't change and keeps the ones they did. It saves nothing. If someone else changed the same field, the form names it and saving waits for **Replace with mine** or **Use theirs**, after a reload too. If Review can't load the latest, its warning stays.
   - Categories open from "Manage categories…" at the foot of the category select: product counts, rename in place and add. If someone else renamed the category meanwhile, the form says what it is called now, and only **Use my name** replaces that. A new name shows as soon as the server has answered, before the list has loaded again. Nothing can be deleted in v1.
 - **Reset (W9)**: "Reset demo data", beside the data notice, opens an inline confirm that animates its height. Reset restores the seed for everyone. Closing it, either way, gives focus back to the button that opened it.
-- **Closing a sheet** gives focus back to what opened it, or to the Products heading if that is gone.
+- **Closing a sheet** gives focus back to what opened it, or to the Products heading if that is gone. The heading also takes focus when what had it leaves the page later: a row that no longer matches, Clear filters or Try again (`use-kept-focus.ts`). Close goes back once, however often it is pressed.
 - **Feedback**:
   - A toast in a polite live region confirms each change (`toast.tsx`, `role="status"`, about 40 lines, no dependency). It never takes a press. It sits at the bottom, clear of the page header; while a sheet is open below `lg:` it sits at the top, clear of the sheet's buttons.
   - A failure message scrolls into view.
@@ -168,6 +168,7 @@ StockroomPage (page.tsx, server: checks access, passes PrototypeHeader)
 - **Insufficient stock**: shown inline on the quantity, with the level on hand.
 - **Interrupted view transitions**: fast typing starts a new transition before the last one ends, and the browser skips the older one. That rejection (`AbortError`, or `InvalidStateError` for a hidden tab) is ignored. The list update itself always runs, and any other error still surfaces.
 - **Answers that can't be read** (an error page, a 408, cut-off JSON): treated as no answer. The change stays "may have been recorded" until the server says.
+- **An answer that comes late**, after another one has settled the same change, says nothing more: the page never goes from "not added" back to "may have been saved".
 - **Network failures**: reported in the form ("Couldn't reach Trail…"). The same request id is reused on retry, so nothing is recorded twice (see Retries).
 - **Plain-HTTP LAN addresses** (`npm run start:lan`, a phone on a trusted network): the browser treats the page as an insecure context and leaves out `crypto.randomUUID`. `request-id.mjs` then builds the same kind of id, a version-4 UUID, from `crypto.getRandomValues`, which works everywhere. It never uses `Math.random`: an id that repeats would replay someone else's movement.
 - **Server**: every handler runs inside `server/index.ts`, which turns an unexpected exception into 500 `internal` without details. Validation returns field messages, which the forms show as they are.
@@ -179,7 +180,7 @@ StockroomPage (page.tsx, server: checks access, passes PrototypeHeader)
   - W1–W9 at 375 and 1280 in both themes;
   - the status display and its contrast;
   - the loading, error, empty, signed-out and saving states, forced with `page.route()`.
-- `scripts/lib/stockroom-reliability-checks.mjs`, also part of `check:ui`: lost answers and retries, late answers after switching products, a reset or Cancel, kept input, stale counts, unreadable answers, refused edits, signing out (and failing to), several unanswered entries at once, answers that cross, double clicks across a sheet opening or closing, presses at the wrong moment or repeated (twice, mashed, held, double-clicked, clicked twice 200 ms apart at 320 to 1280px), focus by keyboard, and the toast at 320, 375, 740 (landscape) and 1280. They check the stock on the server, not only what the page says.
+- `scripts/lib/stockroom-reliability-checks.mjs`, also part of `check:ui`: lost answers and retries, late answers after switching products, a reset or Cancel, kept input, stale counts, unreadable answers, refused edits, signing out (and failing to), several unanswered entries at once, answers that cross, double clicks across a sheet opening or closing, filters and headings pressed while the list slides, presses at the wrong moment or repeated (twice, mashed, held, double-clicked, clicked twice 200 ms apart at 320 to 1280px), focus by keyboard, and the toast at 320, 375, 740 (landscape) and 1280. They check the stock on the server, not only what the page says.
 - `npm run check:ui` also runs `scripts/lib/lan-checks.mjs`: Stockroom on a non-loopback HTTP address (a second server on this computer; the browser resolves a private address to it), where `crypto.randomUUID` is missing. A delivery whose answer is lost is retried with the same id and counts once; a shipment and a stocktake are recorded.
 
 ## File Structure
@@ -207,8 +208,10 @@ stockroom/
 ├─ draft-store.ts         holds the drafts, mirrored to sessionStorage
 ├─ submit.ts              sends a draft and settles its operation
 ├─ use-list-query.ts      list state ⇄ URL; opens and closes the product sheet
-├─ use-media-query.ts, use-press-guard.ts
+├─ use-media-query.ts, use-press-guard.ts, use-kept-focus.ts
 ├─ stockroom.tsx          state owner and layout
+├─ list-transition.ts     the slide, and the clicks that come during it
+├─ stockroom.module.css   keeps the page live while the list slides
 ├─ overview.tsx, toolbar.tsx, product-table.tsx, status.tsx, states.tsx
 ├─ panel.tsx              side panel from lg:, bottom sheet below
 ├─ product-sheet.tsx, record-form.tsx, history.tsx, sparkline.tsx

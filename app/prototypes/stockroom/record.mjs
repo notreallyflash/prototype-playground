@@ -59,6 +59,16 @@ export function withBasis(form, { version, level }) {
 /** The user has seen the level as it is now and stands by the count. @param {RecordForm} form @param {{ version: number, level: number }} product @returns {RecordForm} */
 export const rebaseCount = (form, { version, level }) => ({ ...form, basis: { version, level } });
 
+/**
+ * A count typed before a reset has no version. If the same count was already
+ * sent here without an answer, this is that one: it goes again as it went then,
+ * so the server can say what became of it.
+ * @param {RecordForm} form
+ * @param {RecordForm | undefined} sent  the same entry, as it was sent
+ * @returns {RecordForm}
+ */
+export const asSent = (form, sent) => (form.basis?.version === NO_VERSION && sent?.basis ? { ...form, basis: sent.basis } : form);
+
 /** Whether the product has changed since this count was entered. @param {RecordForm} form @param {{ version: number }} product */
 export const isStaleCount = (form, { version }) => form.kind === "counted" && form.basis !== null && form.basis.version !== version;
 

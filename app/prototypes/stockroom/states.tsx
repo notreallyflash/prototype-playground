@@ -31,7 +31,7 @@ export function LoadError({ message, onRetry, retrying }: { message: string; onR
       <p className="text-sm">
         Couldn&apos;t load stock. <span className="text-muted-foreground">{message}</span>
       </p>
-      <Button variant="outline" className="h-11" onClick={onRetry} disabled={retrying}>
+      <Button variant="outline" className="h-11" onClick={onRetry} disabled={retrying} focusableWhenDisabled>
         {retrying ? "Trying…" : "Try again"}
       </Button>
     </div>
