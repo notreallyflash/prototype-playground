@@ -13,4 +13,13 @@ export type EasingPreset = {
   curve: Bezier;
 };
 
-export type Range = { min: number; max: number; step: number };
+export type PresetGroup = { label: string; presets: EasingPreset[] };
+
+export type Range = {
+  min: number;
+  max: number;
+  /** What a slider or a dragged handle snaps to. */
+  step: number;
+  /** The finest value that can be typed or nudged to. */
+  precision: number;
+};
