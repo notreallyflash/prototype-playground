@@ -28,6 +28,19 @@ async function openControls(page) {
   await page.waitForTimeout(400);
 }
 
+/** On a narrow stage, from the example to the graph; a short one has only an icon for it. */
+const showCurve = (page) => button(page, "Curve").or(button(page, "Show the curve")).filter({ visible: true }).click();
+
+/** The example's moving part: how far open it is, and what moves it. */
+const part = (page, which = 0) =>
+  page.locator("[data-example] [style*='--motion-duration']").nth(which).evaluate((copy) => {
+    const el = copy.querySelector("[class*=moves]");
+    const box = el.offsetParent.getBoundingClientRect();
+    const at = el.getBoundingClientRect();
+    const running = el.getAnimations().filter((a) => a.playState !== "finished").map((a) => a.effect.getTiming());
+    return { open: 1 - (at.left - box.left) / box.width, easing: running[0]?.easing ?? null, duration: running[0]?.duration ?? null };
+  });
+
 /** Where everything on screen says the curve is, each read from its own place. */
 async function readings(page) {
   const fields = await Promise.all(["X1", "Y1", "X2", "Y2"].map(async (name) => Number(await field(page, name).inputValue())));
@@ -117,9 +130,11 @@ const preview = (page) =>
   });
 
 export async function motionTunerWorkbenchChecks(browser, url, { check, withPage }) {
-  const open = (options, fn) =>
+  const open = ({ example = false, ...options }, fn) =>
     withPage(browser, { viewport: LAYOUTS[1][1], ...options }, async (page, errors) => {
       await page.goto(`${url}/prototypes/motion-tuner`, { waitUntil: "networkidle" });
+      // A phone shows the example first; these look at the graph.
+      if (!example && page.viewportSize().width < 672) await showCurve(page);
       await fn(page, errors);
     });
 
@@ -368,6 +383,105 @@ export async function motionTunerWorkbenchChecks(browser, url, { check, withPage
       .then(() => true, () => false);
     check("motion-tuner: the final curve plays from the start after a drag", replayed);
   });
+
+  // The examples: the same movement on something recognisable. The room card's bar crosses the whole card.
+  const card = (page) => page.locator("[data-example] button");
+  const near = (a, b) => Math.abs(a - b) < 0.02;
+  const slow = async (page, preset = "Linear") => {
+    await button(page, preset).click();
+    await field(page, "Duration").fill("1000");
+    await page.waitForTimeout(3000); // played, a moment open, and closed again
+  };
+  await Promise.all([
+    open({}, async (page) => {
+      await slow(page);
+      check("motion-tuner example: after it is played it closes again", near((await part(page)).open, 0), JSON.stringify(await part(page)));
+      const before = await card(page).boundingBox();
+      await card(page).hover();
+      await page.waitForTimeout(500);
+      const inside = await part(page);
+      const [dot] = [await preview(page)];
+      check("motion-tuner example: pointing opens it on the tuned curve and duration", inside.open > 0.2 && inside.open < 0.95 && inside.easing === "cubic-bezier(0, 0, 1, 1)" && inside.duration === 1000, JSON.stringify(inside));
+      check("motion-tuner example: the dot on the graph runs with it", dot.state === "running" && dot.time > 0.2, JSON.stringify(dot));
+      await page.mouse.move(5, 300);
+      const turned = await part(page);
+      await page.waitForTimeout(150);
+      const back = await part(page);
+      check("motion-tuner example: leaving halfway turns round from where it is", turned.open > 0.3 && turned.open < 0.98 && back.open < turned.open && back.open > 0.02, JSON.stringify([inside, turned, back]));
+      await page.waitForTimeout(1100);
+      check("motion-tuner example: and it closes completely", near((await part(page)).open, 0));
+
+      await card(page).hover();
+      await page.waitForTimeout(1200);
+      const after = await card(page).boundingBox();
+      check("motion-tuner example: what listens to the pointer doesn't move", JSON.stringify(before) === JSON.stringify(after) && near((await part(page)).open, 1), JSON.stringify([before, after]));
+      await card(page).click();
+      check("motion-tuner example: pressing does its action", (await card(page).getAttribute("aria-pressed")) === "true" && (await card(page).innerText()).includes("Booked"));
+      await page.mouse.move(5, 300);
+      await page.waitForTimeout(1200);
+      check("motion-tuner example: leaving makes it ready to try again", (await card(page).getAttribute("aria-pressed")) === "false" && near((await part(page)).open, 0));
+
+      await button(page, "Task").focus();
+      await page.keyboard.press("Tab");
+      await page.waitForTimeout(500);
+      const focused = await part(page);
+      await page.waitForTimeout(700);
+      check("motion-tuner example: Tab opens it on the tuned curve", focused.open > 0.2 && focused.open < 0.95 && focused.easing === "cubic-bezier(0, 0, 1, 1)" && near((await part(page)).open, 1), JSON.stringify(focused));
+      await page.keyboard.press("Space");
+      check("motion-tuner example: Space presses it", (await card(page).getAttribute("aria-pressed")) === "true");
+      await page.keyboard.press("Tab");
+      await page.waitForTimeout(1200);
+      check("motion-tuner example: Tab away closes it", near((await part(page)).open, 0) && (await card(page).getAttribute("aria-pressed")) === "false");
+    }),
+    open({}, async (page) => {
+      await slow(page);
+      await field(page, "Duration").fill("3000");
+      await button(page, "Replay").click();
+      await page.waitForTimeout(700);
+      await button(page, "Pause").click();
+      const [held, object] = [await part(page), await preview(page)];
+      check("motion-tuner example: Pause holds it with the object, at the same progress", object.state === "paused" && near(held.open, object.object) && held.open > 0.05, JSON.stringify([held, object]));
+      await button(page, "Out expo").click();
+      const [bent, moved] = [await part(page), await preview(page)];
+      check("motion-tuner example: while paused, a new curve moves it too", near(bent.open, moved.object) && bent.open > held.open + 0.1, JSON.stringify([bent, moved]));
+    }),
+    open({}, async (page) => {
+      await slow(page);
+      await button(page, "Pin current").click();
+      await button(page, "Out expo").click();
+      await page.waitForTimeout(3000);
+      await card(page).hover();
+      await page.waitForTimeout(350);
+      const [one, two] = await Promise.all([part(page, 0), part(page, 1)]);
+      check("motion-tuner example: comparing, both copies answer, each on its own curve", one.easing === "cubic-bezier(0.16, 1, 0.3, 1)" && two.easing === "cubic-bezier(0, 0, 1, 1)" && one.open > two.open + 0.1, JSON.stringify([one, two]));
+      for (const [name, words] of [["Stock", "Received"], ["Task", "Done"]]) {
+        await button(page, name).click();
+        await card(page).click();
+        check(`motion-tuner example: ${name} answers a press`, (await card(page).innerText()).includes(words), await card(page).innerText());
+      }
+    }),
+    open({ example: true, viewport: LAYOUTS[0][1], hasTouch: true, isMobile: true }, async (page) => {
+      await page.waitForTimeout(3000);
+      const box = await card(page).boundingBox();
+      check("motion-tuner example, phone: it is what a phone shows first, 44px or taller", box.height >= 44 && box.width >= 300 && !(await page.locator("[data-curve=current]").isVisible()));
+      await card(page).tap();
+      await page.waitForTimeout(1000);
+      check("motion-tuner example, phone: a tap opens it and does its action, and it stays", near((await part(page)).open, 1) && (await card(page).getAttribute("aria-pressed")) === "true");
+      await card(page).tap();
+      await page.waitForTimeout(1000);
+      check("motion-tuner example, phone: another tap goes back", near((await part(page)).open, 0) && (await card(page).getAttribute("aria-pressed")) === "false");
+    }),
+    open({ reducedMotion: "reduce" }, async (page) => {
+      await card(page).hover();
+      const at = await part(page);
+      await page.mouse.move(5, 300);
+      const away = await part(page);
+      check("motion-tuner example: reduced motion opens and closes it at once", near(at.open, 1) && at.easing === null && near(away.open, 0) && away.easing === null, JSON.stringify([at, away]));
+      await button(page, "Play").click();
+      await page.waitForTimeout(100);
+      check("motion-tuner example: reduced motion still plays it on Play", (await part(page)).easing !== null);
+    }),
+  ]);
 
   await open({ reducedMotion: "reduce" }, async (page) => {
     await drag(page, 2, [0.4, 0.9]);

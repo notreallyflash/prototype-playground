@@ -65,6 +65,7 @@ export function CurveGraph({ curve, compared, player, onChange }: CurveGraphProp
       <div aria-hidden className="annotation pointer-events-none text-muted-foreground">
         <span className="absolute top-[calc(25%+8px)] left-3 -translate-y-1/2">1</span>
         <span className="absolute top-[calc(75%-8px)] left-3 -translate-y-1/2">0</span>
+        <span className="absolute top-2 left-3">↑ how far</span>
         <span className="absolute right-3 bottom-2">time →</span>
       </div>
     </div>

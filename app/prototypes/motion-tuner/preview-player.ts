@@ -1,5 +1,6 @@
 import { DEFAULT_SETTINGS } from "./data.mjs";
 import { toCssEasing } from "./easing.mjs";
+import { ExampleRig } from "./example-rig";
 
 export type PlayStatus = "playing" | "paused" | "finished";
 
@@ -34,6 +35,8 @@ const GESTURE_MS = 200;
  * The object leads; the others are set to its time.
  */
 export class PreviewPlayer {
+  /** The recognisable examples, which run along. */
+  readonly rig = new ExampleRig();
   private parts = new Map<PartName, Animation>();
   private timing: Timing = {
     duration: DEFAULT_SETTINGS.duration,
@@ -68,7 +71,14 @@ export class PreviewPlayer {
   }
 
   replay() {
+    this.rig.start();
     this.go(0, "playing");
+  }
+
+  /** The user moved the example: the object and the dot show the same step. */
+  follow(reducedMotion: boolean) {
+    if (reducedMotion) this.go(this.timing.duration, "finished");
+    else this.go(0, "playing");
   }
 
   /**
@@ -85,12 +95,16 @@ export class PreviewPlayer {
     for (const [name, animation] of this.parts) {
       animation.effect?.updateTiming({ duration: timing.duration, easing: this.easingOf(name) });
     }
+    this.rig.retime(timing.duration, { curve: timing.easing, compared: timing.comparedEasing ?? timing.easing });
     const now = performance.now();
     const inGesture = now - this.lastChange < GESTURE_MS;
     this.lastChange = now;
 
     if (this.status === "paused") return this.go(fraction * timing.duration, "paused");
-    if (reducedMotion) return this.go(timing.duration, "finished");
+    if (reducedMotion) {
+      this.rig.endPlayed();
+      return this.go(timing.duration, "finished");
+    }
     if (inGesture && this.status === "playing" && fraction < 1) this.go(fraction * timing.duration, "playing");
     else this.replay();
     if (inGesture) this.settle = setTimeout(() => this.replay(), GESTURE_MS);
@@ -108,7 +122,9 @@ export class PreviewPlayer {
     if (name === "object") {
       animation.onfinish = () => {
         // A finish event arrives late: ignore it if the run has restarted.
-        if (animation.playState === "finished") this.setStatus("finished");
+        if (animation.playState !== "finished") return;
+        this.rig.finish();
+        this.setStatus("finished");
       };
     }
     return () => {
@@ -141,6 +157,7 @@ export class PreviewPlayer {
         animation.currentTime = time;
       }
     }
+    if (status !== "finished") this.rig.go(time, start, status === "playing");
     this.setStatus(status);
   }
 
