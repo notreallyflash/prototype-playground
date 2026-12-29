@@ -1,0 +1,10 @@
+/* While the list slides (stockroom.tsx), only its rows are pictures; the rest of
+   the page stays live. Otherwise the browser takes every click for as long as
+   the transition runs. Set on <html> while Stockroom is open. */
+.live {
+  view-transition-name: none;
+}
+
+.live::view-transition {
+  pointer-events: none;
+}

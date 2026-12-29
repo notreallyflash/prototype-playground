@@ -70,8 +70,8 @@ export async function lanChecks({ root, port, check }) {
     await page.unroute(MOVEMENTS);
     check("stockroom lan: a delivery is sent, and a lost answer is reported", lost === 1 && told && sent.length === 1, `recorded by the server: ${lost}; told: ${told}; sent: ${sent.length}`);
     await sheet.getByRole("button", { name: "Record" }).click();
-    const received = await toast(`Received 24 × ${name}`);
-    check("stockroom lan: the retry carries the same request id and the delivery counts once", received && sent.length === 2 && sent[0] === sent[1] && (await levelIs(before + 24)), `toast: ${received}; ids: ${sent.join(", ")}; level: ${await sheet.locator(".text-4xl").innerText()}`);
+    const received = await sheet.getByRole("alert").filter({ hasText: `Already recorded: Received 24 × ${name}` }).waitFor({ timeout: 5000 }).then(() => true, () => false);
+    check("stockroom lan: the retry carries the same request id and the delivery counts once", received && sent.length === 2 && sent[0] === sent[1] && (await levelIs(before + 24)), `said so: ${received}; ids: ${sent.join(", ")}; level: ${await sheet.locator(".text-4xl").innerText()}`);
 
     await sheet.getByText("Shipped", { exact: true }).click();
     await sheet.getByLabel("Quantity shipped").fill("1");

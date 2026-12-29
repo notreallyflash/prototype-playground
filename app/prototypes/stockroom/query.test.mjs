@@ -1,7 +1,7 @@
 // Unit tests for the list's filters and sort (W5). npm run test:units
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { applyQuery, DEFAULT_QUERY, isFiltered, parseQuery, queryToParams } from "./query.mjs";
+import { applyQuery, knownCategory, DEFAULT_QUERY, isFiltered, parseQuery, queryToParams } from "./query.mjs";
 
 const p = (id, name, sku, extra = {}) => ({ id, name, sku, categoryId: "c_01", status: "in-stock", level: 10, daysLeft: null, stockValue: 0, lastMovementAt: null, ...extra });
 const PRODUCTS = [
@@ -51,6 +51,13 @@ describe("the URL", () => {
     assert.deepEqual(parseQuery(queryToParams(query)), query);
     assert.equal(queryToParams(DEFAULT_QUERY).toString(), "");
     assert.equal(queryToParams({ ...DEFAULT_QUERY, sort: "value", dir: "asc" }).toString(), "sort=value&dir=asc");
+  });
+
+  test("a category that no longer exists stops filtering", () => {
+    const query = { ...DEFAULT_QUERY, q: "tape", category: "c_99" };
+    assert.deepEqual(knownCategory(query, [{ id: "c_01" }]), { ...query, category: null });
+    const known = { ...query, category: "c_01" };
+    assert.equal(knownCategory(known, [{ id: "c_01" }]), known);
   });
 
   test("anything else becomes a valid query", () => {

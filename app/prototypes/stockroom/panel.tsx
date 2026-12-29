@@ -11,11 +11,14 @@ type PanelProps = {
   onClose: () => void;
   title: ReactNode;
   description?: ReactNode;
-  /** Where focus returns on close; by default, the element that had it. */
-  returnFocus?: RefObject<HTMLElement | null>;
+  /** What opened it: focus returns there on close, or to the list's heading if it is gone. */
+  returnFocus: RefObject<HTMLElement | null>;
   busy?: boolean;
   children: ReactNode;
 };
+
+/** The id of the page's own heading for the list. */
+export const LIST_HEADING = "products-heading";
 
 /**
  * Stockroom's sheets: a side panel from lg: up, a bottom sheet below (the
@@ -29,12 +32,15 @@ export function Panel({ open, onClose, title, description, returnFocus, busy, ch
       <SheetContent
         side={wide ? "right" : "bottom"}
         showCloseButton={false}
-        finalFocus={returnFocus}
+        finalFocus={() => {
+          const opener = returnFocus.current;
+          return opener?.isConnected && opener.checkVisibility() ? opener : document.getElementById(LIST_HEADING);
+        }}
         className={wide ? "w-full gap-0 motion-reduce:transition-none sm:max-w-md" : "max-h-[90dvh] gap-0 rounded-t-2xl motion-reduce:transition-none"}
       >
         <div className="flex items-start justify-between gap-2 border-b py-2 pr-2 pl-4">
           <div className="flex min-w-0 flex-col gap-1 py-2">
-            <SheetTitle className="font-display text-xl leading-tight font-[650]">{title}</SheetTitle>
+            <SheetTitle tabIndex={-1} data-sheet-title className="font-display text-xl leading-tight font-[650] [overflow-wrap:anywhere]">{title}</SheetTitle>
             {description !== undefined && <SheetDescription className="annotation">{description}</SheetDescription>}
           </div>
           <SheetClose render={<Button variant="ghost" size="icon" className="size-11 shrink-0" />}>

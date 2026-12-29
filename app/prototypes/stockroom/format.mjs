@@ -18,6 +18,15 @@ export function formatMoney(pence, { whole = false } = {}) {
 }
 
 /**
+ * Text as it is saved: no space around it, one space inside. The server and the
+ * forms both use this, so neither takes the other's tidying for a change.
+ * @param {string} text
+ */
+export const cleanText = (text) => text.trim().replace(/\s+/g, " ");
+/** @param {string} sku */
+export const cleanSku = (sku) => sku.trim().toUpperCase();
+
+/**
  * Pounds and pence as typed ("2.35", "£1,200", "0.5") to pence, or null when
  * it isn't an amount: negative, more than two decimals, or not a number.
  * @param {string} text
@@ -29,6 +38,19 @@ export function parsePounds(text) {
   if (!match) return null;
   const pence = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
   return Number.isSafeInteger(pence) ? pence : null;
+}
+
+/**
+ * A whole number as typed ("1200", "1,200"), or null.
+ * @param {string} text
+ * @param {number} max
+ * @returns {number | null}
+ */
+export function parseWhole(text, max) {
+  const typed = text.trim();
+  if (!/^(\d+|\d{1,3}(,\d{3})+)$/.test(typed)) return null;
+  const n = Number(typed.replaceAll(",", ""));
+  return n <= max ? n : null;
 }
 
 /**

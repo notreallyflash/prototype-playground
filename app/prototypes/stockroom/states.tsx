@@ -1,6 +1,6 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { SignInLink } from "./form-problem";
 
 /** Placeholder rows with the real layout while the list loads. */
 export function ListSkeleton() {
@@ -31,7 +31,7 @@ export function LoadError({ message, onRetry, retrying }: { message: string; onR
       <p className="text-sm">
         Couldn&apos;t load stock. <span className="text-muted-foreground">{message}</span>
       </p>
-      <Button variant="outline" className="h-11" onClick={onRetry} disabled={retrying}>
+      <Button variant="outline" className="h-11" onClick={onRetry} disabled={retrying} focusableWhenDisabled>
         {retrying ? "Trying…" : "Try again"}
       </Button>
     </div>
@@ -42,9 +42,7 @@ export function SignedOut() {
   return (
     <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3">
       <p className="text-sm">You&apos;ve been signed out.</p>
-      <Link href="/login?next=%2Fprototypes%2Fstockroom" className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium underline-offset-4 hover:underline active:underline">
-        Sign in
-      </Link>
+      <SignInLink className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium underline-offset-4 hover:underline active:underline" />
     </div>
   );
 }
