@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeftIcon, InfoIcon } from "lucide-react";
+import { InfoIcon } from "lucide-react";
 import { EntryNumber } from "@/components/brand/entry-number";
+import { GalleryLink, PathSeparator } from "@/components/gallery-link";
 import { HeaderBar } from "@/components/site-header";
 import { getPrototype } from "@/lib/prototypes";
 
@@ -17,14 +18,9 @@ export async function PrototypeHeader({ slug }: { slug: string }) {
 
   return (
     <HeaderBar>
-      <div className="flex min-w-0 items-center gap-1 sm:gap-2">
-        <Link
-          href="/"
-          className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-lg px-2 text-sm text-muted-foreground transition-colors hover:text-foreground active:text-foreground"
-        >
-          <ArrowLeftIcon className="size-4 shrink-0" aria-hidden />
-          <span className="sr-only sm:not-sr-only">Experiments</span>
-        </Link>
+      <nav aria-label="Trail" className="flex min-w-0 items-center sm:gap-2">
+        <GalleryLink />
+        <PathSeparator />
         {prototype.entry !== null && (
           // From sm: up; on a phone the title needs the room, and the
           // number is on the gallery card.
@@ -45,7 +41,7 @@ export async function PrototypeHeader({ slug }: { slug: string }) {
             How it works
           </span>
         </Link>
-      </div>
+      </nav>
     </HeaderBar>
   );
 }

@@ -118,6 +118,7 @@ One rule for everything that can be focused: **focus is always a 2 px signal out
 | Empty thumbnail | Dotted grid with "No preview yet" instead of a flat grey box |
 | Search | Unchanged behaviour; the placeholder becomes "Search experiments" |
 | Prototype header | Back link, entry number, title. Stays slim, `data-thumbnail-hide` as now |
+| Prototype header (2026-12-29) | A path: "← Gallery / № 003 Nightwire". Stays at the top while the page scrolls. On a phone the word "Gallery" sits under the arrow. The documentation page has the same path, ending in "How it works" |
 | Sign-in | Mark and wordmark, the same form |
 | Focus | A 2 px signal outline everywhere, checked on every surface in both themes (a CLAUDE.md lesson) |
 

@@ -10,15 +10,20 @@ import { gateEnabled } from "@/lib/access/core.mjs";
 /**
  * The bar every signed-in page shares: something on the left, then theme and
  * Sign out. `contained` lines it up with the gallery's column; prototype
- * pages use the full width.
+ * pages use the full width, and there it stays at the top while the page
+ * scrolls, so the way back to the gallery is always in reach. Its line is a
+ * shadow: it lies over the border some prototypes draw below it.
  */
 export function HeaderBar({ children, contained = false }: { children: ReactNode; contained?: boolean }) {
   return (
     <header
       data-thumbnail-hide
+      data-trail-header={contained ? undefined : ""}
       className={cn(
         "flex h-16 w-full shrink-0 items-center justify-between gap-2",
-        contained ? "mx-auto max-w-6xl px-2 sm:px-4" : "px-2 sm:px-4",
+        contained
+          ? "mx-auto max-w-6xl px-2 sm:px-4"
+          : "sticky top-0 z-30 bg-background px-2 shadow-[0_1px_0_var(--border)] sm:px-4",
       )}
     >
       {children}

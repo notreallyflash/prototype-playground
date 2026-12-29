@@ -81,6 +81,17 @@
   --signal-foreground: oklch(0.2 0.03 50);
 }
 
+/* The height of the header that stays at the top of prototype pages (h-16,
+   components/site-header.tsx), or nothing on a page without it. Anything else
+   that sticks starts below it, and what gets focus scrolls clear of it. */
+:root {
+  --trail-header: 0px;
+}
+:root:has([data-trail-header]) {
+  --trail-header: 4rem;
+  scroll-padding-top: calc(var(--trail-header) + 0.5rem);
+}
+
 @layer base {
   * {
     @apply border-border;

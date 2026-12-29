@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { ArrowLeftIcon } from "lucide-react";
 import { EntryNumber } from "@/components/brand/entry-number";
+import { GalleryLink, PathSeparator } from "@/components/gallery-link";
 import { HeaderBar } from "@/components/site-header";
 import { parseMarkdown } from "@/lib/markdown.mjs";
 import type { GalleryPrototype } from "@/lib/prototypes";
@@ -19,16 +19,21 @@ export function DocPage({ prototype, source }: { prototype: GalleryPrototype; so
   return (
     <div className="flex min-h-dvh flex-col">
       <HeaderBar>
-        <Link
-          href={`/prototypes/${slug}`}
-          className="flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-2 text-sm text-muted-foreground transition-colors hover:text-foreground active:text-foreground"
-        >
-          <ArrowLeftIcon className="size-4 shrink-0" aria-hidden />
-          <span className="truncate">
-            <span className="sr-only">Back to </span>
-            {title}
-          </span>
-        </Link>
+        <nav aria-label="Trail" className="flex min-w-0 items-center sm:gap-2">
+          <GalleryLink />
+          <PathSeparator />
+          <Link
+            href={`/prototypes/${slug}`}
+            className="flex min-h-11 min-w-11 items-center rounded-lg font-display sm:px-1 text-base font-[650] underline decoration-muted-foreground decoration-dotted underline-offset-4 hover:decoration-foreground active:decoration-foreground"
+          >
+            <span className="truncate">
+              <span className="sr-only">Back to </span>
+              {title}
+            </span>
+          </Link>
+          <PathSeparator />
+          <span className="hidden shrink-0 text-sm text-muted-foreground sm:inline">How it works</span>
+        </nav>
       </HeaderBar>
       <main className="mx-auto w-full max-w-2xl px-4 pt-6 pb-20 sm:pt-10">
         <p className="annotation flex flex-wrap gap-x-3 text-muted-foreground">

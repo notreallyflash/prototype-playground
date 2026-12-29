@@ -18,6 +18,7 @@ import { createRequire } from "node:module";
 import { chromium } from "playwright";
 import { ROOT, discover, failOnDiscoveryErrors, parseArgs } from "./lib/prototypes.mjs";
 import { galleryChecks } from "./lib/gallery-checks.mjs";
+import { galleryLinkChecks } from "./lib/gallery-link-checks.mjs";
 import { identityChecks } from "./lib/identity-checks.mjs";
 import { lanChecks } from "./lib/lan-checks.mjs";
 import { motionTunerWorkbenchChecks } from "./lib/motion-tuner-checks.mjs";
@@ -433,6 +434,7 @@ async function main() {
     await platformChecks(browser, url, prototypes);
     await signInChecks(browser, url);
     await identityChecks(browser, url, { check, withPage, slugs });
+    await galleryLinkChecks(browser, url, { check, withPage, slugs });
     if (slugs.includes("motion-tuner")) await motionTunerChecks(browser, url);
     if (slugs.includes("motion-tuner")) await motionTunerWorkbenchChecks(browser, url, { check, withPage });
     if (slugs.includes("nightwire") && slugs.includes("nightwire-tuner")) await nightwireChecks(browser, url, { check, withPage });

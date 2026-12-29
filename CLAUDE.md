@@ -149,7 +149,7 @@ export default function MyPrototype({ header }: PrototypeProps) {
 }
 ```
 
-- `page.tsx` is the internal page at `/prototypes/<slug>`. Both its `generateMetadata` and the page call `await requireAccess()` first, then set the title and description from `metadata.json` and render `<Prototype header={<PrototypeHeader slug="<slug>" />} />`, which shows the back link, the entry number and the title. Copy Motion Tuner's. Never use a `metadata` export there: titles are private too. `npm run check:access` enforces this.
+- `page.tsx` is the internal page at `/prototypes/<slug>`. Both its `generateMetadata` and the page call `await requireAccess()` first, then set the title and description from `metadata.json` and render `<Prototype header={<PrototypeHeader slug="<slug>" />} />`, which shows the link to the gallery, the entry number and the title. It stays at the top while the page scrolls; anything else that sticks starts at `top-(--trail-header)`, which is 0 on the public page. Copy Motion Tuner's. Never use a `metadata` export there: titles are private too. `npm run check:access` enforces this.
 - The public page at `/p/<slug>` renders `<Prototype />` with no header, because the header links to the private gallery and shows the private entry number. The prototype must look right without it. Nothing public may read `lib/entry-numbers.json`; `test:routes` checks that no number reaches a public page.
 - Put nothing the prototype needs in `page.tsx`: the public page never loads it.
 - The prototype renders the page's one `<h1>`, its title. The header shows the title as plain text, so when the stage has no visible title, use `<h1 className="sr-only">` (as Motion Tuner and Stockroom do). `check:ui` checks every prototype page for it.
