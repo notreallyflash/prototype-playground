@@ -37,7 +37,7 @@ UndoToast (undo) ────────┘   transition)             (localSto
 - **Drag to a day**: with a mouse, a task can be dragged from anywhere on its row onto a day. Escape cancels. The week stays in view while the list scrolls (from `lg:` up). Touch and keyboard use the row's calendar button.
 - **Keyboard**: the week is one Tab stop, and Left, Right, Home and End move along it. In the list, Up and Down go to the same control of the next task; Tab still visits every control.
 - **Tooltips**: every icon button says what it does on hover and on keyboard focus.
-- **List**: Overdue, In progress, To do, Done. A late task is under Overdue whether or not it was started. Each section is sorted by due day, then priority, then age, with undated tasks last. The checkbox completes a task, the play button starts or pauses it, and the title opens it for editing. An icon after the title says a task has notes.
+- **List**: Overdue, In progress, Today, Coming up, No date, Done, so what needs doing now is above what can wait. Today, Coming up and No date are the tasks whose status is To do; with one day chosen they are a single To do section. A late task is under Overdue whether or not it was started. When nothing is due today, Today says so and how to bring a task forward. Each section is sorted by due day, then priority, then age, with undated tasks last. The checkbox completes a task, the play button starts or pauses it, and the title opens it for editing. An icon after the title says a task has notes.
 - **Reschedule**: an open task has a calendar button. It leaves out the task's own day: Today, Tomorrow, Next week (Monday), Pick a date (opens the edit panel on its date) or No date. With two or more late tasks, Reschedule all moves those shown. Both can be undone.
 - **Search**: the button beside the title opens it, Escape closes it. Every word must be in the title, notes or project, in any order; case and accents don't matter. Matches are marked, with the line of the notes when that is where a word was found. Search works within the active filters and says how many more match outside them. A task added or edited while searching is never hidden.
 - **Undo**: completing (from the list or the edit panel), deleting and clearing done tasks can be undone for 8 seconds. The time stops while Undo is pointed at or focused, and other changes don't end it. Only the latest is offered. Undo puts back only the tasks and fields it concerns, so later changes stay.
@@ -107,7 +107,7 @@ nightwire/
 ├─ parse.mjs            the quick-add line
 ├─ day-phrase.mjs       the day at its end: applied, offered or left alone
 ├─ search.mjs           matching, marking, the line of notes
-├─ tasks.mjs            sorting, grouping, week load, sanitizing
+├─ tasks.mjs            sorting, grouping, splitting by day, week load, sanitizing
 ├─ changes.mjs          edits and undo as changed fields
 ├─ *.test.mjs           unit tests for the logic
 ├─ guide.mjs            the first-visit guide's saved state

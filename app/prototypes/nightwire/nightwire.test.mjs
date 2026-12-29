@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { addDays, dayKey, daysBetween, dueLabel, isDay, longDay } from "../../../components/nightwire/dates.mjs";
 import { sanitizeGuide } from "./guide.mjs";
-import { groupTasks, matches, newTaskId, rescheduleDays, sanitizeTasks, untouchedSamples, upsert, weekLoad } from "./tasks.mjs";
+import { groupTasks, matches, newTaskId, rescheduleDays, sanitizeTasks, splitByDay, untouchedSamples, upsert, weekLoad } from "./tasks.mjs";
 
 const TODAY = "2026-12-24"; // a Thursday
 const task = (over) => ({ id: "a", title: "A", notes: "", project: null, priority: "medium", due: null, status: "todo", createdAt: "", ...over });
@@ -49,6 +49,10 @@ describe("tasks", () => {
     assert.deepEqual(ids(groups.todo), ["high", "low", "far", "undated"]);
     assert.deepEqual(ids(groups.doing), ["doing"]);
     assert.deepEqual(ids(groups.done), ["late-done"]);
+  });
+  test("to do is split into today, later and undated, in the same order", () => {
+    const split = splitByDay(grouped({ day: null, project: null }).todo, TODAY);
+    assert.deepEqual([ids(split.today), ids(split.upcoming), ids(split.undated)], [["high", "low"], ["far"], ["undated"]]);
   });
   test("today's filter includes overdue open tasks; filters combine", () => {
     const today = grouped({ day: TODAY, project: null });

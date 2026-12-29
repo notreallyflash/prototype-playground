@@ -98,6 +98,27 @@ export async function nightwireDailyChecks(browser, url, { check, withPage }) {
       }),
     ),
 
+    ...[["phone", PHONE], ["desktop", DESKTOP]].map(([label, viewport]) =>
+      open({ viewport }, [{ title: "Someday" }, { title: "Later", due: 3 }, { title: "Small now", due: 0, priority: "low" }, { title: "Big now", due: 0, priority: "high" }], async (page) => {
+        const name = `nightwire ${label}`;
+        const headings = async () => (await page.getByRole("region", { name: "Tasks" }).getByRole("heading").allInnerTexts()).map((text) => text.replace(/\s+/g, " ")).join();
+        check(`${name}: today's tasks come before later and undated ones, high priority first`, (await headings()) === "Today 2,Coming up 1,No date 1" && (await titles(page)).join() === "Big now,Small now,Later,Someday", `${await headings()}: ${await titles(page)}`);
+        for (const [title, day] of [["Big now", "Tomorrow"], ["Small now", "Tomorrow"]]) {
+          await button(page, `Move to another day: ${title}`).click();
+          await page.getByRole("menuitem", { name: new RegExp(`^${day}`) }).click();
+          await page.getByRole("menu").waitFor({ state: "detached" });
+        }
+        check(`${name}: with nothing due today, Today says so`, (await headings()) === "Today,Coming up 3,No date 1" && (await page.getByText("Nothing is due today.").isVisible()), await headings());
+        await button(page, "Move to another day: Someday").click();
+        await page.getByRole("menuitem", { name: /^Today/ }).click();
+        await section(page, "Today").getByText("Someday").waitFor();
+        await page.waitForFunction(() => document.activeElement?.id === "edit-t0", null, { timeout: 2000 }).catch(() => {});
+        check(`${name}: a task brought forward is under Today, with focus`, (await headings()) === "Today 1,Coming up 3" && (await row(page, "Someday").evaluate((el) => el === document.activeElement)), await headings());
+        await page.locator("[data-day]").nth(1).click();
+        check(`${name}: one chosen day has a single To do section`, (await headings()) === "To do 2", await headings());
+      }),
+    ),
+
     open({}, LATE, async (page) => {
       await button(page, "Move to another day: Oldest").focus();
       await page.keyboard.press("Enter");

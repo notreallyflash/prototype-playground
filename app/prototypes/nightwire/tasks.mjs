@@ -5,7 +5,7 @@ import { addDays, dueLabel, isDay, isOverdue } from "../../../components/nightwi
 import { nextMonday } from "./day-phrase.mjs";
 import { normalizeProject } from "./parse.mjs";
 /** @import { DayLoad, Filter, Priority, Status, Task } from "../../../components/nightwire/types.mjs" */
-/** @import { Group } from "./tasks.mjs" */
+/** @import { Group, When } from "./tasks.mjs" */
 
 /** @type {readonly Priority[]} */
 export const PRIORITIES = ["high", "medium", "low"];
@@ -46,6 +46,14 @@ export function groupTasks(tasks, today) {
   const groups = { overdue: [], doing: [], todo: [], done: [] };
   for (const task of [...tasks].sort(byUrgency)) groups[isOverdue(task, today) ? "overdue" : task.status].push(task);
   return groups;
+}
+
+/** What is still to do, by when: today's work apart from the rest. Keeps the order. @param {readonly Task[]} todo @param {string} today @returns {Record<When, Task[]>} */
+export function splitByDay(todo, today) {
+  /** @type {Record<When, Task[]>} */
+  const split = { today: [], upcoming: [], undated: [] };
+  for (const task of todo) split[task.due === null ? "undated" : task.due <= today ? "today" : "upcoming"].push(task);
+  return split;
 }
 
 /**

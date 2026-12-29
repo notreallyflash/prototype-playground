@@ -80,6 +80,13 @@ function Board({ today }: { today: string }) {
   const offerSamples = samples.length > 0 && terms.length === 0 && filter.day === null && filter.project === null;
   const shownOpen = shown.filter((task) => task.status !== "done").length;
 
+  // Said only of the whole list: a filter or a search may be hiding today's tasks.
+  const later = groups.todo.some((task) => task.due !== today);
+  const freeToday =
+    shownOpen > 0 && terms.length === 0 && filter.project === null
+      ? `Nothing ${groups.overdue.length + groups.doing.length > 0 ? "else " : ""}is due today.${later ? " To bring a task forward, press its calendar button." : ""}`
+      : undefined;
+
   const edits = editor ? draftChanges(editor.task, editor.draft) : {};
   const unsaved = Boolean(editor?.open) && Object.keys(edits).length > 0;
   // Reloading or closing the tab asks too, in the browser's own words.
@@ -244,6 +251,8 @@ function Board({ today }: { today: string }) {
           <TaskList
             groups={groups}
             today={today}
+            byDay={filter.day === null}
+            freeToday={freeToday}
             glitchId={glitchId}
             freshId={freshId}
             onGrab={grab}

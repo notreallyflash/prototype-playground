@@ -8,14 +8,19 @@ import { cn } from "@/lib/utils";
 import { Marked } from "./marked";
 import { RescheduleMenu } from "./reschedule-menu";
 import { notesExcerpt } from "./search.mjs";
-import type { Group } from "./tasks.mjs";
+import { splitByDay } from "./tasks.mjs";
+import type { Group, When } from "./tasks.mjs";
 
-const ORDER: Group[] = ["overdue", "doing", "todo", "done"];
-const LABELS: Record<Group, string> = { overdue: "Overdue", ...STATUS_LABELS };
+type Section = Group | When;
+const LABELS: Record<Section, string> = { overdue: "Overdue", ...STATUS_LABELS, today: "Today", upcoming: "Coming up", undated: "No date" };
 
 type TaskListProps = {
   groups: Record<Group, Task[]>;
   today: string;
+  /** splits To do into today, later and undated; off when only one day is shown */
+  byDay: boolean;
+  /** shown under Today when nothing is due then */
+  freeToday?: string;
   glitchId: string | null;
   /** the task just added */
   freshId: string | null;
@@ -39,33 +44,42 @@ export function moveBetweenTasks(event: KeyboardEvent<HTMLElement>) {
   next?.focus();
 }
 
-export function TaskList({ groups, today, glitchId, freshId, onGrab, terms, onStatus, onEdit, onReschedule, onClearDone }: TaskListProps) {
-  return ORDER.filter((group) => groups[group].length > 0).map((group) => (
+export function TaskList({ groups, today, byDay, freeToday, glitchId, freshId, onGrab, terms, onStatus, onEdit, onReschedule, onClearDone }: TaskListProps) {
+  const { overdue, doing, todo, done } = groups;
+  const sections: [Section, Task[]][] = [
+    ["overdue", overdue],
+    ["doing", doing],
+    ...(byDay ? (Object.entries(splitByDay(todo, today)) as [When, Task[]][]) : [["todo", todo] satisfies [Section, Task[]]]),
+    ["done", done],
+  ];
+  return sections.filter(([group, tasks]) => tasks.length > 0 || (group === "today" && freeToday)).map(([group, tasks]) => (
     <section key={group} aria-labelledby={`nightwire-${group}`} className="flex flex-col gap-1">
       <div
         className={cn("flex items-center gap-3", group === "overdue" || group === "done" ? "min-h-11" : "min-h-8 sm:min-h-11")}
         style={{ viewTransitionName: `nightwire-heading-${group}` }}
       >
         <h2 id={`nightwire-${group}`} className={cn("text-lg font-bold", group === "overdue" && "text-destructive")}>
-          {LABELS[group]} <span className="annotation ml-1 font-normal text-muted-foreground">{groups[group].length}</span>
+          {LABELS[group]}{" "}
+          {tasks.length > 0 && <span className="annotation ml-1 font-normal text-muted-foreground">{tasks.length}</span>}
         </h2>
-        {group === "overdue" && groups.overdue.length > 1 && (
+        {group === "overdue" && overdue.length > 1 && (
           <RescheduleMenu
             today={today}
             trigger={<Button variant="ghost" className="ml-auto h-11 px-3" />}
-            onPick={(day) => onReschedule(groups.overdue, day)}
+            onPick={(day) => onReschedule(overdue, day)}
           >
             Reschedule all
           </RescheduleMenu>
         )}
         {group === "done" && (
-          <Button variant="ghost" className="ml-auto h-11 px-3 text-muted-foreground" onClick={() => onClearDone(groups.done)}>
+          <Button variant="ghost" className="ml-auto h-11 px-3 text-muted-foreground" onClick={() => onClearDone(done)}>
             Clear<span className="sr-only"> done tasks</span>
           </Button>
         )}
       </div>
+      {tasks.length === 0 && <p className="text-pretty text-muted-foreground">{freeToday}</p>}
       <ul className="flex flex-col gap-1.5">
-        {groups[group].map((task) => {
+        {tasks.map((task) => {
           const excerpt = terms.length > 0 ? notesExcerpt(task, terms) : null;
           return (
             <TaskRow

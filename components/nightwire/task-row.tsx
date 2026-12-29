@@ -101,7 +101,7 @@ export function TaskRow({ task, today, glitch, fresh = false, onGrab, onStatus, 
       )}
       {action}
       {!done && (
-        <Tip label={doing ? "Pause: back to To do" : "Start: move to In progress"}>
+        <Tip label={doing ? "Pause: no longer in progress" : "Start: move to In progress"}>
           <Button
             id={startId}
             variant="ghost"
