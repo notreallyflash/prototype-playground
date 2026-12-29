@@ -41,14 +41,16 @@ export function DataNotice({ dataSetId, onReset }: { dataSetId: string | undefin
   return (
     <div className="flex flex-col" data-thumbnail-hide>
       <div className="flex flex-wrap items-center justify-between gap-x-4">
-        <p className="annotation text-muted-foreground">Demo data, shared by everyone signed in. Resets when the server restarts.</p>
+        <p className="text-xs text-muted-foreground">
+          Demo data, shared by everyone signed in. <span className="sr-only sm:not-sr-only">Resets when the server restarts.</span>
+        </p>
         <button
           ref={openerRef}
           type="button"
           aria-expanded={confirming}
           aria-controls="stockroom-reset"
           onClick={() => setConfirming((c) => !c)}
-          className="annotation -mx-2 min-h-11 rounded-lg px-2 text-foreground underline-offset-4 hover:underline active:underline"
+          className="-mx-2 min-h-11 rounded-lg px-2 text-xs font-medium text-foreground underline-offset-4 hover:underline active:underline"
         >
           Reset demo data
         </button>

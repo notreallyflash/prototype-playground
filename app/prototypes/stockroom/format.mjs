@@ -87,13 +87,21 @@ const UNIT_WORDS = {
 };
 
 /**
+ * The word after a number of units: "boxes", or nothing for "each".
+ * @param {number} n
+ * @param {Unit} unit
+ */
+export function unitWord(n, unit) {
+  return UNIT_WORDS[unit][Math.abs(n) === 1 ? 0 : 1];
+}
+
+/**
  * A quantity with its unit, read as words: "41 boxes", "1 litre", "12".
  * @param {number} n
  * @param {Unit} unit
  */
 export function formatQuantity(n, unit) {
-  const [one, many] = UNIT_WORDS[unit];
-  const word = Math.abs(n) === 1 ? one : many;
+  const word = unitWord(n, unit);
   return word ? `${formatNumber(n)} ${word}` : formatNumber(n);
 }
 

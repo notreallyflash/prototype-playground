@@ -466,6 +466,13 @@ The theme decision was accepted with a System option; see D-13.
 - **Alternatives:** A link or an iframe: a second app to launch and sign in to, and the owner ruled it out. Calling Atrium's API: demo bookings would reach real calendars and inboxes, and Trail would need its credentials. An API in Trail, as Stockroom has: nothing here needs a server.
 - **Trade-offs:** It is a copy: later changes to Atrium don't arrive by themselves. Rows are 46px instead of 32px, so a half hour is a 44px target. Atrium's sign-in, Admin area, Google Calendar and email are not shown.
 
+### C-30: Stockroom leads with what needs attention
+- **Who:** Claude, 2026-12-29, for the interface improvement the owner asked for.
+- **Context:** Three equal boxes gave the one urgent figure no more weight than the others, and nothing showed that they could be pressed.
+- **Decision:** One wide card says how many products need attention, splits them into out and low, and has a visible Review. It clears any search and category and sorts by days left, so the list matches the figure. Stock value and movements are two smaller figures that sort the list. In the table, Low and Out are pills, units have their own column and every sortable heading shows it.
+- **Alternatives:** Keeping an earlier search when Review is pressed, as before: the list would show fewer products than the card promised. A list of urgent products on the dashboard: it would repeat the table right below it.
+- **Trade-offs:** Review replaces the sort and search in use. The interface only: the API, stock rules and demo data are unchanged. C-29 is used on an unmerged Nightwire branch.
+
 ### C-17: accepted as D-22
 The gallery card naming was accepted by the owner; see D-22.
 

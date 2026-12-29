@@ -12,6 +12,8 @@ type ToolbarProps = {
   query: Query;
   search: string;
   categories: CategoryView[];
+  /** How many products each status filter has, before any other filter. */
+  counts: Record<string, number> | null;
   onSearch: (value: string) => void;
   /** Only what changes. */
   onChange: (change: Partial<Query>) => void;
@@ -42,7 +44,7 @@ const CHIPS: { label: string; status: StatusFilter[] }[] = [
   { label: "Out", status: ["out"] },
 ];
 
-export function Toolbar({ query, search, categories, onSearch, onChange, actions, onManageCategories }: ToolbarProps) {
+export function Toolbar({ query, search, categories, counts, onSearch, onChange, actions, onManageCategories }: ToolbarProps) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex gap-2">
@@ -60,6 +62,29 @@ export function Toolbar({ query, search, categories, onSearch, onChange, actions
         {actions}
       </div>
       <div className="flex flex-wrap items-center gap-2">
+        <div role="group" aria-label="Filter by status" className="flex w-full gap-2 md:mr-auto md:w-auto">
+          {CHIPS.map((chip) => {
+            const active = chip.status.length === 0 ? query.status.length === 0 : query.status.length === 1 && query.status[0] === chip.status[0];
+            const partly = chip.status.length === 1 && query.status.length === 2;
+            return (
+              <button
+                key={chip.label}
+                type="button"
+                aria-pressed={active || partly}
+                onClick={() => onChange({ status: chip.status })}
+                className={cn(
+                  "annotation min-h-11 rounded-full border px-4 text-[0.8rem] transition-[border-color,color,box-shadow] duration-200 ease-out-quart",
+                  active || partly
+                    ? "border-signal text-foreground shadow-[inset_0_0_0_1px_var(--signal)]"
+                    : "border-border text-muted-foreground hover:border-[color-mix(in_oklch,var(--signal)_60%,var(--border))] hover:text-foreground active:border-[color-mix(in_oklch,var(--signal)_60%,var(--border))] active:text-foreground",
+                )}
+              >
+                {chip.label}
+                {counts && <span aria-hidden className="ml-1.5 text-muted-foreground">{counts[chip.label]}</span>}
+              </button>
+            );
+          })}
+        </div>
         <NativeSelect
           label="Category"
           className="w-[calc(50%-0.25rem)] sm:w-48"
@@ -100,28 +125,6 @@ export function Toolbar({ query, search, categories, onSearch, onChange, actions
             </option>
           ))}
         </NativeSelect>
-        <div role="group" aria-label="Filter by status" className="flex gap-2">
-          {CHIPS.map((chip) => {
-            const active = chip.status.length === 0 ? query.status.length === 0 : query.status.length === 1 && query.status[0] === chip.status[0];
-            const partly = chip.status.length === 1 && query.status.length === 2;
-            return (
-              <button
-                key={chip.label}
-                type="button"
-                aria-pressed={active || partly}
-                onClick={() => onChange({ status: chip.status })}
-                className={cn(
-                  "annotation min-h-11 rounded-full border px-4 text-[0.8rem] transition-[border-color,color,box-shadow] duration-200 ease-out-quart",
-                  active || partly
-                    ? "border-signal text-foreground shadow-[inset_0_0_0_1px_var(--signal)]"
-                    : "border-border text-muted-foreground hover:border-[color-mix(in_oklch,var(--signal)_60%,var(--border))] hover:text-foreground active:border-[color-mix(in_oklch,var(--signal)_60%,var(--border))] active:text-foreground",
-                )}
-              >
-                {chip.label}
-              </button>
-            );
-          })}
-        </div>
       </div>
     </div>
   );

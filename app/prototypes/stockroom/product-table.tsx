@@ -1,8 +1,9 @@
 "use client";
 
-import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon, ChevronsUpDownIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { SORT_LABELS } from "./data.mjs";
-import { formatMoney, formatNumber, formatQuantity } from "./format.mjs";
+import { formatDayTime, formatMoney, formatNumber, formatQuantity, unitWord } from "./format.mjs";
 import { DEFAULT_DIR } from "./query.mjs";
 import { StatusMark } from "./status";
 import type { CategoryView, ProductView, Query, SortKey } from "./types.mjs";
@@ -19,6 +20,22 @@ export function daysLeftText(p: ProductView) {
   if (p.daysLeft === null) return "No recent use";
   return p.daysLeft === 1 ? "1 day" : `${formatNumber(p.daysLeft)} days`;
 }
+
+/** A number with its unit in a column of its own, so numbers line up down the table. */
+function Quantity({ value, product, className }: { value: number; product: ProductView; className?: string }) {
+  return (
+    <span className={cn("inline-flex items-baseline justify-end gap-1.5", className)}>
+      <span>{formatNumber(value)}</span>{" "}
+      <span className="w-11 text-left font-sans text-xs font-normal text-muted-foreground">{unitWord(value, product.unit)}</span>
+    </span>
+  );
+}
+
+/** Puts a heading over the numbers, not the units: a cell's padding, the unit's width and the gap. */
+const OVER_NUMBERS = "pr-15.5!";
+
+/** The SKU, and when it last moved while the list is sorted by that. */
+const reference = (p: ProductView, sort: SortKey) => (sort === "recent" && p.lastMovementAt ? `${p.sku} · ${formatDayTime(p.lastMovementAt)}` : p.sku);
 
 /** A link that opens the product's sheet; a plain click stays on the page. */
 export function ProductLink({ product, onOpen, className, children }: { product: ProductView; onOpen: (id: string) => void; className?: string; children: React.ReactNode }) {
@@ -45,10 +62,16 @@ function SortHeader({ label, sort, query, onSort, align = "left", className = ""
         type="button"
         // The second half of a double click would turn the order round again.
         onClick={(event) => event.detail !== 2 && onSort(sort)}
-        className={`inline-flex min-h-11 items-center gap-1 rounded-md px-1 font-medium transition-colors hover:text-foreground active:text-foreground ${active ? "text-foreground" : "text-muted-foreground"}`}
+        className={`inline-flex min-h-11 items-center gap-1 rounded-md font-medium transition-colors hover:text-foreground active:text-foreground ${active ? "text-foreground" : "text-muted-foreground"}`}
       >
         {label}
-        {active && (query.dir === "asc" ? <ArrowUpIcon aria-hidden className="size-3.5" /> : <ArrowDownIcon aria-hidden className="size-3.5" />)}
+        {!active ? (
+          <ChevronsUpDownIcon aria-hidden className="size-3 opacity-60" />
+        ) : query.dir === "asc" ? (
+          <ArrowUpIcon aria-hidden className="size-3" />
+        ) : (
+          <ArrowDownIcon aria-hidden className="size-3" />
+        )}
       </button>
     </th>
   );
@@ -64,8 +87,8 @@ export function ProductTable({ products, categories, query, onSort, onOpen }: Li
         Products, sorted by {SORT_LABELS[query.sort].toLowerCase()}
         {direction}. Select a product to see its history and record a change.
       </caption>
-      <thead className="annotation text-muted-foreground">
-        <tr className="[&>th]:border-b [&>th]:px-2 [&>th]:pb-1 [&>th]:font-normal">
+      <thead className="text-xs text-muted-foreground">
+        <tr className="[&>th]:border-b [&>th]:px-3 [&>th]:font-medium [&>th]:whitespace-nowrap">
           <SortHeader label="Product" sort="name" query={query} onSort={onSort} />
           <th scope="col" className="hidden text-left lg:table-cell">
             Category
@@ -73,12 +96,13 @@ export function ProductTable({ products, categories, query, onSort, onOpen }: Li
           <th scope="col" className="text-left">
             Status
           </th>
-          <SortHeader label="Level" sort="level" query={query} onSort={onSort} align="right" />
+          <SortHeader label="Level" sort="level" query={query} onSort={onSort} align="right" className={OVER_NUMBERS} />
           <SortHeader label="Days left" sort="days" query={query} onSort={onSort} align="right" />
-          <th scope="col" className="text-right">
+          <th scope="col" className={`text-right ${OVER_NUMBERS}`}>
             Reorder
           </th>
           <SortHeader label="Value" sort="value" query={query} onSort={onSort} align="right" className="hidden lg:table-cell" />
+          <td className="border-b" />
         </tr>
       </thead>
       <tbody>
@@ -86,25 +110,31 @@ export function ProductTable({ products, categories, query, onSort, onOpen }: Li
           <tr
             key={p.id}
             style={{ viewTransitionName: `stock-row-${p.id}` }}
-            className="relative transition-colors duration-200 ease-out-quart hover:bg-muted/55 active:bg-muted/55 [&>td]:border-b [&>td]:px-2 [&>td]:py-1.5"
+            className="group relative transition-colors duration-200 ease-out-quart hover:bg-muted/55 active:bg-muted/55 [&>td]:border-b [&>td]:px-3 [&>td]:py-1.5"
           >
             <td className="max-w-0 w-full">
               {/* The whole row opens the product; the link itself is a 44px target too. */}
               <ProductLink product={p} onOpen={onOpen} className="flex min-h-11 flex-col justify-center after:absolute after:inset-0 after:content-['']">
-                <span className="truncate font-medium">{p.name}</span>
-                <span className="annotation truncate text-muted-foreground">{p.sku}</span>
+                <span className="truncate text-[0.9375rem] font-medium underline-offset-4 group-hover:underline group-active:underline">{p.name}</span>
+                <span className="annotation truncate text-muted-foreground">{reference(p, query.sort)}</span>
               </ProductLink>
             </td>
             <td className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">{categoryName.get(p.categoryId) ?? "–"}</td>
             <td>
               <StatusMark status={p.status} />
             </td>
-            <td className="annotation text-right text-sm whitespace-nowrap">{formatQuantity(p.level, p.unit)}</td>
-            <td className="annotation text-right text-sm whitespace-nowrap text-muted-foreground">{daysLeftText(p)}</td>
             <td className="annotation text-right text-sm whitespace-nowrap">
-              {p.suggestedReorder > 0 ? formatQuantity(p.suggestedReorder, p.unit) : <span className="text-muted-foreground">–</span>}
+              <Quantity value={p.level} product={p} className="font-medium" />
+              {p.status !== "in-stock" && <span className="block pr-12.5 font-sans text-xs text-muted-foreground">min {formatNumber(p.reorderPoint)}</span>}
+            </td>
+            <td className={cn("text-right whitespace-nowrap tabular-nums", p.status === "in-stock" ? "text-muted-foreground" : "font-medium")}>{daysLeftText(p)}</td>
+            <td className="annotation text-right text-sm whitespace-nowrap">
+              {p.suggestedReorder > 0 ? <Quantity value={p.suggestedReorder} product={p} className="font-medium" /> : <span className="sr-only">None needed</span>}
             </td>
             <td className="annotation hidden text-right text-sm whitespace-nowrap text-muted-foreground lg:table-cell">{formatMoney(p.stockValue, { whole: true })}</td>
+            <td className="w-0">
+              <ChevronRightIcon aria-hidden className="-ml-2 size-4 text-muted-foreground transition-transform duration-200 ease-out-quart group-hover:translate-x-0.5 motion-reduce:transition-none" />
+            </td>
           </tr>
         ))}
       </tbody>
@@ -113,7 +143,7 @@ export function ProductTable({ products, categories, query, onSort, onOpen }: Li
 }
 
 /** Below md: one card per product, with the same data and the same target. */
-export function ProductCards({ products, onOpen }: Pick<ListProps, "products" | "onOpen">) {
+export function ProductCards({ products, sort, onOpen }: Pick<ListProps, "products" | "onOpen"> & { sort: SortKey }) {
   return (
     <ul className="flex flex-col gap-2">
       {products.map((p) => (
@@ -121,17 +151,22 @@ export function ProductCards({ products, onOpen }: Pick<ListProps, "products" | 
           <ProductLink
             product={p}
             onOpen={onOpen}
-            className="flex min-h-11 flex-col gap-2 rounded-xl border bg-card p-3 transition-colors duration-200 ease-out-quart hover:bg-muted/55 active:bg-muted/55"
+            className="flex min-h-11 flex-col gap-2.5 rounded-xl border bg-card p-3 transition-colors duration-200 ease-out-quart hover:bg-muted/55 active:bg-muted/55"
           >
-            <span className="flex items-baseline justify-between gap-3">
-              <span className="min-w-0 truncate font-medium">{p.name}</span>
-              <span className="annotation shrink-0 text-sm">{formatQuantity(p.level, p.unit)}</span>
+            <span className="flex items-start justify-between gap-3">
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="truncate font-medium">{p.name}</span>
+                <span className="font-mono text-xs leading-4 text-muted-foreground">{reference(p, sort)}</span>
+              </span>
+              <span className="annotation shrink-0 pt-0.5 text-base font-medium">{formatQuantity(p.level, p.unit)}</span>
             </span>
-            <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-              <span className="annotation text-muted-foreground">{p.sku}</span>
-              <StatusMark status={p.status} />
-              <span className="annotation text-muted-foreground">{daysLeftText(p)}</span>
-              {p.suggestedReorder > 0 && <span className="annotation">Reorder {formatQuantity(p.suggestedReorder, p.unit)}</span>}
+            <span className="flex items-center gap-3 text-sm">
+              <StatusMark status={p.status} className="ml-0" />
+              <span className={p.status === "in-stock" ? "text-muted-foreground" : ""}>
+                {daysLeftText(p)}
+                {p.daysLeft !== null && " left"}
+              </span>
+              {p.suggestedReorder > 0 && <span className="ml-auto font-medium">Reorder {formatQuantity(p.suggestedReorder, p.unit)}</span>}
             </span>
           </ProductLink>
         </li>
