@@ -23,7 +23,7 @@ export function HeaderBar({ children, contained = false }: { children: ReactNode
         "flex h-16 w-full shrink-0 items-center justify-between gap-2",
         contained
           ? "mx-auto max-w-6xl px-2 sm:px-4"
-          : "sticky top-0 z-30 bg-background px-2 shadow-[0_1px_0_var(--border)] sm:px-4",
+          : "sticky top-0 z-30 bg-background px-1 shadow-[0_1px_0_var(--border)] sm:px-4",
       )}
     >
       {children}
