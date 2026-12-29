@@ -10,6 +10,8 @@ import type { Range } from "./types";
 type ValueRowProps = {
   label: string;
   hideLabel?: boolean;
+  /** Two to a row on a phone: only the field, since the graph's handles do the sweeping. */
+  compact?: boolean;
   value: number;
   range: Range;
   decimals?: number;
@@ -17,15 +19,15 @@ type ValueRowProps = {
 };
 
 /** One value two ways: a slider for a quick sweep, a field for an exact number. */
-export function ValueRow({ label, hideLabel, value, range, decimals, onChange }: ValueRowProps) {
+export function ValueRow({ label, hideLabel, compact, value, range, decimals, onChange }: ValueRowProps) {
   const id = useId();
   return (
-    <div className="flex items-center gap-3">
+    <div className={cn("flex items-center gap-3", compact && "@min-[20.5rem]:justify-between @min-[20.5rem]:gap-1")}>
       <span id={id} className={cn("annotation w-4 shrink-0 text-muted-foreground", hideLabel && "sr-only")}>
         {label}
       </span>
       <Slider
-        className="min-w-0 flex-1"
+        className={cn("min-w-0 flex-1", compact && "@min-[20.5rem]:hidden @min-[36rem]:block")}
         aria-labelledby={id}
         value={[value]}
         min={range.min}

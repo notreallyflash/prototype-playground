@@ -35,7 +35,9 @@ Randomize, Reset, Swap ────────┘       │
 - **CSS**: Copy takes exactly the declaration shown, says "Copied" for two seconds, and stops saying so if the values change. On a plain-HTTP address, where browsers offer no clipboard API, it uses the older copy command.
 - **Randomize never overshoots**: it keeps y1 and y2 within 0 to 1, and leaves the compared curve alone. Reset clears both.
 - **Reduced motion**: changes go straight to the end state. Only Play and Replay animate.
-- **Responsive**: the controls are a side panel from `lg:` up. Below that, Motion Tuner uses the shared layout's `mobile="drawer"` mode, an **exception** to the default bottom sheet: a sheet would cover the moving object you are tuning. The graph gives up height first. Play, Replay, Copy and Controls are icon-only below `sm:`.
+- **Responsive**: the controls are a side panel from `lg:` up. Below that, Motion Tuner uses the shared layout's `mobile="drawer"` mode, an **exception** to the default bottom sheet: a sheet would cover the moving object you are tuning. Play, Replay, Copy and Controls are icon-only below `sm:`.
+- **Phones**: the graph stays the largest thing with the controls open. The panel is short and scrolls by itself, and the four curve values sit two to a row without sliders, since the graph's handles do that job. When the stage is under 30rem tall, the compared object shares the object's lane. Under 22rem, Play and Replay move beside that lane and the CSS is hidden until the controls close.
+- **Touch**: a finger on a handle only moves the handle. Anywhere else, the graph and the panel scroll as usual when they have more to show; the page itself never does. Fields are 16px below `lg:`, so Safari doesn't zoom in on them.
 - **Headings**: one visually hidden `<h1>` in `prototype.tsx`, so the public page has it too.
 
 ## API
@@ -100,4 +102,4 @@ motion-tuner/
 └─ use-reduced-motion.ts
 ```
 
-Browser checks: `node scripts/lib/motion-tuner-checks.mjs`, on an existing production build.
+Browser checks: part of `npm run check:ui`. On their own, on an existing production build: `node scripts/lib/motion-tuner-checks.mjs`.

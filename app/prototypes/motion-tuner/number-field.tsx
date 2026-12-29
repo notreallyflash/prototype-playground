@@ -56,6 +56,7 @@ export function NumberField({ label, value, range, decimals = 0, onChange }: Num
         <MinusIcon className="size-3.5" />
       </button>
       <input
+        // 16px below lg: Safari zooms the page in on anything smaller.
         // Phone number pads have no minus sign, which y needs.
         inputMode={range.min < 0 ? "text" : "decimal"}
         autoComplete="off"
@@ -69,7 +70,7 @@ export function NumberField({ label, value, range, decimals = 0, onChange }: Num
         onChange={(event) => type(event.currentTarget.value)}
         onBlur={commit}
         onKeyDown={onKeyDown}
-        className="annotation h-11 w-12 bg-transparent text-center text-base sm:text-xs"
+        className="annotation h-11 w-12 bg-transparent text-center text-base lg:text-xs"
       />
       <button type="button" aria-label={`Increase ${label}`} disabled={value >= range.max} onClick={() => nudge(button)} className={`${stepClass} rounded-r-lg`}>
         <PlusIcon className="size-3.5" />

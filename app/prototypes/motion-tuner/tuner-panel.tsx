@@ -23,13 +23,17 @@ export function TunerPanel({ settings, compared, onChange, onCompare, onSwap }: 
   const setCurve = (next: Bezier) => onChange({ ...settings, curve: next });
 
   return (
+    // In the mobile drawer the panel is short and scrolls by itself, so the
+    // graph stays the larger of the two.
     // relative: hidden labels and slider inputs are absolute, and would
     // otherwise escape the scrolling panel and make the page itself scroll.
-    <div className="relative flex flex-col gap-6">
+    <div className="@container relative -mx-1 flex flex-col gap-6 px-1 max-lg:max-h-[26dvh] max-lg:gap-4 max-lg:overflow-y-auto max-lg:overscroll-contain">
       <Section title="Curve">
-        {POINTS.map((label, i) => (
-          <ValueRow key={label} label={label} value={curve[i]} range={rangeOf(i)} decimals={2} onChange={(n) => setCurve(setCurvePoint(curve, i, n))} />
-        ))}
+        <div className="grid gap-2 @min-[20.5rem]:grid-cols-2 @min-[20.5rem]:gap-x-3">
+          {POINTS.map((label, i) => (
+            <ValueRow key={label} compact label={label} value={curve[i]} range={rangeOf(i)} decimals={2} onChange={(n) => setCurve(setCurvePoint(curve, i, n))} />
+          ))}
+        </div>
       </Section>
       <Section title="Duration, ms">
         <ValueRow hideLabel label="Duration" value={duration} range={DURATION_RANGE} onChange={(ms) => onChange({ ...settings, duration: ms })} />

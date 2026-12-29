@@ -4,7 +4,7 @@
 //   node scripts/lib/motion-tuner-checks.mjs               against the existing production build
 //   node scripts/lib/motion-tuner-checks.mjs --url <url>   against a running dev server
 //
-// For check:ui: await motionTunerWorkbenchChecks(browser, url, { check, withPage });
+// check:ui runs them too, so CI does.
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -65,6 +65,37 @@ async function drag(page, n, [x, y], { release = true } = {}) {
   await page.mouse.move(plot.x + x * plot.width, plot.y + ((1.5 - y) / 2) * plot.height, { steps: 12 });
   if (release) await page.mouse.up();
 }
+
+/** A real touch: Chromium's own touch input, with its touch-action and scrolling, not a mouse. */
+async function touchscreen(page) {
+  const client = await page.context().newCDPSession(page);
+  const send = (type, touchPoints) => client.send("Input.dispatchTouchEvent", { type, touchPoints });
+  return async (from, to, { release = true, steps = 12 } = {}) => {
+    await send("touchStart", [from]);
+    for (let i = 1; i <= steps; i++) {
+      await send("touchMove", [{ x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps }]);
+      await page.waitForTimeout(16);
+    }
+    if (release) await send("touchEnd", []);
+  };
+}
+
+/** The graph's plot on screen, and the point on it for a curve value. */
+async function plotOf(page) {
+  const box = await page.locator("[data-playhead]").evaluate((el) => {
+    const r = el.closest("[class*='container-type']").getBoundingClientRect();
+    return { x: r.x, y: r.y, width: r.width, height: r.height };
+  });
+  return (x, y) => ({ x: box.x + x * box.width, y: box.y + ((1.5 - y) / 2) * box.height });
+}
+
+/** How far the page, the stage and the controls have scrolled. */
+const scrolled = (page) =>
+  page.evaluate(() => {
+    const scrollers = (el) => (el ? [el, ...scrollers(el.parentElement)] : []);
+    const top = (el) => scrollers(el).reduce((sum, e) => sum + e.scrollTop, 0);
+    return { page: scrollY, stage: top(document.querySelector("[data-playhead]")), controls: top([...document.querySelectorAll("[role=spinbutton]")].at(-1)) };
+  });
 
 /** The object, and the dot on the graph, as fractions of their ways. */
 const preview = (page) =>
@@ -187,6 +218,37 @@ export async function motionTunerWorkbenchChecks(browser, url, { check, withPage
     });
   }));
 
+  // Phones, comparing, with the controls open: the graph is still the largest thing.
+  await Promise.all([[320, 568, 160], [360, 640, 200], [375, 553, 160], [390, 664, 200], [375, 740, 200]].map(([width, height, least]) =>
+    open({ viewport: { width, height }, hasTouch: true, isMobile: true }, async (page) => {
+      const name = `motion-tuner ${width}×${height}, comparing, controls open`;
+      await openControls(page);
+      await button(page, "Pin current").click();
+      await button(page, "Linear").click();
+      await page.waitForTimeout(400);
+      const seen = await page.evaluate(() => {
+        const box = (el) => el.getBoundingClientRect();
+        const bar = box(document.querySelector("[aria-expanded]")).top;
+        const graph = box(document.querySelector("[data-playhead]").closest("[class*='container-type']").parentElement);
+        const objects = [...document.querySelectorAll("[data-preview]")].map(box);
+        const root = document.documentElement;
+        return {
+          graph: Math.round(graph.height), track: Math.max(...objects.map((o) => o.bottom)) - Math.min(...objects.map((o) => o.top)),
+          onScreen: graph.top >= 0 && objects.length === 2 && objects.every((o) => o.bottom <= bar),
+          fits: root.scrollWidth <= innerWidth && root.scrollHeight <= innerHeight,
+          // Safari zooms in on a smaller field, which moves the page.
+          fieldFont: Math.min(...[...document.querySelectorAll("[role=spinbutton], select")].map((el) => parseFloat(getComputedStyle(el).fontSize))),
+        };
+      });
+      check(`${name}: the graph is at least ${least}px tall, and with both objects on screen`, seen.graph >= least && seen.graph > seen.track * 2 && seen.onScreen, JSON.stringify(seen));
+      check(`${name}: the page itself scrolls neither way`, seen.fits, JSON.stringify(seen));
+      check(`${name}: fields are 16px or larger`, seen.fieldFont >= 16, String(seen.fieldFont));
+      const sizes = await page.locator("[role=spinbutton]:visible, button:visible, [aria-label^='Handle ']").evaluateAll((all) =>
+        all.filter((el) => !el.closest("[inert]")).map((el) => el.getBoundingClientRect()).filter((r) => r.width < 44 || r.height < 44).length);
+      check(`${name}: controls are at least 44px`, sizes === 0, String(sizes));
+    }),
+  ));
+
   // The rest measures running animations or uses the one clipboard: one at a time.
   // Playback, on a long run so there is time to look.
   await open({}, async (page) => {
@@ -223,6 +285,65 @@ export async function motionTunerWorkbenchChecks(browser, url, { check, withPage
     await button(page, "Replay").click();
     for (let i = 0; i < 9; i++) await button(page, i % 2 ? "Play" : "Pause").click();
     check("motion-tuner: button and animation agree after pressing fast", (await preview(page)).state === "paused" && (await button(page, "Play").count()) === 1);
+  });
+
+  // Touch, on a phone with the controls open.
+  await open({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, async (page) => {
+    await openControls(page);
+    const touch = await touchscreen(page);
+    await page.evaluate(() => {
+      window.pointers = [];
+      for (const type of ["pointerdown", "pointercancel"]) document.addEventListener(type, (e) => window.pointers.push(`${type} ${e.pointerType}`), true);
+    });
+    await field(page, "Duration").fill("3000");
+    const point = await plotOf(page);
+    const start = await scrolled(page);
+    // Mostly up and down: the direction a browser would take for scrolling.
+    for (const [n, from, to] of [[1, [0.25, 1], [0.35, -0.2]], [2, [0.5, 1], [0.7, 0.1]]]) {
+      await touch(point(...from), point(...to));
+      const all = await readings(page);
+      const [x, y] = all.fields.slice(n * 2 - 2);
+      check(`motion-tuner touch: handle ${n} follows a finger`, Math.abs(x - to[0]) <= 0.02 && Math.abs(y - to[1]) <= 0.02, all.fields.join());
+      check(`motion-tuner touch: graph, numbers, preview and CSS agree after dragging handle ${n}`, all.agree, JSON.stringify(all));
+    }
+    const pointers = await page.evaluate(() => window.pointers.join());
+    check("motion-tuner touch: the drags were touch, and the browser took none of them for a scroll", pointers === "pointerdown touch,pointerdown touch", pointers);
+    check("motion-tuner touch: dragging a handle scrolls nothing", JSON.stringify(await scrolled(page)) === JSON.stringify(start));
+
+    await button(page, "Replay").click();
+    await page.waitForTimeout(300);
+    await touch(point(0.7, 0.1), point(0.6, 0.6), { release: false });
+    const during = await preview(page);
+    check("motion-tuner touch: object and dot stay together while a finger drags", during.state === "running" && Math.abs(during.dotX - during.time) < 0.005 && Math.abs(during.dotY - during.object) < 0.005, JSON.stringify(during));
+    await page.evaluate(() => document.activeElement?.blur());
+  });
+
+  await open({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, async (page) => {
+    await openControls(page);
+    const touch = await touchscreen(page);
+    const heading = await page.getByRole("heading", { name: "Duration, ms" }).filter({ visible: true }).boundingBox();
+    await touch({ x: heading.x + 20, y: heading.y + 8 }, { x: heading.x + 20, y: heading.y - 100 });
+    await page.waitForTimeout(300);
+    const after = await scrolled(page);
+    check("motion-tuner touch: a swipe on the controls scrolls them, and only them", after.controls > 50 && after.stage === 0 && after.page === 0, JSON.stringify(after));
+  });
+
+  // Sideways, the stage is too short for everything and scrolls: outside the handles only.
+  await open({ viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true }, async (page) => {
+    await openControls(page);
+    const font = await field(page, "X1").evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    check("motion-tuner 667×375: fields are 16px or larger", font >= 16, String(font));
+    const touch = await touchscreen(page);
+    const at = async (x, y) => (await plotOf(page))(x, y);
+    const onHandle = await at(0.5, 1);
+    await touch(onHandle, { x: onHandle.x, y: onHandle.y - 25 });
+    await page.waitForTimeout(300);
+    const held = await scrolled(page);
+    const outside = await at(0.8, 0.6);
+    await touch(outside, { x: outside.x, y: outside.y - 60 });
+    await page.waitForTimeout(300);
+    const swiped = await scrolled(page);
+    check("motion-tuner touch: on a stage that scrolls, a swipe scrolls it from the graph but not from a handle", held.stage === 0 && swiped.stage > 10 && swiped.page === 0, JSON.stringify([held, swiped]));
   });
 
   // While a handle is held and moving, the object keeps moving; then the final curve plays whole.

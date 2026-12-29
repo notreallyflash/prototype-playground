@@ -27,7 +27,7 @@ export function CompareControl({ curve, compared, onCompare, onSwap }: CompareCo
         aria-label="Compare with"
         value={value}
         onChange={(event) => onCompare(presets.find((p) => p.id === event.target.value)?.curve ?? null)}
-        className="h-11 w-full rounded-lg border bg-card px-3 text-base transition-colors hover:bg-muted active:bg-muted sm:text-sm"
+        className="h-11 w-full rounded-lg border bg-card px-3 text-base transition-colors hover:bg-muted active:bg-muted lg:text-sm"
       >
         <option value={NONE}>Nothing</option>
         {value === PINNED && <option value={PINNED}>Custom (pinned)</option>}

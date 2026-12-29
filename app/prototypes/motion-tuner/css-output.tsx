@@ -2,18 +2,19 @@
 
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { toCssEasing } from "./easing.mjs";
 import type { MotionSettings } from "./types";
 import { useCopy } from "./use-copy";
 
 /** The CSS for exactly what is on screen; Copy takes exactly what is shown. */
-export function CssOutput({ settings }: { settings: MotionSettings }) {
+export function CssOutput({ settings, className }: { settings: MotionSettings; className?: string }) {
   const easing = toCssEasing(settings.curve);
   const before = `transition: transform ${settings.duration}ms `;
   const [result, copy] = useCopy(`${before}${easing};`);
 
   return (
-    <div className="relative flex min-w-0 flex-1 items-center gap-1 rounded-lg border bg-card pl-3">
+    <div className={cn("relative flex min-w-0 flex-1 items-center gap-1 rounded-lg border bg-card pl-3", className)}>
       <code data-css className="annotation min-w-0 flex-1 py-1 wrap-break-word select-all">
         {before}
         {/* Not announced: it changes on every step of a drag. */}
