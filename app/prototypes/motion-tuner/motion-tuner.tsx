@@ -3,7 +3,7 @@
 import { ControlPanelLayout } from "@/components/control-panel/control-panel";
 import { usePersistentState } from "@/components/control-panel/use-persistent-state";
 import { COMPARE_KEY, DEFAULT_SETTINGS, SETTINGS_KEY } from "./data.mjs";
-import { randomSettings, sanitizeCurve, sanitizeSettings } from "./easing.mjs";
+import { BROWSER_DEFAULT, randomSettings, sanitizeCurve, sanitizeSettings } from "./easing.mjs";
 import { MotionStage } from "./motion-stage";
 import { TunerPanel } from "./tuner-panel";
 import type { Bezier } from "./types";
@@ -25,7 +25,12 @@ export function MotionTuner() {
   return (
     <ControlPanelLayout
       stage={
-        <MotionStage settings={settings} compared={compared} onCurveChange={(curve) => setSettings({ ...settings, curve })} />
+        <MotionStage
+          settings={settings}
+          compared={compared}
+          onCurveChange={(curve) => setSettings({ ...settings, curve })}
+          onCompareDefault={() => (compared ? clearCompared() : setCompared(BROWSER_DEFAULT))}
+        />
       }
       controls={
         <TunerPanel

@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { CurveHandle } from "./curve-handle";
-import { curveName, curvePath } from "./easing.mjs";
+import { curveName, curvePath, findPreset } from "./easing.mjs";
 import type { PreviewPlayer } from "./preview-player";
 import type { Bezier } from "./types";
 
@@ -63,11 +63,16 @@ export function CurveGraph({ curve, compared, player, onChange }: CurveGraphProp
       </div>
 
       <div aria-hidden className="annotation pointer-events-none text-muted-foreground">
-        <span className="absolute top-[calc(25%+8px)] left-3 -translate-y-1/2">1</span>
-        <span className="absolute top-[calc(75%-8px)] left-3 -translate-y-1/2">0</span>
+        <span className="absolute top-[calc(25%+4px)] left-8 -translate-y-full">end</span>
+        <span className="absolute top-[calc(75%-4px)] left-8 [@container_stage_(height<26rem)]:hidden">start</span>
         <span className="absolute top-2 left-3">↑ how far</span>
         <span className="absolute right-3 bottom-2">time →</span>
       </div>
+      {/* All there is to know about a curve. The second half goes once it has been shaped. */}
+      <p className="pointer-events-none absolute bottom-2 left-3 max-w-[70%] text-xs text-pretty sm:text-sm [@container_stage_(height<26rem)]:hidden">
+        Steep is fast, flat is slow.
+        {findPreset(curve) && " Drag 1 or 2 to shape it."}
+      </p>
     </div>
   );
 }

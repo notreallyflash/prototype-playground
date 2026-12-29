@@ -10,6 +10,8 @@ export function setCurvePoint(curve: Bezier, index: number, value: number): Bezi
 export function setHandle(curve: Bezier, handle: 0 | 1, x: number, y: number): Bezier;
 export function sameCurve(a: Bezier, b: Bezier): boolean;
 export function toCssEasing(curve: Bezier): string;
+export const FEELS: Required<EasingPreset>[];
+export const BROWSER_DEFAULT: Bezier;
 export function findPreset(curve: Bezier): EasingPreset | undefined;
 export function curveName(curve: Bezier): string;
 export function progressAt(curve: Bezier, time: number): number;

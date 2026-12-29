@@ -8,9 +8,12 @@ import { CssOutput } from "./css-output";
 import { CurveGraph } from "./curve-graph";
 import { curveName, toCssEasing } from "./easing.mjs";
 import { ExampleStand } from "./example-stand";
+import { FeelStrip } from "./feel-picker";
+import { Intro } from "./intro";
 import { PreviewPlayer } from "./preview-player";
 import { PreviewTrack } from "./preview-track";
 import type { Bezier, MotionSettings } from "./types";
+import { UseIt } from "./use-it";
 import { useReducedMotion } from "./use-reduced-motion";
 
 type View = "use" | "curve";
@@ -25,9 +28,11 @@ type MotionStageProps = {
   settings: MotionSettings;
   compared: Bezier | null;
   onCurveChange: (curve: Bezier) => void;
+  /** Compares with what a browser does by itself, or stops comparing. */
+  onCompareDefault: () => void;
 };
 
-export function MotionStage({ settings, compared, onCurveChange }: MotionStageProps) {
+export function MotionStage({ settings, compared, onCurveChange, onCompareDefault }: MotionStageProps) {
   const [player] = useState(() => new PreviewPlayer());
   const status = useSyncExternalStore(player.subscribe, player.getStatus, player.getStatus);
   const reducedMotion = useReducedMotion();
@@ -46,9 +51,15 @@ export function MotionStage({ settings, compared, onCurveChange }: MotionStagePr
     // The layout follows the stage's own height, which the open drawer takes from:
     // under 30rem the objects share a lane; under 22rem playback joins that lane
     // and the CSS waits until the drawer closes. The graph keeps what is saved.
+    // The feels stay down to 26rem, so a small phone opens on them too.
     // By its width: from 42rem the example stands beside the graph.
     <div className="min-h-0 flex-1 [container:stage/size]">
       <div className="flex h-full flex-col items-center gap-2 overflow-x-hidden overflow-y-auto overscroll-contain p-3 sm:gap-4 sm:p-6 [@container_stage_(height<30rem)]:gap-2 [@container_stage_(height<30rem)]:p-2">
+        <Intro
+          comparing={compared !== null}
+          onCompare={onCompareDefault}
+          className={cn("hidden [@container_stage_(height>=33rem)]:flex", view === "curve" && "[@container_stage_(width<42rem)]:hidden!")}
+        />
         <div role="group" aria-label="Show" className={cn("grid w-full shrink-0 grid-cols-2 gap-2 [@container_stage_(height<30rem)]:hidden", NARROW)}>
           {VIEWS.map(({ id, label }) => (
             <button
@@ -65,6 +76,8 @@ export function MotionStage({ settings, compared, onCurveChange }: MotionStagePr
             </button>
           ))}
         </div>
+        {/* From lg: up the panel shows these. */}
+        <FeelStrip curve={curve} onPick={onCurveChange} className="self-start lg:hidden [@container_stage_(height<26rem)]:hidden" />
         <div className="flex min-h-40 w-full max-w-6xl flex-1 gap-4">
           <div className={cn("min-w-0 flex-1", view === "use" && "[@container_stage_(width<42rem)]:hidden")}>
             <CurveGraph curve={curve} compared={compared} player={player} onChange={onCurveChange} />
@@ -86,7 +99,7 @@ export function MotionStage({ settings, compared, onCurveChange }: MotionStagePr
             className="basis-full [@container_stage_(height<22rem)]:order-last [@container_stage_(height<22rem)]:flex-1"
           />
           {/* Icon-only below sm:, labelled from sm: up. */}
-          <Button className="size-11 shrink-0 sm:w-24" onClick={() => (playing ? player.pause() : player.play())}>
+          <Button variant="outline" className="size-11 shrink-0 sm:w-24" onClick={() => (playing ? player.pause() : player.play())}>
             {playing ? <PauseIcon /> : <PlayIcon />}
             <span className="sr-only sm:not-sr-only">{playing ? "Pause" : "Play"}</span>
           </Button>
@@ -104,6 +117,7 @@ export function MotionStage({ settings, compared, onCurveChange }: MotionStagePr
             {view === "use" ? <ChartSplineIcon /> : <PanelsTopLeftIcon />}
           </Button>
           <CssOutput settings={settings} className="[@container_stage_(height<22rem)]:hidden" />
+          <UseIt settings={settings} />
         </div>
       </div>
     </div>

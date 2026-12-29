@@ -58,10 +58,10 @@ async function readings(page) {
     const animation = document.querySelector("[data-preview=current]").getAnimations()[0];
     const { easing, duration } = animation.effect.getTiming();
     const preview = numbers(easing.replace("cubic-bezier", ""));
-    const cssDuration = Number(/(\d+)ms/.exec(document.querySelector("[data-css]").textContent)[1]);
+    const saidDuration = Number(/(\d+) ms/.exec(document.querySelector("[data-feel]").textContent)[1]);
     return {
-      agree: near(handles, fields, 0.01) && near(path, fields, 0.0001) && near(css, fields, 0.0001) && near(preview, fields, 0.0001) && duration === cssDuration,
-      fields, handles, path, css, preview, duration, cssDuration,
+      agree: near(handles, fields, 0.01) && near(path, fields, 0.0001) && near(css, fields, 0.0001) && near(preview, fields, 0.0001) && duration === saidDuration,
+      fields, handles, path, css, preview, duration, saidDuration,
     };
   }, fields);
 }
@@ -129,7 +129,127 @@ const preview = (page) =>
     };
   });
 
+/** The feels to start from; the panel and the stage of a narrow screen both have them. */
+const feel = (page, name) => page.getByRole("group", { name: "Pick a feel" }).filter({ visible: true }).first().getByRole("button", { name });
+
+/** Runs the code a visitor copies on a page of its own: does it move as tuned? */
+async function runs(page, css, use) {
+  await page.mouse.move(600, 600); // off it, so that pointing at it is a change
+  await page.setContent(`<style>${css}</style><div class="${use}" style="width:100px;height:100px">x</div>`);
+  if (use === "dialog") await page.evaluate(() => (document.body.offsetWidth, document.querySelector(".dialog").classList.add("open")));
+  if (use === "button" || use === "card") await page.locator(`.${use}`).hover();
+  return page.evaluate(() => {
+    const [animation] = document.getAnimations();
+    const timing = animation?.effect.getTiming();
+    // A keyframe animation has its easing on its frames.
+    return animation ? { duration: timing.duration, easing: animation instanceof CSSAnimation ? animation.effect.getKeyframes()[0].easing : timing.easing } : null;
+  });
+}
+
+/** Someone's first visit, start to finish, and the code they leave with. */
+async function firstVisitChecks(browser, url, { check, withPage }) {
+  const visit = (options, fn) =>
+    withPage(browser, { permissions: ["clipboard-read", "clipboard-write"], ...options }, async (page, errors) => {
+      await page.goto(`${url}/prototypes/motion-tuner`, { waitUntil: "networkidle" });
+      await fn(page, errors);
+    });
+  const clipboard = (page) => page.evaluate(() => navigator.clipboard.readText());
+
+  await visit({ viewport: LAYOUTS[1][1] }, async (page, errors) => {
+    const name = "motion-tuner first visit";
+    const seen = await page.evaluate(() => [...document.querySelectorAll("p, h2, button")].filter((el) => el.checkVisibility() && el.getBoundingClientRect().bottom <= innerHeight).map((el) => el.textContent).join("|"));
+    check(`${name}: the first screen says what easing is, what to pick and how to shape it`, ["speeds up and slows down", "Pick a feel", "Settle in", "Drag 1 or 2", "Use it"].every((text) => seen.includes(text)), seen);
+    await feel(page, /^Glide/).click();
+    check(`${name}: a feel is one press`, (await css(page)) === "cubic-bezier(0.65, 0, 0.35, 1)" && (await feel(page, /^Glide/).getAttribute("aria-pressed")) === "true");
+    await handle(page, 1).focus();
+    await page.keyboard.press("ArrowLeft");
+    check(`${name}: shaping it makes it yours, and the hint to drag has done its job`, (await page.getByText("Your curve", { exact: true }).count()) > 0 && (await page.getByText("Drag 1 or 2").count()) === 0);
+    await button(page, "Compare with the default").click();
+    await page.locator("[data-preview=compared]").waitFor();
+    const easing = await page.locator("[data-preview=compared]").evaluate((el) => el.getAnimations()[0].effect.getTiming().easing);
+    check(`${name}: one press compares it with what browsers use`, easing === "cubic-bezier(0.25, 0.1, 0.25, 1)", easing);
+    await button(page, "Stop comparing").click();
+    await page.locator("[data-preview=compared]").waitFor({ state: "detached" });
+    check(`${name}: and one stops it`, true);
+
+    // The code, by keyboard, then run on another page.
+    await button(page, "Use it").focus();
+    await page.keyboard.press("Enter");
+    const sheet = page.getByRole("dialog", { name: "Use it in your project" });
+    await sheet.waitFor();
+    await page.waitForFunction(() => document.querySelector("[role=dialog]").contains(document.activeElement));
+    const tuned = await css(page);
+    const taken = {};
+    for (const use of ["Button", "Card", "Dialog", "Page"]) {
+      await button(sheet, use).focus();
+      await page.keyboard.press("Enter");
+      const demo = sheet.locator("[data-demo]");
+      const moved = await page.waitForFunction((use) => document.querySelector(`[data-demo=${use}]`)?.getAnimations({ subtree: true }).some((a) => (a.effect.getKeyframes()[0].easing + a.effect.getTiming().easing).includes("cubic-bezier(0.64, 0, 0.35, 1)")), use.toLowerCase(), { timeout: 2000 }).then(() => true, () => false);
+      check(`${name}: ${use} is shown moving on the tuned curve`, moved && (await demo.boundingBox()).height >= 100);
+      await button(sheet, "Copy CSS").click();
+      taken[use.toLowerCase()] = await clipboard(page);
+    }
+    await button(sheet, "Copy JavaScript").click();
+    const script = await clipboard(page);
+    await button(sheet, "Copy Tailwind CSS 4").click();
+    const tailwind = await clipboard(page);
+    await page.keyboard.press("Escape");
+    await sheet.waitFor({ state: "hidden" });
+    check(`${name}: Escape closes it, back on its button`, await page.waitForFunction(() => document.activeElement?.textContent === "Use it", null, { timeout: 2000 }).then(() => true, () => false));
+    check(`${name}: no console errors`, errors.length === 0, errors.join(" | "));
+
+    await page.goto("about:blank");
+    for (const [use, code] of Object.entries(taken)) {
+      const ran = await runs(page, code, use);
+      check(`motion-tuner code: the CSS for a ${use} runs on another page, as tuned`, ran?.duration === 500 && ran.easing === tuned, JSON.stringify(ran));
+    }
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const [use, code] of Object.entries(taken)) check(`motion-tuner code: the CSS for a ${use} is still with reduced motion`, (await runs(page, code, use)) === null);
+    const played = await page.evaluate((script) => {
+      const element = document.createElement("div");
+      document.body.append(element);
+      const { duration, easing } = new Function("element", `return ${script}`)(element).effect.getTiming();
+      return { duration, easing };
+    }, script);
+    check("motion-tuner code: the JavaScript runs as tuned", played.duration === 500 && played.easing === tuned, JSON.stringify(played));
+    const { compile } = await import("tailwindcss");
+    const built = (await compile(`${tailwind}\n@tailwind utilities;`)).build(/class="([^"]+)"/.exec(tailwind)[1].split(" "));
+    check("motion-tuner code: Tailwind builds the classes as tuned", built.includes(tuned) && built.includes("--ease-custom") && /duration: 500ms/.test(built) && built.includes("transition-property: transform"), built);
+  });
+
+  // Phones: the feels are on the first screen, and nothing lies over anything else, comparing or not.
+  await Promise.all([[320, 568], [375, 553], [390, 664], [375, 740], [390, 844]].map(([width, height]) =>
+    visit({ viewport: { width, height }, hasTouch: true, isMobile: true }, async (page) => {
+      const name = `motion-tuner first visit ${width}×${height}`;
+      const clear = () =>
+        page.evaluate(() => {
+          const shown = [...document.querySelectorAll("[data-example], [data-feel], [data-feel] + p, [data-preview], [data-css]")].filter((el) => el.checkVisibility({ visibilityProperty: true })).map((el) => (el.closest(".cursor-pointer") ?? el).getBoundingClientRect());
+          const rows = [...new Map(shown.map((r) => [r.top, r])).values()].sort((a, b) => a.top - b.top);
+          return { ok: rows.every((r, i) => i === 0 || r.top >= rows[i - 1].bottom - 1) && document.documentElement.scrollWidth <= innerWidth, rows: rows.map((r) => [Math.round(r.top), Math.round(r.bottom)]) };
+        });
+      await feel(page, "Pop").tap();
+      check(`${name}: a feel is one tap from the first screen`, (await css(page)).replace(/\s+/g, " ") === "cubic-bezier(0.175, 0.885, 0.32, 1.275)", await css(page));
+      const alone = await clear();
+      check(`${name}: nothing overlaps`, alone.ok, JSON.stringify(alone));
+      if (height >= 664) {
+        await button(page, "Compare with the default").tap();
+        await page.waitForTimeout(500);
+        const both = await clear();
+        check(`${name}: nothing overlaps while comparing`, both.ok, JSON.stringify(both));
+      }
+      await button(page, "Use it").tap();
+      const sheet = page.getByRole("dialog", { name: "Use it in your project" });
+      await sheet.waitFor();
+      await page.waitForTimeout(400);
+      const box = await sheet.evaluate((el) => ({ side: el.scrollWidth - el.clientWidth, small: [...el.querySelectorAll("button")].filter((b) => b.getBoundingClientRect().width < 44 || b.getBoundingClientRect().height < 44).length }));
+      check(`${name}: the code fits the screen, with 44px buttons`, box.side <= 0 && box.small === 0, JSON.stringify(box));
+    }),
+  ));
+}
+
 export async function motionTunerWorkbenchChecks(browser, url, { check, withPage }) {
+  await firstVisitChecks(browser, url, { check, withPage });
+
   const open = ({ example = false, ...options }, fn) =>
     withPage(browser, { viewport: LAYOUTS[1][1], ...options }, async (page, errors) => {
       await page.goto(`${url}/prototypes/motion-tuner`, { waitUntil: "networkidle" });
@@ -184,7 +304,6 @@ export async function motionTunerWorkbenchChecks(browser, url, { check, withPage
 
       await field(page, "Duration").fill("1234");
       await agrees("typing a duration");
-      check(`${name}: the CSS has the exact duration`, (await css(page)).includes("1234ms"), await css(page));
       await button(page, "Out back").click();
       await agrees("choosing a preset");
       check(`${name}: the chosen preset is marked`, (await button(page, "Out back").getAttribute("aria-pressed")) === "true");
@@ -195,14 +314,14 @@ export async function motionTunerWorkbenchChecks(browser, url, { check, withPage
       await copied.waitFor();
       const [clipboard, shown] = [await page.evaluate(() => navigator.clipboard.readText()), await css(page)];
       const flat = (text) => text.replace(/\s+/g, " ").trim();
-      check(`${name}: Copy says so, and copies what is shown`, flat(clipboard) === flat(shown) && clipboard === "transition: transform 1234ms cubic-bezier(0.175, 0.885, 0.32, 1.275);", clipboard);
+      check(`${name}: Copy says so, and copies what is shown`, flat(clipboard) === flat(shown) && clipboard === "cubic-bezier(0.175, 0.885, 0.32, 1.275)", clipboard);
       await button(page, "Out expo").click();
       check(`${name}: "Copied" goes when the CSS changes`, (await copied.count()) === 0);
 
       // Compare.
       const compared = page.locator("[data-preview=compared]");
       check(`${name}: nothing is compared at first`, (await compared.count()) === 0);
-      await button(page, "Pin current").click();
+      await button(page, "Keep this one").click();
       await button(page, "Linear").click();
       await compared.waitFor();
       const pair = await page.evaluate(() => {
@@ -238,7 +357,7 @@ export async function motionTunerWorkbenchChecks(browser, url, { check, withPage
     open({ viewport: { width, height }, hasTouch: true, isMobile: true }, async (page) => {
       const name = `motion-tuner ${width}×${height}, comparing, controls open`;
       await openControls(page);
-      await button(page, "Pin current").click();
+      await button(page, "Keep this one").click();
       await button(page, "Linear").click();
       await page.waitForTimeout(400);
       const seen = await page.evaluate(() => {
@@ -336,7 +455,7 @@ export async function motionTunerWorkbenchChecks(browser, url, { check, withPage
   await open({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, async (page) => {
     await openControls(page);
     const touch = await touchscreen(page);
-    const heading = await page.getByRole("heading", { name: "Duration, ms" }).filter({ visible: true }).boundingBox();
+    const heading = await page.getByRole("heading", { name: "Pick a feel" }).filter({ visible: true }).boundingBox();
     await touch({ x: heading.x + 20, y: heading.y + 8 }, { x: heading.x + 20, y: heading.y - 100 });
     await page.waitForTimeout(300);
     const after = await scrolled(page);
@@ -447,7 +566,7 @@ export async function motionTunerWorkbenchChecks(browser, url, { check, withPage
     }),
     open({}, async (page) => {
       await slow(page);
-      await button(page, "Pin current").click();
+      await button(page, "Keep this one").click();
       await button(page, "Out expo").click();
       await page.waitForTimeout(3000);
       await card(page).hover();

@@ -6,6 +6,7 @@ import { curveName, describeCurve, describeDuration, toCssEasing } from "./easin
 import styles from "./example.module.css";
 import { EXAMPLES, type Example } from "./examples";
 import type { PreviewPlayer } from "./preview-player";
+import { TabButton } from "./tab-button";
 import type { Bezier, MotionSettings } from "./types";
 
 type ExampleStandProps = {
@@ -28,20 +29,11 @@ export function ExampleStand({ settings, compared, player, reducedMotion, classN
 
   return (
     <section aria-label="In use" className={cn("flex min-w-0 flex-col gap-3 [@container_stage_(height<30rem)]:gap-2", className)}>
-      <div role="group" aria-label="Example" className="grid shrink-0 grid-cols-3 gap-2">
+      <div role="group" aria-label="Example" className="grid shrink-0 grid-cols-3 gap-2 [@container_stage_(width<42rem)_and_(30rem<=height<38rem)]:hidden">
         {EXAMPLES.map((e) => (
-          <button
-            key={e.id}
-            type="button"
-            aria-pressed={e === example}
-            onClick={() => setExample(e)}
-            className={cn(
-              "min-h-11 rounded-lg border px-1 text-sm transition-[color,background-color,border-color,box-shadow] duration-200 ease-out-quart hover:bg-muted active:bg-muted motion-reduce:transition-none",
-              e === example ? "border-signal shadow-[inset_0_0_0_1px_var(--signal)]" : "text-muted-foreground hover:text-foreground active:text-foreground",
-            )}
-          >
+          <TabButton key={e.id} pressed={e === example} onClick={() => setExample(e)}>
             {e.tab}
-          </button>
+          </TabButton>
         ))}
       </div>
       <Copies key={example.id} example={example} settings={settings} compared={compared} player={player} reducedMotion={reducedMotion} />
@@ -50,8 +42,8 @@ export function ExampleStand({ settings, compared, player, reducedMotion, classN
           {describeCurve(settings.curve)} {settings.duration} ms: {describeDuration(settings.duration)}
         </p>
         <p className="text-xs text-muted-foreground">
-          <span className="pointer-coarse:hidden">Point at the card and away, press it, or Tab to it.</span>
-          <span className="hidden pointer-coarse:inline">Tap the card, then tap again.</span> An example only: nothing changes in the real apps.
+          <span className="pointer-coarse:hidden">Point at the card, or press it.</span>
+          <span className="hidden pointer-coarse:inline">Tap the card, then tap again.</span> It&apos;s an example, not a live app.
         </p>
       </div>
     </section>
@@ -126,7 +118,7 @@ function Copies({ example, settings, compared, player, reducedMotion }: CopiesPr
           // Only to look at. On a short stage it is folded away, not display:
           // none: in a container query, that made Chromium cancel its
           // transitions on tall stages too.
-          <div aria-hidden className="[@container_stage_(height<38rem)]:invisible [@container_stage_(height<38rem)]:-mt-2 [@container_stage_(height<38rem)]:h-0 [@container_stage_(height<38rem)]:overflow-hidden">
+          <div aria-hidden className="[@container_stage_(height<38rem)]:invisible [@container_stage_(height<38rem)]:-mt-2 [@container_stage_(height<38rem)]:h-0 [@container_stage_(height<38rem)]:overflow-hidden [@container_stage_(width<42rem)_and_(height<46rem)]:invisible [@container_stage_(width<42rem)_and_(height<46rem)]:-mt-2 [@container_stage_(width<42rem)_and_(height<46rem)]:h-0 [@container_stage_(width<42rem)_and_(height<46rem)]:overflow-hidden">
             <div ref={attachCompared} {...copy(compared)}>
               <span className="annotation text-muted-foreground">{curveName(compared)}, compared</span>
               <Card done={done} />

@@ -1,7 +1,7 @@
 // @ts-check
 // Pure logic: no React, no DOM. Tested in easing.test.mjs.
-import { DEFAULT_SETTINGS, DURATION_RANGE, PRESET_GROUPS, RANDOM_DURATION, RANDOM_Y, X_RANGE, Y_RANGE } from "./data.mjs";
-/** @import { Bezier, MotionSettings, Range } from "./types" */
+import { DEFAULT_SETTINGS, DURATION_RANGE, FEEL_ORDER, PRESET_GROUPS, RANDOM_DURATION, RANDOM_Y, X_RANGE, Y_RANGE } from "./data.mjs";
+/** @import { Bezier, EasingPreset, MotionSettings, Range } from "./types" */
 
 /** @param {number} value @param {Pick<Range, "min" | "max">} range */
 export const clamp = (value, { min, max }) => Math.min(max, Math.max(min, value));
@@ -47,11 +47,23 @@ export const sameCurve = (a, b) => a.every((n, i) => Math.abs(n - b[i]) < 0.0005
 /** @param {Bezier} curve */
 export const toCssEasing = (curve) => `cubic-bezier(${curve.map((n) => Number(n.toFixed(3))).join(", ")})`;
 
-/** @param {Bezier} curve */
-export const findPreset = (curve) => PRESET_GROUPS.flatMap((group) => group.presets).find((preset) => sameCurve(preset.curve, curve));
+const PRESETS = PRESET_GROUPS.flatMap((group) => group.presets);
+
+/** The presets with a plain name, to start from. */
+export const FEELS = FEEL_ORDER.map((id) => /** @type {Required<EasingPreset>} */ (PRESETS.find((preset) => preset.id === id)));
+
+/** What `transition` uses when no easing is given: CSS `ease`. */
+export const BROWSER_DEFAULT = /** @type {EasingPreset} */ (PRESETS.find((preset) => preset.id === "ease")).curve;
 
 /** @param {Bezier} curve */
-export const curveName = (curve) => findPreset(curve)?.label ?? "Custom";
+export const findPreset = (curve) => PRESETS.find((preset) => sameCurve(preset.curve, curve));
+
+/** The plain name with the usual one, so one teaches the other. @param {Bezier} curve */
+export function curveName(curve) {
+  const preset = findPreset(curve);
+  if (!preset) return "Your curve";
+  return preset.feel ? `${preset.feel.name} (${preset.label})` : preset.label;
+}
 
 /** One axis of the curve at t. @param {number} a @param {number} b @param {number} t */
 const bezierAt = (a, b, t) => 3 * a * t * (1 - t) ** 2 + 3 * b * t ** 2 * (1 - t) + t ** 3;
