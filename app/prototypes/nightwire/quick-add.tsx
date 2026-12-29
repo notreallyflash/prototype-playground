@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type FormEvent, type Ref } from "react";
 import { PlusIcon, XIcon } from "lucide-react";
 import { KitButton } from "@/components/nightwire/kit-button";
 import { KitField } from "@/components/nightwire/kit-field";
@@ -10,16 +10,37 @@ import type { Filter } from "@/components/nightwire/types.mjs";
 import { cn } from "@/lib/utils";
 import { parseLine } from "./parse.mjs";
 import type { Choices, Found, Line } from "./parse.mjs";
+import { ADDED_MS } from "./data";
 import { TITLE_MAX, dayInSentence } from "./tasks.mjs";
 
-type QuickAddProps = { today: string; filter: Filter; onAdd: (line: Line) => void };
+export type QuickAddHandle = {
+  /** puts focus in the field, with this line in it if one is given */
+  start: (line?: string) => void;
+};
+
+type QuickAddProps = { ref: Ref<QuickAddHandle>; today: string; filter: Filter; onAdd: (line: Line) => void };
 
 /** One line that becomes a task. What it understood shows underneath, and each part can be switched off. */
-export function QuickAdd({ today, filter, onAdd }: QuickAddProps) {
+export function QuickAdd({ ref, today, filter, onAdd }: QuickAddProps) {
   const [text, setText] = useState("");
   const [choices, setChoices] = useState<Choices>({});
   const [added, setAdded] = useState("");
   const input = useRef<HTMLInputElement>(null);
+
+  useImperativeHandle(ref, () => ({
+    start: (example) => {
+      if (example !== undefined) {
+        setText(example);
+        setChoices({});
+      }
+      input.current?.focus();
+    },
+  }), []);
+  useEffect(() => {
+    if (!added) return;
+    const timer = window.setTimeout(() => setAdded(""), ADDED_MS);
+    return () => window.clearTimeout(timer);
+  }, [added]);
 
   const line = parseLine(text, today, choices, filter);
   const found = text.trim() ? line.found : [];
@@ -35,7 +56,7 @@ export function QuickAdd({ today, filter, onAdd }: QuickAddProps) {
     event.preventDefault();
     if (!line.title) return;
     onAdd(line);
-    setAdded(`Added: ${line.title}`);
+    setAdded(`Added “${line.title}”${line.due ? ` for ${dayInSentence(line.due, today)}` : ", no date"}${line.project ? ` in #${line.project}` : ""}`);
     setText("");
     setChoices({});
   };
@@ -54,7 +75,7 @@ export function QuickAdd({ today, filter, onAdd }: QuickAddProps) {
           maxLength={TITLE_MAX}
           aria-label="New task"
           aria-describedby="nightwire-add-hint"
-          placeholder="Patch the router fri !high #infra"
+          placeholder={filter.day ? `Add a task for ${dayInSentence(filter.day, today)}` : "Patch the router fri !high #infra"}
           autoComplete="off"
           enterKeyHint="done"
         />
@@ -64,6 +85,18 @@ export function QuickAdd({ today, filter, onAdd }: QuickAddProps) {
         </KitButton>
       </div>
       <p id="nightwire-add-hint" className="sr-only">End with a day. Add !high or #project.</p>
+      {/* One line that is always there from sm: up. A phone has no room for the hint, so it opens only to say what was added. */}
+      <div
+        aria-hidden
+        className={cn(
+          "grid text-sm transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none sm:grid-rows-[1fr]",
+          added ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+        )}
+      >
+        <p className={cn("min-h-0 truncate overflow-hidden leading-7", added ? "text-foreground" : "text-muted-foreground")}>
+          {added || "End with a day. Add !high or #project."}
+        </p>
+      </div>
       <p role="status" className="sr-only">
         {found.length > 0 ? found.map((item) => (item.applied ? label(item) : `Suggestion: ${label(item)}`)).join(". ") : text ? "" : added}
       </p>

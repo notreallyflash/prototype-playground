@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { addDays, dayKey, daysBetween, dueLabel, isDay, longDay } from "../../../components/nightwire/dates.mjs";
+import { sanitizeGuide } from "./guide.mjs";
 import { groupTasks, matches, newTaskId, rescheduleDays, sanitizeTasks, untouchedSamples, upsert, weekLoad } from "./tasks.mjs";
 
 const TODAY = "2026-12-24"; // a Thursday
@@ -58,6 +59,11 @@ describe("tasks", () => {
     assert.deepEqual(rescheduleDays(TODAY).map((d) => d.day), [TODAY, "2026-12-25", "2026-12-28"]);
     assert.deepEqual(rescheduleDays("2026-12-27").map((d) => d.day), ["2026-12-27", "2026-12-28"]);
     assert.equal(rescheduleDays("2026-12-28")[2].day, "2027-01-04");
+    assert.deepEqual(rescheduleDays(TODAY, "2026-12-25").map((d) => d.day), [TODAY, "2026-12-28"], "not its own day");
+  });
+  test("a stored guide is cleaned up", () => {
+    assert.deepEqual(sanitizeGuide(null), { tried: [], closed: false });
+    assert.deepEqual(sanitizeGuide({ tried: ["move", "x", "add"], closed: 1 }), { tried: ["add", "move"], closed: false });
   });
   test("only samples still in their own words are cleared", () => {
     const samples = ["1", "2", "3", "4"].map((n) => task({ id: `sample-${n}`, title: n }));
