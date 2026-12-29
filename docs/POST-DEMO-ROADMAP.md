@@ -158,6 +158,170 @@ Demo ──► Phase 1 ──► Phase 2 ──► Phase 3: requested prototype 
 
 One small tidy-up needs no plan: Nightwire and Stockroom hold identical copies of `use-media-query.ts`. Merge them the next time either is changed.
 
+## 6. Proposed backlog: the first three initiatives
+
+These turn phases 1 to 3 into work that can be picked up. Nothing starts before the presentation, and each pull request still needs the owner's approval.
+
+| Order | Initiative | Pull requests | Can start |
+|---|---|---|---|
+| **1** | Affordable, reliable checks | 1 | Sunday 3 January |
+| **2** | Show what can be pressed, and draw diagrams properly | 2 | After 1, or before it if the supervisor raises one of these points |
+| **3** | One prototype for a real HAAC workflow | 1, plus a decision | When a request passes the test below. Start asking on Thursday |
+
+**Why this order.** Initiative 1 is the smallest and makes the other two cheaper and safer. Initiative 2 has the most visible benefit and depends on nothing, so the two can swap. Initiative 3 is the most important, but it needs a person outside the project, so the asking starts first and the building last.
+
+### Initiative 1: affordable, reliable checks
+
+**Problem.** Every change pays for all of Stockroom's checks. In the last successful run its 162 basic checks took about 15 seconds, and its 610 reliability checks took 844. One of the reliability checks also crashed an earlier run of the same code, which stopped everything after it.
+
+**User benefit.** Indirect. Fixes reach people sooner, and limited CI minutes go to changes that need them.
+
+**Affected.** `scripts/check-ui.mjs`, `scripts/lib/stockroom-checks.mjs`, `scripts/lib/stockroom-reliability-checks.mjs`, `.github/workflows/ci.yml`. No application code.
+
+**Dependencies.** The owner's agreement to the rule in phase 1. No new packages. The workflow already fetches the base commit it needs to compare with.
+
+**Complexity: small to medium.** The reliability checks are one call at the end of `stockroomChecks`, so they can be skipped without splitting anything.
+
+| Risk | How to limit it |
+|---|---|
+| A change breaks Stockroom while its long checks are skipped | Skip only on a clear list of safe paths. Anything unknown runs everything |
+| A skipped run looks like a full one | Print what was skipped and why, in the final line |
+| A long gap without a full run | Run everything before each release or demo |
+
+**Sequence**
+1. Fix the crash. `visit()` can return while the page still holds a hidden second copy of the Category menu. The file's `manage()` helper already avoids this by finding the menu by its role. Do the same at line 672 and wherever else a check uses the menu straight after loading.
+2. Add an option to `check:ui` that leaves out the reliability checks. **The default stays everything.**
+3. In CI, compare the changed files with the base and use the option only when every file is on the safe list.
+4. Record the rule in CLAUDE.md and DECISIONS.md.
+
+**Accepted when**
+- `npm run check:ui` with no options still runs every check.
+- A change only to Motion Tuner's folder skips the 610 reliability checks, keeps the 162 basic ones, and says so.
+- A change to Stockroom, `app/api/stockroom/`, `components/`, `lib/`, `proxy.ts`, `app/globals.css`, dependencies or `scripts/` runs everything.
+- If the changed files can't be worked out, everything runs.
+- With the hidden copy forced to stay on the page, the old line fails and the new one passes.
+- Browser checks on an unrelated change take under 7 minutes, against 19 now.
+- The "Checks" job keeps its name, since merging depends on it.
+
+### Initiative 2: show what can be pressed, and draw diagrams properly
+
+**Problem.** Three places hide something useful: Meeting Room's free times look like empty space, Stockroom's three figures don't look like buttons, and the diagrams on every "How it works" page don't join up.
+
+**User benefit.** People find the main action without being told, on a tablet as well as with a mouse. Colleagues can read how a prototype is built.
+
+**Affected**
+
+| App | Files | Change |
+|---|---|---|
+| Meeting Room | `calendar-grid.tsx`; pressed states in `booking-block.tsx`, `my-bookings.tsx`, `mobile-schedule.tsx`, `app-bar.tsx` | Show free times at rest; answer a touch |
+| Stockroom | `overview.tsx` | Make the figures look pressable |
+| All five "How it works" pages | `components/prototype-doc/markdown-view.tsx` | A font for diagrams whose lines and letters are equally wide |
+| Motion Tuner | `metadata.json` | Correct the description |
+
+**Component consistency: agree on behaviour, not on looks.** Every prototype keeps its own style but follows four rules:
+1. Something that can be pressed looks pressable before it is pointed at.
+2. Every hover change has a matching pressed change.
+3. Selected and focused look different from each other.
+4. A label never appears only on hover.
+
+This needs no shared component. Meeting Room breaks rules 1, 2 and 4; Stockroom's figures break rule 1.
+
+**Dependencies.** A look at how Atrium shows free times, since Meeting Room represents it. If Atrium does the same, tell its owner: the finding is useful there too.
+
+**Complexity: small.**
+
+| Risk | How to limit it |
+|---|---|
+| Labels in every free half hour make the calendar busy | Try a quiet plus sign first, with the time on hover, focus and press. Judge it on a full day and an empty one |
+| Meeting Room drifts from Atrium | Record it as a deliberate difference |
+| The diagram font differs between computers | Use a list of system fonts, and check the widths rather than the font's name |
+
+**Sequence**
+1. **Pull request A, Meeting Room:** compare with Atrium, choose the resting look from two options, add the pressed states. With Initiative 1 done, this skips Stockroom's long checks.
+2. **Pull request B, the rest:** diagrams, Stockroom's figures and Motion Tuner's description. It touches shared code and Stockroom, so it runs everything once.
+3. Bring the demo guide up to date: remove the notes about hidden free times and broken diagrams.
+
+**Accepted when**
+- On a 768px-wide touch screen, a person who hasn't seen Meeting Room can point to a free time without help.
+- A free time's resting cue has at least 3:1 contrast, in both themes. Times that are past or taken show no cue.
+- The keyboard still moves between free times, and each keeps its spoken name.
+- In Meeting Room and Stockroom, every control with a hover change has a pressed one.
+- Stockroom's figures show they can be pressed at 375px and 1280px, without using the signal colour.
+- On all five pages, a line-drawing character, an arrow and a letter measure the same width. An automatic check fails if they don't.
+- Thumbnails of changed first screens are new and have been looked at.
+
+### Initiative 3: one prototype for a real HAAC workflow
+
+**Problem.** Trail has five good prototypes and no evidence that one has helped a HAAC team decide anything.
+
+**User benefit.** A colleague can try an answer to their own problem before anyone pays to build it. The supervisor gets a real result to judge Trail by.
+
+**Should this be the Component Observatory instead?**
+
+| Question | HAAC workflow | Component Observatory |
+|---|---|---|
+| Who asked for it? | A named person, or it doesn't start | Nobody outside the project, as far as is recorded |
+| What would it teach us? | Whether Trail helps people decide | Whether components can be displayed, which is already known |
+| Is there enough material? | Yes, once a request exists | Little: 7 shared components, and Meeting Room uses none |
+| How would we know it failed? | The colleague can't use it, or no decision follows | Hard to say |
+| Main weakness | Waits on another person | Easy to start, so tempting |
+
+**Verdict: the HAAC workflow.** The Observatory's one advantage is that it can start at any time, and that isn't a reason to build it.
+
+**Choosing the request.** It must pass all six:
+1. One named person has the problem and will give two 15-minute sessions.
+2. It happens at least weekly.
+3. It fits in two sentences.
+4. It works on invented data, with nothing personal or confidential.
+5. It has one main task that a person can finish in under two minutes.
+6. Someone can act on the answer.
+
+**Questions that find one**
+- "What does your team do every week that takes longer than it should?"
+- "Where do you keep a spreadsheet because no tool fits?"
+- "Which of the five would your team use, and what would stop them?"
+
+The last one matters: a request may turn out to be a change to Meeting Room or Stockroom. That counts, and may be quicker than a new prototype.
+
+**Affected.** A new folder in `app/prototypes/`, or one existing app. Its entry number and thumbnails. An API under `app/api/<slug>/` only if people need to see each other's changes. No shared component changes.
+
+**Dependencies.** A request that passes; the owner's approval; a way for the colleague to try it. Until Trail is hosted, that means sitting at the owner's computer.
+
+**Complexity: medium.** The building is familiar. The uncertainty is in the request.
+
+| Risk | How to limit it |
+|---|---|
+| No request arrives | Ask two more people. After two weeks, stop and report why. Don't build a substitute |
+| The request grows | One main task. Everything else goes on a "not now" list the colleague can see |
+| It needs live systems or personal data | Turn it down, or show it on invented data |
+| People are polite rather than honest | Give a task and watch. Don't ask whether they like it |
+
+**Sequence**
+1. Ask on Thursday, and write the answer down in the person's own words.
+2. Test it against the six points. Choose one.
+3. Agree the question and what a "yes" and a "no" would look like, before any design.
+4. Sketch the one task and show it to the colleague: the first 15 minutes.
+5. Build it with the normal process, and note the time from request to first use.
+6. Watch them do the task: the second 15 minutes.
+7. Write down the decision in its `HOW_IT_WORKS.md`, and tell the supervisor.
+
+**Accepted when**
+- The request, the person's role and the question were written down before building began. A name is used only if they agree.
+- The prototype passes all of Trail's usual checks.
+- The colleague finished the main task without help, or it is recorded where they stopped.
+- The time from request to first use is recorded.
+- A decision is recorded, with its reason: take it further, change it, or stop.
+
+### Left out of the first three
+
+The Gallery's first card, the crash page, wider contrast checks and Nightwire's sample tasks stay in phase 2. Each is worthwhile, but none blocks these three. Take the crash page first if there is spare time, and before anyone outside the project uses Trail alone.
+
+### Decisions needed from the owner
+
+1. Is the rule for skipping Stockroom's long checks acceptable?
+2. May Meeting Room differ from Atrium in how it shows free times?
+3. Who, besides the supervisor, can be asked for a request?
+
 ## How this was checked
 
 - **Read:** the code, checks and documents on `main`.
