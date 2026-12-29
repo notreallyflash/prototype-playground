@@ -13,7 +13,7 @@ A local Next.js app that holds small, self-contained prototypes, built by coding
 | 001 | **Motion Tuner** | A client-only tool with a shared control panel (presets, sliders, Reset, Randomize, saved settings) | [HOW_IT_WORKS](../app/prototypes/motion-tuner/HOW_IT_WORKS.md) |
 | 002 | **Stockroom** | An API-backed operations app: products, movements, stocktakes, conflicts, catalogue, on shared demo data | [HOW_IT_WORKS](../app/prototypes/stockroom/HOW_IT_WORKS.md) |
 | 003 | **Nightwire** | A task manager with its own scoped look, saved in the browser: one-line entry that applies clear dates and offers doubtful ones, late tasks first with quick rescheduling, search, a seven-day load strip, undo | [HOW_IT_WORKS](../app/prototypes/nightwire/HOW_IT_WORKS.md) |
-| 004 | **Nightwire Tuner** | An editor for Nightwire's design system, on its real components: colours, typeface, and each component's shape and size, with undo for whole looks (C-20) | [HOW_IT_WORKS](../app/prototypes/nightwire-tuner/HOW_IT_WORKS.md) |
+| 004 | **Nightwire Tuner** | A visual workbench for Nightwire's real components: select an element, change its shape, text, colours, spacing, border and effects for all of its kind or only that one, with undo, saved looks and CSS export (C-20, C-26) | [HOW_IT_WORKS](../app/prototypes/nightwire-tuner/HOW_IT_WORKS.md) |
 
 All are private. Nothing is public (`/p/…`) and nothing is hosted.
 

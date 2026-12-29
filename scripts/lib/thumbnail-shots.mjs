@@ -26,11 +26,14 @@ const SHOTS = {
       });
     },
   },
-  // Nightwire in another look, beside the controls that made it: on its own it is Nightwire's own picture.
+  // Another look with an element selected, beside its properties: on its own it is Nightwire's own picture.
   "nightwire-tuner": {
     width: 1024,
     async prepare(page) {
-      await page.getByRole("button", { name: "Infrared", exact: true }).filter({ visible: true }).click();
+      const press = (name) => page.getByRole("button", { name, exact: true }).filter({ visible: true }).click();
+      await press("Design system");
+      await press("Infrared");
+      await press("Element");
       await settle(page);
     },
   },

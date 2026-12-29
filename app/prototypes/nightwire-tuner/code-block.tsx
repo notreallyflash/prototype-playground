@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 
-/** The look as a value for DEFAULT_LOOK, for making it Nightwire's default. The text can be selected where the clipboard is unavailable. */
-export function ExportLook({ code }: { code: string }) {
-  // Which text was tried, so the message goes when the look changes.
+/** Code to make a design permanent in Nightwire's kit. The text can be selected where the clipboard is unavailable. */
+export function CodeBlock({ title, code }: { title: string; code: string }) {
+  // Which text was tried, so the message goes when the code changes.
   const [result, setResult] = useState<{ code: string; copied: boolean } | null>(null);
   const current = result?.code === code ? result : null;
 
@@ -21,9 +21,9 @@ export function ExportLook({ code }: { code: string }) {
 
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-sm text-muted-foreground">Code</h2>
-      <pre className="annotation rounded-lg bg-muted px-3 py-2 max-h-48 overflow-y-auto break-words whitespace-pre-wrap select-all">{code}</pre>
-      <Button variant="outline" className="h-11" onClick={copy}>{current?.copied ? "Copied" : "Copy look"}</Button>
+      <h2 className="text-sm text-muted-foreground">{title}</h2>
+      <pre className="annotation max-h-48 overflow-y-auto rounded-lg bg-muted px-3 py-2 break-words whitespace-pre-wrap select-all">{code}</pre>
+      <Button variant="outline" className="h-11" onClick={copy}>{current?.copied ? "Copied" : `Copy ${title.toLowerCase()}`}</Button>
       <p role="status" className="text-sm text-muted-foreground empty:hidden">
         {current && !current.copied ? "Copying isn't available here. Select the text above instead." : ""}
       </p>
