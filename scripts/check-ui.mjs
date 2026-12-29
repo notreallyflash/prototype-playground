@@ -17,10 +17,13 @@ import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { chromium } from "playwright";
 import { ROOT, discover, failOnDiscoveryErrors, parseArgs } from "./lib/prototypes.mjs";
+import { galleryChecks } from "./lib/gallery-checks.mjs";
 import { identityChecks } from "./lib/identity-checks.mjs";
 import { lanChecks } from "./lib/lan-checks.mjs";
+import { motionTunerWorkbenchChecks } from "./lib/motion-tuner-checks.mjs";
 import { nightwireChecks } from "./lib/nightwire-checks.mjs";
 import { nightwireDailyChecks } from "./lib/nightwire-daily-checks.mjs";
+import { nightwireTunerChecks } from "./lib/nightwire-tuner-checks.mjs";
 import { startGatedServer } from "./lib/server.mjs";
 import { stockroomChecks } from "./lib/stockroom-checks.mjs";
 import { typeThroughTransitions } from "./lib/view-transition-checks.mjs";
@@ -267,6 +270,8 @@ async function platformChecks(browser, url, prototypes) {
     check("theme: System choice persists, and only System is pressed", (await pressedName()) === "System");
   });
 
+  await galleryChecks(browser, url, { check, withPage, prototypes });
+
   // Gallery filtering
   await withPage(browser, { viewport: DESKTOP }, async (page, errors) => {
     await page.goto(url, { waitUntil: "networkidle" });
@@ -429,7 +434,9 @@ async function main() {
     await signInChecks(browser, url);
     await identityChecks(browser, url, { check, withPage, slugs });
     if (slugs.includes("motion-tuner")) await motionTunerChecks(browser, url);
+    if (slugs.includes("motion-tuner")) await motionTunerWorkbenchChecks(browser, url, { check, withPage });
     if (slugs.includes("nightwire") && slugs.includes("nightwire-tuner")) await nightwireChecks(browser, url, { check, withPage });
+    if (slugs.includes("nightwire-tuner")) await nightwireTunerChecks(browser, url, { check, withPage });
     if (slugs.includes("nightwire")) await nightwireDailyChecks(browser, url, { check, withPage });
     if (slugs.includes("stockroom")) await stockroomChecks(browser, url, { check, withPage, session });
   } finally {

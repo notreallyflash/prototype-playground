@@ -431,6 +431,27 @@ The theme decision was accepted with a System option; see D-13.
 - **Extended after the fourth review (2026-12-27):** The guard against repeated clicks covers the whole page, not each sheet: a sheet that opens or closes puts other buttons under a pointer that hasn't moved, Sign out among them. It goes by what can be reached at that spot, so an uncovered button counts as new. An answer to one copy of a request says nothing about a later copy, an edit is remembered for the latest version it was sent for, and an answer reports only what no other answer has settled.
 - **Extended after the fifth review (2026-12-28):** While the list slides only its rows are captured, so the rest of the page takes clicks; those that come while the browser takes its pictures are handed on in order; and the guard doesn't mistake a page it can't see for one whose buttons have gone. What an answer says about a change goes by what is known when it comes, not when the request was sent. Close goes back in the browser's history once.
 
+### C-24: The gallery introduces Trail, and thumbnails show what a prototype does
+- **Who:** Claude, 2026-12-28, for the gallery phase the owner asked for. (C-23 is taken by PR #30.)
+- **Context:** The gallery opened with no word on what Trail is, cut descriptions off, left one card alone on a row, and showed Nightwire and Nightwire Tuner with the same picture.
+- **Decision:** An introduction holds the page's `h1`; "Experiments" is the section below it. Cards are framed, two to a row, with full descriptions, and the first one takes a whole row when the number of cards is odd. The filters are mirrored in the address, so Back and reload keep them. Thumbnails are 1280 × 800. A prototype whose first screen doesn't explain it has its own width and preparation in `scripts/lib/thumbnail-shots.mjs`: always the real page, in a state a visitor can reach. Both themes' images are in the page and CSS shows one, so changing theme doesn't flash. The image address carries the file's own date, not `updatedAt`.
+- **Alternatives:** Drawn covers: more striking, but they promise something the prototype isn't. Preparation inside each prototype's folder: self-contained, but it would bump `updatedAt` and reorder the gallery for a change of picture.
+- **Trade-offs:** Each card near the screen loads two images (15 to 45 KB each). Control panel text in the two tuners' thumbnails is too small to read on a phone; it shows that there are controls, not which.
+
+### C-25: Nightwire's week stays beside the list, and takes dropped tasks
+- **Who:** Claude, 2026-12-28, for the Nightwire phase the owner asked for.
+- **Context:** On a desktop Nightwire was a phone column in the middle of the screen, the week only filtered, icon buttons had no visible names, and a first visit explained nothing.
+- **Decision:** From `lg:` up the week and projects sit in a column that stays in view, so a task can be dropped on a day from anywhere in the list. Dragging uses pointer events and is for a mouse only; every open task also has the calendar button, for touch and keyboard. A first visit gets three things to try, ticked off by doing them.
+- **Alternatives:** A column per day: a different app, and unusable on a phone. The browser's drag and drop: Firefox can't start it on a button, and the row is mostly one. A tour of pop-ups: it covers what it explains. Single-letter shortcuts: they clash with speech input unless they can be turned off.
+- **Trade-offs:** Project filters now come before quick add on a phone, so reading and Tab order match at every width. Nightwire Tuner's preview keeps the old order.
+
+### C-26: Nightwire Tuner layers its component styles over the kit
+- **Who:** Claude, 2026-12-29, for the workbench phase the owner asked for.
+- **Context:** The owner wants to select an element and edit its text, colours, spacing, border and effects, shared or for one element. Nightwire's kit has adjustable tokens and one shape, corner and height per component, and Nightwire was to stay as it is.
+- **Decision:** The kit is unchanged. Everything else is a separate saved document in the tuner, by component, variant and element, turned into a style sheet over the kit's real components. Shared shapes still go to the look, so Nightwire follows those; the panel says that the rest stays in the workbench, and exports it as CSS. Colours and border width set for "all" go to the element's variant only. Selecting and using the preview are separate modes.
+- **Alternatives:** Adding the properties to the shared `Look`: Nightwire would follow everything, but it changes a finished prototype's kit, so it is the owner's call. One press that both selects and activates, as before: choosing a checkbox also ticked it.
+- **Trade-offs:** The selectors depend on the kit's markup and the preview's order. A browser check fails if one stops matching or if a shipped value differs from the kit's.
+
 ### C-17: accepted as D-22
 The gallery card naming was accepted by the owner; see D-22.
 

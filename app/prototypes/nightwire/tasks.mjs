@@ -48,15 +48,18 @@ export function groupTasks(tasks, today) {
   return groups;
 }
 
-/** Where a late task can go in one press. On a Sunday, tomorrow is next week. @param {string} today */
-export function rescheduleDays(today) {
+/**
+ * Where a task can go in one press, its own day left out. On a Sunday, tomorrow is next week.
+ * @param {string} today @param {string | null} [due]
+ */
+export function rescheduleDays(today, due = null) {
   const tomorrow = addDays(today, 1);
   const monday = nextMonday(today);
   return [
     { day: today, label: "Today" },
     { day: tomorrow, label: "Tomorrow" },
     ...(monday === tomorrow ? [] : [{ day: monday, label: "Next week" }]),
-  ];
+  ].filter(({ day }) => day !== due);
 }
 
 /** "today", "tomorrow" or "Mon 28 Dec", for use inside a sentence. @param {string} day @param {string} today */

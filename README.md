@@ -2,7 +2,7 @@
 
 A prototype playground: one Next.js app that holds many small, self-contained prototypes and shows them in a private gallery.
 
-![The Trail gallery in dark mode, with two entries: Stockroom and Motion Tuner](docs/readme/gallery-dark.webp)
+![The Trail gallery in dark mode, with an introduction above its entries, Nightwire and Nightwire Tuner first](docs/readme/gallery-dark.webp)
 
 Trail was built to a brief titled "Designers, you need a prototype playground". Its aim is that a new prototype is fast to build, consistent with the others and hard to break, and that it can still be found and shown later. A coding agent builds each prototype as a folder in this repository, following the rules in [CLAUDE.md](CLAUDE.md). Trail finds the folder, adds it to the gallery, and keeps it private unless its owner says otherwise.
 

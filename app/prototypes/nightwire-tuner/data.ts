@@ -63,16 +63,6 @@ export const PRESETS: Preset[] = [
   },
 ];
 
-export const PART_LABELS: Record<PartId, string> = {
-  row: "Task rows",
-  button: "Buttons",
-  field: "Text fields",
-  chip: "Filters",
-  option: "Options",
-  check: "Checkboxes",
-  block: "Week blocks",
-};
-
 export const SHAPE_LABELS: Record<Shape, string> = {
   rectangle: "Rectangle",
   rounded: "Rounded",
@@ -89,7 +79,6 @@ type Control = { key: LookNumber; label: string; format: (value: number) => stri
 
 const degrees = (value: number) => `${value}°`;
 const percent = (value: number) => `${Math.round(value * 100)}%`;
-export const pixels = (value: number) => `${value} px`;
 
 export const GROUPS: { title: string; controls: Control[] }[] = [
   {

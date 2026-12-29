@@ -188,6 +188,17 @@
   filter: drop-shadow(0 0 0.5rem color-mix(in oklch, var(--primary) calc(var(--nw-glow) * 100%), transparent));
 }
 
+/* In the key, a block is the size of its label. */
+.swatch { height: 0.625rem; }
+
+/* A task just added: its outline lights up, then fades. */
+.fresh::before {
+  animation: fresh 1600ms ease-out 1;
+}
+@keyframes fresh {
+  0%, 40% { background: var(--signal); }
+}
+
 /* A completed title breaks up for a moment, then settles. */
 .glitch {
   animation: glitch 360ms steps(1, end) 1;
@@ -200,7 +211,8 @@
   100% { transform: none; clip-path: none; text-shadow: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .glitch { animation: none; }
+  .glitch,
+  .fresh::before { animation: none; }
 }
 
 /*
