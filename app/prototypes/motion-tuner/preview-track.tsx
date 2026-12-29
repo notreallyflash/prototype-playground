@@ -16,7 +16,11 @@ type PreviewTrackProps = {
  */
 export function PreviewTrack({ name, comparedName, player, className }: PreviewTrackProps) {
   return (
-    <div className={cn("rounded-2xl bg-muted py-2 [@container_stage_(height<30rem)]:py-1", className)}>
+    // A press runs it again: a shortcut for the pointer, as Replay is for everyone.
+    <div
+      onClick={() => player.replay()}
+      className={cn("cursor-pointer rounded-2xl bg-muted py-2 transition-colors duration-200 ease-out-quart hover:bg-border/70 active:bg-border motion-reduce:transition-none [@container_stage_(height<30rem)]:py-1", className)}
+    >
       <div className="relative mx-[12%]">
         <Lane name={name} attach={player.attachObject} />
         <div

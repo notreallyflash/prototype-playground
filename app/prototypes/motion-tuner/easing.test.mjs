@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { DEFAULT_SETTINGS, DURATION_RANGE, PRESET_GROUPS, X_RANGE, Y_RANGE } from "./data.mjs";
-import { findPreset, nudgeSize, parseNumber, randomSettings, refine, sanitizeCurve, sanitizeSettings, setCurvePoint, setHandle, snap, toCssEasing } from "./easing.mjs";
+import { describeCurve, describeDuration, findPreset, nudgeSize, parseNumber, progressAt, randomSettings, refine, sanitizeCurve, sanitizeSettings, setCurvePoint, setHandle, snap, toCssEasing } from "./easing.mjs";
 
 const presets = PRESET_GROUPS.flatMap((group) => group.presets);
 
@@ -60,5 +60,29 @@ describe("stored values", () => {
   });
   test("out-of-range values are clamped", () => {
     assert.deepEqual(sanitizeSettings({ duration: 99999, curve: [-1, -9, 2, 9] }), { duration: 3000, curve: [0, -0.5, 1, 1.5] });
+  });
+});
+
+describe("in plain words", () => {
+  const words = (id) => describeCurve(presets.find((preset) => preset.id === id).curve);
+  test("progressAt solves the curve for time", () => {
+    assert.ok(Math.abs(progressAt([0, 0, 1, 1], 0.3) - 0.3) < 1e-6);
+    // CSS `ease` at half its time, a well-known value.
+    assert.ok(Math.abs(progressAt([0.25, 0.1, 0.25, 1], 0.5) - 0.8024) < 0.001);
+  });
+  test("each group of presets is described by its job", () => {
+    assert.equal(words("linear"), "The same speed all the way.");
+    for (const id of ["ease", "ease-out", "out-cubic", "out-quart", "out-expo"]) assert.equal(words(id), "Starts fast, then settles.", id);
+    for (const id of ["ease-in", "in-cubic", "in-quart", "in-expo"]) assert.equal(words(id), "Starts slowly, then rushes off.", id);
+    for (const id of ["ease-in-out", "in-out-sine", "in-out-cubic", "in-out-quart"]) assert.equal(words(id), "Starts gently and stops gently.", id);
+  });
+  test("leaving the ends is said, on the side where it happens", () => {
+    assert.match(words("out-back"), /^Starts fast.* Goes past the end and comes back\.$/);
+    assert.match(words("in-back"), /Pulls back first\.$/);
+    assert.match(words("in-out-back"), /Pulls back first\. Goes past the end/);
+  });
+  test("every duration has advice", () => {
+    for (const ms of [100, 200, 400, 800, 3000]) assert.match(describeDuration(ms), /\.$/);
+    assert.match(describeDuration(200), /pointing/);
   });
 });

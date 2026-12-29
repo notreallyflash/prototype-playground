@@ -63,9 +63,9 @@ export function CurveHandle({ handle, curve, plotRef, onChange }: CurveHandlePro
       onLostPointerCapture={() => (grab.current = null)}
       onKeyDown={onKeyDown}
       style={{ left: `${x * 100}%`, top: `${((Y_RANGE.max - y) / height) * 100}%` }}
-      className="group absolute flex size-11 -translate-1/2 cursor-grab touch-none items-center justify-center rounded-full select-none active:z-10 active:cursor-grabbing"
+      className="group absolute flex size-11 -translate-1/2 cursor-grab touch-none items-center justify-center rounded-full select-none hover:z-10 focus-visible:z-10 active:z-10 active:cursor-grabbing"
     >
-      <span className="annotation flex size-6 items-center justify-center rounded-full border-2 border-primary bg-background transition-[border-color,scale] duration-150 ease-out-quart group-hover:scale-115 group-active:scale-115 group-active:border-signal motion-reduce:transition-none">
+      <span className="annotation flex size-6 items-center justify-center rounded-full border-2 border-primary bg-background transition-[border-color,scale] duration-150 ease-out-quart group-hover:scale-115 group-focus-visible:scale-115 group-focus-visible:border-signal group-active:scale-125 group-active:border-signal motion-reduce:transition-none">
         {handle + 1}
       </span>
     </div>

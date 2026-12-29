@@ -1,0 +1,18 @@
+/* The tuned motion. --motion-duration and --motion-ease are set on .copy. */
+.moves {
+  transition:
+    translate var(--motion-duration) var(--motion-ease),
+    opacity var(--motion-duration) var(--motion-ease);
+}
+
+/* Back to the start of a run, in one step. */
+.copy[data-jump] .moves {
+  transition: none;
+}
+
+/* Pointing and pressing change at once. Play is asked for, so it still moves. */
+@media (prefers-reduced-motion: reduce) {
+  .copy:not([data-played]) .moves {
+    transition: none;
+  }
+}

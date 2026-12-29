@@ -53,6 +53,43 @@ export const findPreset = (curve) => PRESET_GROUPS.flatMap((group) => group.pres
 /** @param {Bezier} curve */
 export const curveName = (curve) => findPreset(curve)?.label ?? "Custom";
 
+/** One axis of the curve at t. @param {number} a @param {number} b @param {number} t */
+const bezierAt = (a, b, t) => 3 * a * t * (1 - t) ** 2 + 3 * b * t ** 2 * (1 - t) + t ** 3;
+
+/** How far along the motion is once this share of its time has passed. @param {Bezier} curve @param {number} time */
+export function progressAt([x1, y1, x2, y2], time) {
+  let [low, high] = [0, 1];
+  for (let i = 0; i < 30; i++) {
+    const t = (low + high) / 2;
+    if (bezierAt(x1, x2, t) < time) low = t;
+    else high = t;
+  }
+  return bezierAt(y1, y2, (low + high) / 2);
+}
+
+/** What a curve feels like, for someone who doesn't read curves. @param {Bezier} curve */
+export function describeCurve(curve) {
+  const way = Array.from({ length: 101 }, (_, i) => progressAt(curve, i / 100));
+  const [early, half, late] = [way[25], way[50], way[75]];
+  const even = Math.abs(early - 0.25) < 0.04 && Math.abs(half - 0.5) < 0.04 && Math.abs(late - 0.75) < 0.04;
+  const speed = even
+    ? "The same speed all the way."
+    : early > 0.3 && late > 0.8
+      ? "Starts fast, then settles."
+      : early < 0.2 && late < 0.7
+        ? "Starts slowly, then rushes off."
+        : early < 0.2 && late > 0.8
+          ? "Starts gently and stops gently."
+          : "Changes speed along the way.";
+  const back = Math.min(...way) < -0.005 ? " Pulls back first." : "";
+  const past = Math.max(...way) > 1.005 ? " Goes past the end and comes back." : "";
+  return speed + back + past;
+}
+
+/** @param {number} ms */
+export const describeDuration = (ms) =>
+  ms < 120 ? "so quick it can be missed." : ms <= 300 ? "quick, a good fit for pointing and pressing." : ms <= 500 ? "steady, a good fit for panels and cards." : ms <= 1000 ? "slow for everyday use, but easy to study." : "very slow, for studying the curve.";
+
 /** @param {() => number} random @returns {MotionSettings} */
 export function randomSettings(random = Math.random) {
   /** @param {Pick<Range, "min" | "max">} range */

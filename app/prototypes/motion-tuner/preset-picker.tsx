@@ -25,10 +25,10 @@ export function PresetPicker({ curve, onPick }: PresetPickerProps) {
                   aria-pressed={active}
                   onClick={() => onPick(preset.curve)}
                   className={cn(
-                    "flex min-h-11 flex-col items-center gap-1.5 rounded-lg border px-1 pt-3 pb-2 text-xs transition-colors",
+                    "flex min-h-11 flex-col items-center gap-1.5 rounded-lg border px-1 pt-3 pb-2 text-xs transition-[color,background-color,border-color,box-shadow] duration-200 ease-out-quart hover:bg-muted active:bg-muted motion-reduce:transition-none",
                     active
                       ? "border-signal text-foreground shadow-[inset_0_0_0_1px_var(--signal)]"
-                      : "border-border text-muted-foreground hover:bg-muted hover:text-foreground active:bg-muted active:text-foreground",
+                      : "border-border text-muted-foreground hover:text-foreground active:text-foreground",
                   )}
                 >
                   <svg aria-hidden viewBox="0 0 1 1" className="size-6 overflow-visible fill-none stroke-current">
