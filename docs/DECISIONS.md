@@ -452,6 +452,13 @@ The theme decision was accepted with a System option; see D-13.
 - **Alternatives:** Adding the properties to the shared `Look`: Nightwire would follow everything, but it changes a finished prototype's kit, so it is the owner's call. One press that both selects and activates, as before: choosing a checkbox also ticked it.
 - **Trade-offs:** The selectors depend on the kit's markup and the preview's order. A browser check fails if one stops matching or if a shipped value differs from the kit's.
 
+### C-27: The way back to the gallery stays in view
+- **Who:** Claude, 2026-12-29, for the navigation change the owner asked for.
+- **Context:** Every prototype page had a link to the gallery, but it said "Experiments", was only an arrow on a phone, and scrolled away with the header in Nightwire and Stockroom. The documentation pages had no link to the gallery at all.
+- **Decision:** The shared header stays at the top of prototype and documentation pages, and begins with "← Gallery", its word included on a phone, as an exception to icon-only buttons: an arrow alone doesn't say where it goes. The header's height is `--trail-header`, 0 where there is no header, so other sticky parts start below it and focus scrolls clear of it.
+- **Alternatives:** A layout file for all prototypes: each prototype already places the header itself, so its height is counted, and the public page leaves it out. A floating button: it covers controls. A menu of all prototypes: the gallery already is one.
+- **Trade-offs:** 64px of a phone's screen stays taken while Nightwire, Stockroom or a document scrolls. An open sheet still covers the header, so it has to be closed first; that protects unsaved input.
+
 ### C-17: accepted as D-22
 The gallery card naming was accepted by the owner; see D-22.
 

@@ -1,0 +1,112 @@
+// The way back to the gallery, from every prototype and its documentation, wherever the page is scrolled. Called by check-ui.mjs.
+
+const SIZES = [
+  ["narrow", { width: 320, height: 640 }],
+  ["mobile", { width: 375, height: 740 }],
+  ["landscape", { width: 740, height: 375 }],
+  ["desktop", { width: 1280, height: 800 }],
+];
+
+const galleryLink = (page) => page.getByRole("navigation", { name: "Trail" }).getByRole("link", { name: "Gallery" });
+
+/** Whether the link is on the screen with its word showing, and is what a press there would reach. */
+const reach = (page) =>
+  galleryLink(page).evaluate((link) => {
+    const box = link.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents([...link.querySelectorAll("span")][0].firstChild);
+    const word = range.getBoundingClientRect();
+    return {
+      text: range.toString(),
+      onScreen: box.top >= 0 && box.left >= 0 && box.bottom <= innerHeight && box.right <= innerWidth,
+      onTop: link.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)),
+      large: box.width >= 44 && box.height >= 44,
+      wordShows: word.width > 20 && word.left >= box.left && word.right <= box.right && word.top >= box.top && word.bottom <= box.bottom,
+      scrolled: Math.round(scrollY),
+    };
+  });
+const ok = (r) => r.text === "Gallery" && r.onScreen && r.onTop && r.large && r.wordShows;
+
+const toTheEnd = (page) => page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+
+/** @param {{ check: Function, withPage: Function, slugs: string[] }} tools */
+export async function galleryLinkChecks(browser, url, { check, withPage, slugs }) {
+  const paths = slugs.flatMap((slug) => [`/prototypes/${slug}`, `/how-it-works/${slug}`]);
+
+  await Promise.all(SIZES.map(([size, viewport]) =>
+    withPage(browser, { viewport, hasTouch: size !== "desktop" }, async (page, errors) => {
+      for (const path of paths) {
+        await page.goto(`${url}${path}`, { waitUntil: "networkidle" });
+        const top = await reach(page);
+        await toTheEnd(page);
+        const end = await reach(page);
+        // The title beside it is whole from 375px up.
+        const fits = await page.evaluate(() => {
+          const title = document.querySelector("[data-trail-header] nav .truncate");
+          return document.documentElement.scrollWidth <= innerWidth && (innerWidth < 375 || title.scrollWidth <= title.clientWidth);
+        });
+        check(`gallery link ${size}: ${path} shows "Gallery" at the top and at the end of the page`, ok(top) && ok(end) && fits, JSON.stringify({ top, end, fits }));
+        const link = galleryLink(page);
+        if (size === "desktop") await link.click();
+        else await link.tap();
+        await page.waitForURL(`${url}/`);
+        await page.locator("main li a").first().waitFor();
+        const at = await page.evaluate(() => ({ cards: document.querySelectorAll("main li a").length, scrolled: scrollY }));
+        check(`gallery link ${size}: one press on ${path} opens the gallery, from its top`, at.cards >= slugs.length && at.scrolled === 0, JSON.stringify(at));
+      }
+      check(`gallery link ${size}: no console errors`, errors.length === 0, errors.join(" | "));
+    }),
+  ));
+
+  // Going back up a long page with the keyboard, nothing that gets focus is under the header.
+  const scrolling = ["nightwire", "stockroom"].filter((slug) => slugs.includes(slug));
+  await Promise.all(scrolling.map((slug) =>
+    withPage(browser, { viewport: { width: 375, height: 740 }, reducedMotion: "reduce" }, async (page) => {
+      await page.goto(`${url}/prototypes/${slug}`, { waitUntil: "networkidle" });
+      await toTheEnd(page);
+      await page.locator("main").getByRole("button").last().focus();
+      const covered = [];
+      let scrolled = 0;
+      let stops = 0;
+      for (; stops < 60; stops++) {
+        await page.keyboard.press("Shift+Tab");
+        const at = await page.evaluate(() => {
+          const el = document.activeElement;
+          const header = document.querySelector("[data-trail-header]");
+          return { name: (el.getAttribute("aria-label") || el.textContent || el.tagName).trim().slice(0, 30), top: el.getBoundingClientRect().top - header.getBoundingClientRect().bottom, inHeader: header.contains(el), scrollY };
+        });
+        if (at.inHeader) break;
+        if (at.scrollY > 0) scrolled++;
+        if (at.top < 0) covered.push(at);
+      }
+      check(`gallery link: ${slug}, Shift+Tab from the end keeps the focused control clear of the header`, stops > 5 && scrolled > 5 && covered.length === 0, JSON.stringify({ stops, scrolled, covered }));
+    }),
+  ));
+
+  if (!slugs.includes("nightwire")) return;
+  // Nightwire's week stays in view beside the list, below the header.
+  await withPage(browser, { viewport: { width: 1280, height: 800 } }, async (page) => {
+    await page.goto(`${url}/prototypes/nightwire`, { waitUntil: "networkidle" });
+    // Not to the very end, where the end of the board pushes any sticky column up.
+    await page.evaluate(() => window.scrollTo({ top: 300, behavior: "instant" }));
+    const at = await page.evaluate(() => {
+      const header = document.querySelector("[data-trail-header]").getBoundingClientRect();
+      const h1 = document.querySelector("h1").getBoundingClientRect();
+      return { header: header.bottom, h1: h1.top, scrollY };
+    });
+    check("gallery link: nightwire's week column sticks below the header", at.scrollY === 300 && at.header === 64 && at.h1 >= at.header, JSON.stringify(at));
+
+    // Rows slide in a view transition: the header is a layer of its own, above them.
+    const layers = await page.evaluate(async () => {
+      const original = document.startViewTransition.bind(document);
+      let transition;
+      document.startViewTransition = (update) => (transition = original(update));
+      [...document.querySelectorAll("main [role=checkbox], main button[aria-label^='Mark']")].at(-1)?.click();
+      if (!transition) return null;
+      await transition.ready;
+      const names = document.getAnimations().map((a) => a.effect?.pseudoElement ?? "").filter((p) => p.startsWith("::view-transition"));
+      return names.some((n) => n.includes("(trail-header)"));
+    });
+    check("gallery link: nightwire's sliding rows pass under the header", layers === true, String(layers));
+  });
+}

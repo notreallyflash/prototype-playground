@@ -98,7 +98,7 @@ async function capture(browser, baseUrl, slug, cookie) {
     const page = await context.newPage();
     const res = await page.goto(`${baseUrl}/prototypes/${slug}`, { waitUntil: "networkidle" });
     if (!res || !res.ok()) throw new Error(`${slug}: HTTP ${res?.status()}`);
-    await page.addStyleTag({ content: "[data-thumbnail-hide]{display:none!important}" });
+    await page.addStyleTag({ content: "[data-thumbnail-hide]{display:none!important}:root{--trail-header:0px!important}" });
     await page.waitForTimeout(SETTLE_MS);
     await page
       // Anywhere, hidden too: streamed content waits in a hidden div outside <main> before it is moved in.

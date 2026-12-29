@@ -290,7 +290,7 @@ export async function identityChecks(browser, url, { check, withPage, slugs = []
     const html = await page.content();
     check(
       "identity: a public 404 shows no gallery navigation and no number",
-      res?.status() === 404 && !/Experiments|№|data-entry-number/.test(html),
+      res?.status() === 404 && !/all experiments|№|data-entry-number/.test(html),
       String(res?.status()),
     );
   });

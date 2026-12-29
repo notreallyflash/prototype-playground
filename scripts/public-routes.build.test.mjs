@@ -69,7 +69,9 @@ describe("production builds", { concurrency: true }, () => {
       await t.test("public pages work without Trail's header; the gallery lists everything", async () => {
         const page = await get("/p/pub-one");
         assert.equal(page.status, 200);
-        assert.doesNotMatch(page.text, /Experiments/);
+        // The header's link back to the gallery, which the private page has.
+        assert.doesNotMatch(page.text, /all experiments/);
+        assert.match((await get("/prototypes/pub-one", {}, { signedIn: true })).text, /all experiments/);
         const gallery = await get("/", {}, { signedIn: true });
         for (const slug of ["pub-one", "pub-two", "priv-one", "priv-two"]) {
           assert.match(gallery.text, new RegExp(`/prototypes/${slug}`));
