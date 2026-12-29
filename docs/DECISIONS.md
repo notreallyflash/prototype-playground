@@ -459,6 +459,13 @@ The theme decision was accepted with a System option; see D-13.
 - **Alternatives:** A layout file for all prototypes: each prototype already places the header itself, so its height is counted, and the public page leaves it out. A floating button: it covers controls. A menu of all prototypes: the gallery already is one.
 - **Trade-offs:** 64px of a phone's screen stays taken while Nightwire, Stockroom or a document scrolls. An open sheet still covers the header, so it has to be closed first; that protects unsaved input.
 
+### C-28: Meeting Room runs Atrium's screens on demo data, without its server
+- **Who:** Claude, 2026-12-29, for the integration the owner asked for.
+- **Context:** Atrium, the meeting room booking app, is a separate Vite app with a FastAPI and PostgreSQL backend in production. It had to be usable from inside Trail, without launching or linking to it, and without touching it.
+- **Decision:** Its schedule, booking form, dialogs, phone layout and My Bookings are ported into the prototype's folder, with its colours as scoped tokens. Its server's availability and booking rules are written again as pure functions over an invented week, and changes are kept in the browser. React Query, React Router and the API client are left out, so there is no new dependency.
+- **Alternatives:** A link or an iframe: a second app to launch and sign in to, and the owner ruled it out. Calling Atrium's API: demo bookings would reach real calendars and inboxes, and Trail would need its credentials. An API in Trail, as Stockroom has: nothing here needs a server.
+- **Trade-offs:** It is a copy: later changes to Atrium don't arrive by themselves. Rows are 46px instead of 32px, so a half hour is a 44px target. Atrium's sign-in, Admin area, Google Calendar and email are not shown.
+
 ### C-17: accepted as D-22
 The gallery card naming was accepted by the owner; see D-22.
 

@@ -402,3 +402,4 @@ Add these only when a prototype needs them, installed at the repo root:
 - A listener that sends a click on hears that click too. Stockroom's handed on the next one from inside the first, so they ran in the wrong order. Ignore events with `isTrusted` false there.
 - A job that hits its time limit reads "cancelled", not "failed". Look at how long the steps took, and read the log: a check may have failed as well.
 - When every mutant is caught, check that the unchanged code passes too. A failing control makes every mutant look caught.
+- Next turns certain file names anywhere under `app/` into routes: a component in a prototype called `icon.tsx` became a favicon route and failed the build, though types, lint and `next dev` were fine. The same goes for `apple-icon`, `opengraph-image`, `twitter-image`, `sitemap`, `robots`, `manifest`, `loading`, `error`, `template`, `layout` and `route`. Name the component something else (`icons.tsx`).
