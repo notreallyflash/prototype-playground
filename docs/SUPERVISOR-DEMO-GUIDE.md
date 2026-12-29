@@ -2,22 +2,32 @@
 
 **Draft for Thursday 31 December 2026.** Written against `main` at `cd75da1`. The main steps below were rehearsed on that code in Chromium at 1280 × 800, dark theme, with the browser's clock set to Thursday 10:10 Kuwait time.
 
+**This guide covers what to show and say.** Starting, checking and recovering Trail is in `DEMO-OPERATIONS.md`: `C:\Users\HP\Projects\Trail\worktrees\demo-operations\docs\DEMO-OPERATIONS.md`. Keep it open on the day.
+
 **The one sentence to land:** Trail turns an idea into something people can use and judge, in one private place, before anyone commits to building it for real.
 
 ## Before you start
 
-Allow ten minutes, on the computer and browser you will present with.
+Allow ten minutes, on the computer and browser you will present with. Do the power, sleep and update steps in `DEMO-OPERATIONS.md` first.
 
-1. **Open `http://localhost:3000` exactly.** Not `127.0.0.1`: Trail accepts changes only from its configured address, so Stockroom would refuse them. Sign in before the supervisor joins.
-2. **Start clean:**
-   - Stockroom: **Reset demo data**. It should say **10 need attention**.
-   - Meeting Room: **Reset demo**, if it shows. It appears only after a change.
+1. **Check whether Trail is already running** before starting anything. The server can run in the background with no window, so not seeing one doesn't mean it has stopped. In PowerShell, this changes nothing:
+
+   ```powershell
+   Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue
+   ```
+
+   - **It prints a line:** port 3000 is in use, almost always by Trail. Don't start another server; go to step 2.
+   - **It prints nothing:** Trail isn't running. Start it as `DEMO-OPERATIONS.md` describes.
+2. **Open `http://localhost:3000` exactly.** Not `127.0.0.1`: Trail accepts changes only from its configured address, so Stockroom would refuse them. Sign in before the supervisor joins.
+3. **Start clean:**
+   - Stockroom: **Reset demo data**, then **Reset**, on the morning itself so that its dates are current. It should say **10 need attention**.
+   - Meeting Room: **Reset demo**, then confirm. It appears only after a change.
    - Nightwire Tuner: **Reset**. This also returns Nightwire to its own look.
    - Motion Tuner: **Reset**. This also clears the compared curve.
    - Nightwire: delete any task left over from rehearsing. It has no reset button.
-3. **Set the theme to dark**, browser zoom to 100% and the window to at least 1280px wide.
-4. **Check that reduced motion is off** in Windows (Settings > Accessibility > Visual effects > Animation effects on). Otherwise Motion Tuner's cards change instantly, by design.
-5. **Don't restart the server afterwards.** Stockroom's data lives in its memory.
+4. **Set the theme to dark**, browser zoom to 100% and the window to at least 1280px wide.
+5. **Check that reduced motion is off** in Windows (Settings > Accessibility > Visual effects > Animation effects on). Otherwise Motion Tuner's cards change instantly, by design.
+6. **Don't restart the server afterwards.** Stockroom's data lives in its memory.
 
 **Time of day matters for Meeting Room.** On Thursday, the room called Meeting Room is free from 12:30 to 15:00 and from 16:00 to 18:00.
 - Morning or midday: book **13:00**.
@@ -47,16 +57,16 @@ The order tells one story: two apps for everyday work, one app with its own char
 
 - **Problem:** finding a free room and knowing it is really yours.
 - **Most impressive feature:** the schedule won't let you make a bad booking. Taken and past times aren't offered, and an end time never runs into the next meeting.
-- **Let the supervisor:** pick the slot and type the meeting's title.
+- **Let the supervisor:** pick the time and type the meeting's title. Tell them to move over the empty space first, or it won't look like something to press.
 
 **Sequence**
 1. Point out the status under each room's name, such as "Free until 11:00", and the line showing the time now.
-2. Press the free slot in the **Meeting Room** column.
+2. In the **Meeting Room** column, move the pointer over the free time you chose above. Free times look like empty space until you do; then a plus sign and the time appear, such as **+ 13:00**. Press it.
 3. Type a title. Enter **11** attendees and press **Book room**: it explains that the room holds at most 10.
 4. Change it to **6** and press **Book room**, then **Done**. The booking is on the schedule.
 5. Open **My Bookings** to show it there too. Mention that cancelling takes two steps.
 
-**Be open about:** the screens come from Atrium, the company's booking app, but run here on invented data. Nothing reaches Atrium, a calendar or email. Bookings are kept in this browser only. Atrium's admin area isn't included.
+**Be open about:** the screens come from Atrium, the company's booking app, but run here on invented data: the same made-up week of meetings and people repeats around today, and you book as an invented person, Layla Haddad. Nothing reaches Atrium, a calendar or email. Bookings are kept in this browser only, so nobody else sees them. Atrium's admin area isn't included.
 
 ## 2. Stockroom
 
@@ -107,18 +117,18 @@ The order tells one story: two apps for everyday work, one app with its own char
 ## 5. Motion Tuner
 
 - **Problem:** "make it feel smoother" is hard to discuss when nobody can see the options side by side.
-- **Most impressive feature:** two movements compared live on a familiar booking card, with a sentence saying what each feels like.
+- **Most impressive feature:** two movements compared live on a familiar booking card. Before you compare, a sentence beside the card says in plain words what the chosen movement feels like.
 - **Let the supervisor:** point at the card, move away, and say which version they prefer.
 
 **Sequence**
-1. Point at the room card, then away. It opens and closes on the chosen movement. Leave halfway to show it turning back smoothly.
-2. Press **Pin current**, then **Linear**. Point at the top card: both cards move, one mechanical, one that settles.
-3. Set the duration to **200**, then **1500**: the same movement, quick and slow.
-4. Press **Copy**. This is what a developer pastes in.
+1. Point at the room card, then away. It opens and closes on the chosen movement. Leave halfway to show it turning back smoothly. Read out the sentence: "Starts fast, then settles."
+2. Press **Pin current**, then **Linear**. Point at the top card: both cards move, the top one mechanical, the lower one settling. The sentence may disappear here to make room.
+3. Set the duration to **1500**, then **200**: both cards, slow and then quick.
+4. Press **Swap**, so that the movement that settles is the current one. Then press **Copy**: this is the CSS a developer pastes in.
 
 **Avoid** starting with the graph or the numbers. The card explains them.
 
-**Be open about:** the room, stock and task cards are stand-ins. Motion Tuner changes nothing in the other prototypes; its result is copied by hand.
+**Be open about:** the room, stock and task cards are stand-ins with fixed, invented content. Pressing one books, receives or completes nothing, and it goes back once you leave. They aren't the real Meeting Room, Stockroom or Nightwire. Motion Tuner changes nothing in those; its result is copied by hand. Its settings are kept in this browser only.
 
 ## Closing: how Trail connects them
 
@@ -146,6 +156,8 @@ Say "connected" only for what is: the prototypes share a home, a standard and a 
 
 ## If something goes wrong
 
+**If Trail stops responding or a page won't load, go to "If Trail becomes unavailable" in `DEMO-OPERATIONS.md`** and work down its list. The table below covers only what can surprise you while Trail is running.
+
 | What you see | What to do |
 |---|---|
 | Stockroom refuses a change | Check the address is `http://localhost:3000`, then sign in there |
@@ -153,4 +165,5 @@ Say "connected" only for what is: the prototypes share a home, a standard and a 
 | Nightwire has odd colours or shapes | Nightwire Tuner, then **Reset** |
 | Stockroom's numbers don't match this guide | **Reset demo data** |
 | Motion Tuner's card jumps instead of moving | Reduced motion is on in Windows. **Play** still animates |
-| The page doesn't load | Check that the server's window is still open. Restarting it resets Stockroom |
+| Meeting Room's free times look empty | Move the pointer over them, or press **Book a room** |
+| The page doesn't load | Reload, and check the address. Then follow `DEMO-OPERATIONS.md`. A missing window doesn't mean the server has stopped, so check port 3000 before starting another. A restart resets Stockroom |
