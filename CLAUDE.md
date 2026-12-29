@@ -59,12 +59,14 @@ components/gallery/           gallery UI
 components/nightwire/         Nightwire's theme and components, shared with Nightwire Tuner
 components/prototype-doc/     the HOW_IT_WORKS.md page and its Markdown elements
 components/theme-selector.tsx Light / Dark / System
+components/sign-out-watch.tsx on every page: forgets unsaved input once someone has signed out
 lib/prototype-discovery.mjs   THE discovery rules + thumbnail names, shared by app and scripts
 lib/public-routes.mjs         the rules for generated public routes
 lib/prototype-props.ts        props every prototype.tsx takes
 lib/metadata.mjs              the metadata rules, shared by app and scripts
 lib/markdown.mjs              the small Markdown reader for HOW_IT_WORKS.md (no dependency)
 lib/prototypes.ts             app-side wrapper: getPrototypes() (signed in) / requirePublicPrototype()
+lib/unsaved.ts                unsaved input kept in a tab (`trail:<slug>:draft:…`), forgotten after any sign-out
 lib/access/                   the gate: sessions, passwords, rate limit, allowlist, requireAccess()
 proxy.ts                      the gate's first layer: deny by default, every request
 thumbnails/                   <slug>-light.webp, <slug>-dark.webp (outside public/: served by a route)
@@ -365,4 +367,38 @@ Add these only when a prototype needs them, installed at the repo root:
 - Two new prototypes on one branch each lack a number until finished. A command that refuses to number one while another is unnumbered deadlocks; `npm run finish` numbers its own and reports the other.
 - `clip-path` on a control also clips its focus outline. Draw the shape on a layer behind the content instead (`.part` in `components/nightwire/theme.module.css`), and give a sloping outline more inset than a straight one, or it looks too thin.
 - A check that expects one gallery card for a search breaks when a new prototype also matches ("tune" found Motion Tuner and Nightwire Tuner). Check which card was found, by its address, not how many.
+- Clearing data on sign-out from the button's own script misses tabs that aren't listening and presses made before scripts load. Let the server's answer say it happened (a cookie with a new id), and compare it before every read, not only in an event listener.
+- Refusing a request doesn't stop another copy of it that is still on its way. Remember the refused id, or the copy succeeds as soon as whatever blocked it changes.
 - Changing a pull request's base doesn't rerun CI: the workflow starts on new commits only. After a stacked PR is pointed at `main`, its green check is from before; push a commit, or close and reopen the PR, and wait for the new run.
+- An idempotency key must belong to what the user means to do, not to one version of a form. Stockroom made a new id on every edit, so a retry after a lost answer, with a note added, recorded the delivery twice. Keep the id until an answer settles it, and have the server refuse the same id with different content.
+- `ticket` or `live` guards are needed on every load of the same state, refreshes included. Stockroom guarded the first load of a product but not the reload after a save, which then replaced the next product.
+- When a focused element is removed inside a Base UI dialog, the dialog moves focus to itself a moment later, over a `focus()` made in the new element's mount effect. Focus something that stays mounted before the element goes.
+- A check that a toast covers no button must first put the button where the toast was. Stockroom's passed on the broken build until Record was scrolled to the sheet's bottom edge. Run a new regression check against the old build too.
+- Keeping an idempotency key until it is settled isn't enough: tie it to what was sent, not to the form. Stockroom's Clear kept the old id, so a genuine second delivery of the same size went out under it, was answered as a repeat, and the page said "Received" while the stock didn't move. The check that asserted the toast passed. Assert the figure on the server, and treat a replayed answer as its own case.
+- An answer may only touch the draft that asked. "Is the form still mounted?" isn't that question: after Cancel and Edit it is a different draft in the same form. Mark the draft with a token per attempt and compare it when the answer comes, before writing, closing or focusing.
+- A held request in a check must be answered by the server before the check goes on. `hold` signalled when the request reached the browser's route, so a reset overtook it and the check tested a refusal instead of a late success.
+- A version sent for optimistic locking must be the one the user was looking at when they decided, stored with their input. Stockroom sent the version shown at the time of sending, so after a reload a count silently undid someone else's shipment, and the server's check never fired.
+- Decide what an answer settles by an allowlist of the server's own codes, not by its status. A 409 or 404 page from something in between, or a 200 cut off part-way, says nothing about whether the change was saved.
+- Pressing a button isn't its outcome. Stockroom dropped its record of a delivery on its way when Sign out was pressed; the sign-out failed, and the page then called the delivery "not recorded". Act on the evidence (here, the new id in the cookie).
+- Moving focus to a button that repeats an action makes a second Enter repeat it. Focus the message instead, and check by pressing Enter several times.
+- Fix a class of defect, not the form it was found in. The repeated-Enter fix above went into two forms; the product review and the categories had the same fault, and the next review found them. Search for every place that moves focus to a button or a filled-in form.
+- Closing a message must reset only what it is about. Stockroom's "Done" emptied the form with the default form, so the movement type went back to Received and the next count was added to the stock.
+- News that only the user can settle needs a place of its own. "Not recorded" shared one field with validation errors, so the next stray Enter replaced it.
+- Compare values as they are saved, with the server's own tidying shared, never as typed: "2.5" and "2.50", or two spaces and one, looked like someone else's change.
+- `getByLabel` also finds the hidden copy of a control that Next streams on a cold server; `getByRole` skips hidden ones.
+- Playwright's `waitForLoadState("networkidle")` returns at once if the page has been idle before. Count the requests under way instead.
+- Playwright's `dblclick()` sends both clicks at once, before the page can change. A person's second click comes 100–300 ms later, on whatever has moved under the pointer by then: click twice at the same coordinates with a pause, at several widths, as a button lands under the pointer at some widths only.
+- When an answer settles several requests at once, say what became of each, on every branch. Stockroom told the user about the entries that were never saved only when the new one succeeded, not when it was refused because one of them had been.
+- "The version is older, so it can't be applied" has to be checked per request, not per form: a request sent again automatically carries the newer version.
+- A guard against accidental presses must let the same button be pressed again: "Record", "Saving…" and "Record" are one button.
+- Time a press by the event's `timeStamp`, not by the clock when it is handled: a busy page handles a quick second click late, and it then looked deliberate.
+- React can turn one button into another in place ("Review" became "Replace with mine", the same element). "The same button" means the same element with the same label.
+- A mutant that survives may mean a blind check, not a missing one. Stockroom's held-Enter check watched for a new `<li>`, but React keeps the `<li>` and adds only the form inside it.
+- A guard inside a dialog doesn't cover the moment it opens or closes. The second click of a double click on a row pressed Record in the sheet that opened over it, and one on Close pressed Sign out behind it. Guard the page, and go by what is reachable at the spot.
+- Checks that all run with reduced motion never see what motion breaks. During a view transition the browser captures the whole page and takes every click, and `elementFromPoint` answers `<html>`: Stockroom's press guard then took every filter for new. Run anything about pressing with motion on and off, and keep the root out of the transition (`view-transition-name: none`).
+- `history.back()` takes effect later. Called again before it lands, it goes back twice and leaves the page.
+- Playwright's `mouse.click` with `clickCount: 2` sends two clicks. For the second half of a double click, use `mouse.down` and `mouse.up` with the count.
+- A real press lasts about 80 ms, so the page can change between its start and its end, and its click then goes to neither button. Checks that send both at once miss it. Playwright's own mouse waits for the next frame: send raw input through CDP to press while the page isn't drawing.
+- A listener that sends a click on hears that click too. Stockroom's handed on the next one from inside the first, so they ran in the wrong order. Ignore events with `isTrusted` false there.
+- A job that hits its time limit reads "cancelled", not "failed". Look at how long the steps took, and read the log: a check may have failed as well.
+- When every mutant is caught, check that the unchanged code passes too. A failing control makes every mutant look caught.

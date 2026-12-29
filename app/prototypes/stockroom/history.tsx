@@ -32,7 +32,7 @@ function Row({ movement, unit, isNew }: { movement: Movement; unit: Unit; isNew:
             <span className="text-sm">
               {label} <span className="text-muted-foreground">· {REASON_LABELS[movement.reason]}</span>
             </span>
-            <span className="annotation text-muted-foreground">
+            <span className="annotation text-muted-foreground [overflow-wrap:anywhere]">
               {formatDayTime(movement.at)}
               {movement.note ? ` · ${movement.note}` : ""}
             </span>

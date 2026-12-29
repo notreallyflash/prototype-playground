@@ -1,6 +1,7 @@
 import "server-only";
 
 import { NextResponse, type NextRequest } from "next/server";
+import { SIGN_OUT_COOKIE } from "@/lib/unsaved";
 import { clientKey, SignInLimiter } from "./rate-limit.mjs";
 import {
   gateEnabled,
@@ -88,7 +89,16 @@ export async function signIn(request: NextRequest) {
 export async function signOut(request: NextRequest) {
   const denied = await authWriteDenied(request);
   if (denied) return denied;
+  const config = passedConfig();
   const response = back(request, "/login");
   response.cookies.set(SESSION_COOKIE, "", { httpOnly: true, sameSite: "lax", path: "/", maxAge: 0 });
+  // Tells every tab to forget unsaved input (lib/unsaved.ts). It grants nothing
+  // and holds no secret, so scripts may read it. It outlives any tab.
+  response.cookies.set(SIGN_OUT_COOKIE, crypto.randomUUID(), {
+    secure: config.origin.startsWith("https:"),
+    sameSite: "lax",
+    path: "/",
+    maxAge: 400 * 24 * 60 * 60,
+  });
   return response;
 }

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Instrument_Sans, JetBrains_Mono } from "next/font/google";
+import { SignOutWatch } from "@/components/sign-out-watch";
 import { ThemeProvider } from "@/components/theme-provider";
 import "./globals.css";
 
@@ -53,6 +54,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <body className="flex min-h-full flex-col">
+        <SignOutWatch />
         <ThemeProvider
           attribute="class"
           defaultTheme="dark"

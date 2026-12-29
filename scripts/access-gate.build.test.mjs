@@ -282,6 +282,14 @@ describe("access gate", { concurrency: true }, () => {
         const out = await get("/api/auth/logout", { origin: server.url }, { method: "POST", signedIn: true });
         assert.equal(out.headers.get("location"), "/login");
         assert.match(out.headers.get("set-cookie"), /trail_session=;.*Max-Age=0/);
+        // Tells every tab to forget unsaved input: readable by scripts, new each
+        // time, and worth nothing to the gate. An expired session gets it too.
+        const mark = (response) => response.headers.getSetCookie().find((c) => c.startsWith("trail_signed_out="));
+        const again = await get("/api/auth/logout", { origin: server.url }, { method: "POST" });
+        assert.match(mark(out), /^trail_signed_out=[0-9a-f-]{36};/);
+        assert.doesNotMatch(mark(out), /HttpOnly/i);
+        assert.notEqual(mark(out), mark(again));
+        assert.equal((await get("/", { cookie: mark(out).split(";")[0] })).status, 307);
       });
     });
 

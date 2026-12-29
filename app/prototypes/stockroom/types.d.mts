@@ -85,6 +85,9 @@ export type Query = {
   dir: SortDir;
 };
 
+/** One set of demo data. A reset starts a new one, in which product ids are used again. */
+export type DataSetId = string;
+
 export type SeedData = {
   categories: Category[];
   products: Product[];

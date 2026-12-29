@@ -13,7 +13,8 @@ type ToolbarProps = {
   search: string;
   categories: CategoryView[];
   onSearch: (value: string) => void;
-  onChange: (query: Query) => void;
+  /** Only what changes. */
+  onChange: (change: Partial<Query>) => void;
   /** Shown after the selects: Add product and Manage categories (stage 6). */
   actions?: ReactNode;
   /** Opens the categories sheet, from the foot of the category select (plan §7). */
@@ -68,7 +69,7 @@ export function Toolbar({ query, search, categories, onSearch, onChange, actions
               onManageCategories?.();
               return;
             }
-            onChange({ ...query, category: e.target.value || null });
+            onChange({ category: e.target.value || null });
           }}
         >
           <option value="">All categories</option>
@@ -90,7 +91,7 @@ export function Toolbar({ query, search, categories, onSearch, onChange, actions
           value={query.sort}
           onChange={(e) => {
             const sort = SORT_KEYS.find((k) => k === e.target.value) ?? "name";
-            onChange({ ...query, sort, dir: DEFAULT_DIR[sort] });
+            onChange({ sort, dir: DEFAULT_DIR[sort] });
           }}
         >
           {SORT_KEYS.map((key) => (
@@ -108,7 +109,7 @@ export function Toolbar({ query, search, categories, onSearch, onChange, actions
                 key={chip.label}
                 type="button"
                 aria-pressed={active || partly}
-                onClick={() => onChange({ ...query, status: chip.status })}
+                onClick={() => onChange({ status: chip.status })}
                 className={cn(
                   "annotation min-h-11 rounded-full border px-4 text-[0.8rem] transition-[border-color,color,box-shadow] duration-200 ease-out-quart",
                   active || partly
