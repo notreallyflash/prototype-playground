@@ -1,0 +1,63 @@
+import { useEffect, useRef, useState } from "react";
+import { Button } from "./button";
+import { Icon } from "./icons";
+
+const AUTO_DISMISS_MS = 8_000;
+
+interface ToastProps {
+  /** The message to show, or null when there is none. */
+  message: string | null;
+  onDismiss: () => void;
+}
+
+/**
+ * A confirmation such as "Booked: …", pinned to the bottom of the screen, so it
+ * is seen wherever the page is scrolled to.
+ *
+ * The polite live region is always present and the message is placed inside it,
+ * so screen readers announce it reliably. A success closes itself after a few seconds,
+ * but not while the pointer or keyboard focus is on it, and can be closed at once.
+ */
+export function Toast({ message, onDismiss }: ToastProps) {
+  const [paused, setPaused] = useState(false);
+  // The latest callback, so a parent re-rendering does not restart the timer.
+  const dismiss = useRef(onDismiss);
+  useEffect(() => {
+    dismiss.current = onDismiss;
+  });
+  useEffect(() => {
+    if (!message || paused) return;
+    const timer = window.setTimeout(() => dismiss.current(), AUTO_DISMISS_MS);
+    return () => window.clearTimeout(timer);
+  }, [message, paused]);
+
+  return (
+    <div
+      aria-live="polite"
+      aria-atomic="true"
+      // Above the phone's tab bar; bottom right on wider screens.
+      className="pointer-events-none fixed inset-x-4 bottom-18 z-40 flex justify-center sm:inset-x-auto sm:right-6 sm:bottom-6"
+    >
+      {message && (
+        <div
+          role="status"
+          onMouseEnter={() => setPaused(true)}
+          onMouseLeave={() => setPaused(false)}
+          onFocus={() => setPaused(true)}
+          onBlur={() => setPaused(false)}
+          className="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-lg border bg-card p-3 pl-4 shadow-lg border-(--success)/30"
+        >
+          <span
+            className="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-(--success-soft) text-(--success)"
+          >
+            <Icon name="check" size={14} />
+          </span>
+          <p className="min-w-0 flex-1 py-0.5 font-medium break-words">{message}</p>
+          <Button variant="ghost" onClick={onDismiss} className="-my-1.5">
+            Dismiss
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
