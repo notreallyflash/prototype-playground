@@ -21,6 +21,7 @@ import { galleryChecks } from "./lib/gallery-checks.mjs";
 import { galleryLinkChecks } from "./lib/gallery-link-checks.mjs";
 import { identityChecks } from "./lib/identity-checks.mjs";
 import { lanChecks } from "./lib/lan-checks.mjs";
+import { meetingRoomChecks } from "./lib/meeting-room-checks.mjs";
 import { motionTunerWorkbenchChecks } from "./lib/motion-tuner-checks.mjs";
 import { nightwireChecks } from "./lib/nightwire-checks.mjs";
 import { nightwireDailyChecks } from "./lib/nightwire-daily-checks.mjs";
@@ -439,6 +440,7 @@ async function main() {
     if (slugs.includes("motion-tuner")) await motionTunerWorkbenchChecks(browser, url, { check, withPage });
     if (slugs.includes("nightwire") && slugs.includes("nightwire-tuner")) await nightwireChecks(browser, url, { check, withPage });
     if (slugs.includes("nightwire-tuner")) await nightwireTunerChecks(browser, url, { check, withPage });
+    if (slugs.includes("meeting-room")) await meetingRoomChecks(browser, url, { check, withPage });
     if (slugs.includes("nightwire")) await nightwireDailyChecks(browser, url, { check, withPage });
     if (slugs.includes("stockroom")) await stockroomChecks(browser, url, { check, withPage, session });
   } finally {

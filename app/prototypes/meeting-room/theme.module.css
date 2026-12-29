@@ -1,0 +1,116 @@
+/*
+ * Atrium's "Clay & Linen" look, as scoped tokens: Trail's utilities (bg-card,
+ * text-muted-foreground, …) pick these up inside .theme only, so Trail's
+ * header stays Field Notes. The light values are Atrium's; Atrium has no dark
+ * theme, so the dark ones are made here from the same hues.
+ */
+.theme {
+  --background: #f6f1ea;
+  --foreground: #352c27;
+  --card: #ffffff;
+  --card-foreground: var(--foreground);
+  --secondary: #fbf8f4;
+  --secondary-foreground: var(--foreground);
+  --muted: #efe8df;
+  --muted-foreground: #6b5d56;
+  --border: #e6dcd2;
+  --input: #8f8076;
+  --rule: #f1ebe4;
+  --radius: 0.5rem;
+
+  /* Terracotta: the main action, focus, the current time, your bookings. */
+  --primary: #9c4f38;
+  --primary-foreground: #ffffff;
+  --primary-strong: #7f3e2d;
+  --primary-pressed: #6a3324;
+  --accent: #faf1ec;
+  --accent-foreground: var(--primary-strong);
+  --signal: var(--primary);
+  --signal-foreground: var(--primary-foreground);
+  --ring: var(--signal);
+  --clay: #f1ded5;
+  --clay-line: #e3c6b8;
+
+  --booked: #e9e1d8;
+  --booked-edge: #7e7068;
+  --booked-hover: #e4dbd1;
+  --own: #f1ded5;
+  --own-edge: var(--primary);
+  --own-hover: #efd9cf;
+  --past: #f5f1ec;
+  --past-hover: #f0eae3;
+  --past-line: #8f8076;
+  --past-own-edge: #a9705b;
+
+  --success: #2e6a4a;
+  --success-soft: #e6f0ea;
+  --warning: #8a5300;
+  --warning-soft: #fbefd9;
+  --destructive: #a12a21;
+  --destructive-strong: #82211a;
+  --destructive-soft: #fbe8e5;
+  --scrim: rgb(53 44 39 / 0.38);
+
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
+  font-optical-sizing: auto;
+}
+
+:global(.dark) .theme {
+  --background: #1b1614;
+  --foreground: #f3ebe3;
+  --card: #241e1b;
+  --secondary: #2d2521;
+  --muted: #372d28;
+  --muted-foreground: #bfafa4;
+  --border: #3f352f;
+  --input: #8f7f74;
+  --rule: #2e2622;
+
+  --primary: #dd9478;
+  --primary-foreground: #2a140c;
+  --primary-strong: #ecb29b;
+  --primary-pressed: #f4c9b8;
+  --accent: #35251e;
+  --clay: #4a2f25;
+  --clay-line: #7a5140;
+
+  --booked: #3b332e;
+  --booked-edge: #a39287;
+  --booked-hover: #463c36;
+  --own: #4d3024;
+  --own-hover: #5b3a2c;
+  --past: #161210;
+  --past-hover: #221b18;
+  --past-line: #8f7f74;
+  --past-own-edge: #b87f69;
+
+  --success: #86c9a2;
+  --success-soft: #1d3327;
+  --warning: #e6b566;
+  --warning-soft: #3a2d16;
+  --destructive: #f0958a;
+  --destructive-strong: #f7b3aa;
+  --destructive-soft: #42211d;
+  --scrim: rgb(0 0 0 / 0.6);
+}
+
+.dialog::backdrop {
+  background: var(--scrim);
+}
+
+/* What the arrow keys and Tab reach stays clear of the toolbar and room names
+   pinned below Trail's header (--grid-top is measured in schedule.tsx). */
+.theme [data-slot],
+.theme [data-booking] {
+  scroll-margin-top: calc(var(--grid-top, 0px) - var(--trail-header));
+  scroll-margin-bottom: 0.75rem;
+}
+
+/* The calendar's own scroll area, on screens too narrow for every room: its
+   scrollbar always shows, so it is clear there are more rooms to the side. */
+.scroller {
+  overflow: auto;
+  scrollbar-color: var(--input) var(--background);
+}

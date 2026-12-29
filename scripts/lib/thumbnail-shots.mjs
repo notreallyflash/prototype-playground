@@ -37,6 +37,18 @@ const SHOTS = {
       await settle(page);
     },
   },
+  // A working morning, whenever the picture is taken: at night or at the weekend the schedule is closed.
+  "meeting-room": {
+    width: 1024,
+    async prepare(page) {
+      await page.clock.setFixedTime(new Date("2026-12-30T10:10:00+03:00"));
+      await page.evaluate(() => {
+        document.dispatchEvent(new Event("visibilitychange")); // reads the clock again
+        window.scrollTo(0, 0);
+      });
+      await settle(page);
+    },
+  },
 };
 
 /** @param {string} slug */
