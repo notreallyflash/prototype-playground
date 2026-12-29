@@ -1,11 +1,15 @@
-/* The component being edited, outlined wherever it appears. Focus keeps its own outline. */
-.stage[data-marked="row"] [data-part="row"],
-.stage[data-marked="button"] [data-part="button"]:not(:focus-visible),
-.stage[data-marked="field"] [data-part="field"],
-.stage[data-marked="chip"] [data-part="chip"]:not(:focus-visible),
-.stage[data-marked="option"] [data-part="option"]:not(:has(:focus-visible)),
-.stage[data-marked="check"] [data-part="check"],
-.stage[data-marked="block"] [data-part="block"] {
-  outline: 1px dashed var(--foreground);
-  outline-offset: 2px;
+/* Selecting: the component a press would pick. The selection's own outline is in markCss (css.mjs). */
+.stage[data-mode="select"],
+.stage[data-mode="select"] * {
+  cursor: default;
+}
+/* So that a press on a disabled button reaches the stage, which selects it by position. */
+.stage[data-mode="select"] :disabled {
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .stage[data-mode="select"] [data-part]:hover:not(:has([data-part]:hover), :focus-visible) {
+    outline: 2px dotted var(--tool);
+    outline-offset: 2px;
+  }
 }

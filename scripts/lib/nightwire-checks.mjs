@@ -184,7 +184,9 @@ export async function nightwireChecks(browser, url, { check, withPage }) {
         await page.goto(`${url}/prototypes/nightwire-tuner`);
         await page.getByRole("checkbox").first().waitFor();
         if (label === "mobile") await press("Controls");
+        await press("Design system");
         await press("Infrared");
+        await press("Element");
         await press("Hexagon");
         const made = await look();
         await press("Randomize");

@@ -432,6 +432,13 @@ The theme decision was accepted with a System option; see D-13.
 - **Alternatives:** A column per day: a different app, and unusable on a phone. The browser's drag and drop: Firefox can't start it on a button, and the row is mostly one. A tour of pop-ups: it covers what it explains. Single-letter shortcuts: they clash with speech input unless they can be turned off.
 - **Trade-offs:** Project filters now come before quick add on a phone, so reading and Tab order match at every width. Nightwire Tuner's preview keeps the old order.
 
+### C-26: Nightwire Tuner layers its component styles over the kit
+- **Who:** Claude, 2026-12-29, for the workbench phase the owner asked for.
+- **Context:** The owner wants to select an element and edit its text, colours, spacing, border and effects, shared or for one element. Nightwire's kit has adjustable tokens and one shape, corner and height per component, and Nightwire was to stay as it is.
+- **Decision:** The kit is unchanged. Everything else is a separate saved document in the tuner, by component, variant and element, turned into a style sheet over the kit's real components. Shared shapes still go to the look, so Nightwire follows those; the panel says that the rest stays in the workbench, and exports it as CSS. Colours and border width set for "all" go to the element's variant only. Selecting and using the preview are separate modes.
+- **Alternatives:** Adding the properties to the shared `Look`: Nightwire would follow everything, but it changes a finished prototype's kit, so it is the owner's call. One press that both selects and activates, as before: choosing a checkbox also ticked it.
+- **Trade-offs:** The selectors depend on the kit's markup and the preview's order. A browser check fails if one stops matching or if a shipped value differs from the kit's.
+
 ### C-17: accepted as D-22
 The gallery card naming was accepted by the owner; see D-22.
 
