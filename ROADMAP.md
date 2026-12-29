@@ -3,7 +3,7 @@
 The central tracker for Trail: milestones, requirements, priorities, dependencies, acceptance criteria, completed work and deferred items. **Changes need the owner's approval.**
 
 - **Sources:** the original brief ("Designers, you need a prototype playground"), especially its section 5 (Definition of Done), and the decisions in [docs/DECISIONS.md](docs/DECISIONS.md) (`D-` accepted, `C-` proposed, `P-` pending).
-- **Last updated:** 2026-12-23 (M4, Internal Pilot Readiness, added as a proposed milestone with nothing in it started. Before that, `main` = `da600c7`, after PRs #1–#19: an independent read-only audit of `065239a`, and its corrections in PR #19: Stockroom on plain-HTTP LAN addresses, stale statuses, and the D-06 review recorded as partial). Current state in one place: [docs/HANDOVER.md](docs/HANDOVER.md).
+- **Last updated:** 2026-12-23 (M4.3 and M4.4 done: PR #23, merged as `5791bd3`, which is `main`. The rest of M4 is not started or blocked on approvals. Earlier the same day M4, Internal Pilot Readiness, was added as a proposed milestone. Before that, `main` = `da600c7`, after PRs #1–#19: an independent read-only audit of `065239a`, and its corrections in PR #19: Stockroom on plain-HTTP LAN addresses, stale statuses, and the D-06 review recorded as partial). Current state in one place: [docs/HANDOVER.md](docs/HANDOVER.md).
 
 ## Legend
 
@@ -180,7 +180,7 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 
 ---
 
-### M4: Internal Pilot Readiness (proposed; not started)
+### M4: Internal Pilot Readiness (proposed; in progress, hosted steps not started)
 
 Added on 2026-12-23 at the owner's request, after the handover work. The aim is the loop the brief describes, an idea becoming a link the team can open, for a small internal pilot. It is a sequence of seven steps, estimated at 7–9 working days of 4–5 focused hours each. The range allows for the hosting pull request and the preview workflow taking longer than a day; how previews are set up on the host has not been confirmed yet. Time spent waiting for approval is not counted. **No dates are promised:** the hosted steps start only when their approval gates are met, and the days that need no approval come first.
 
@@ -206,7 +206,7 @@ One step may move later if its gate is not met; a later step never starts before
 | Step | Estimate | Work | Depends on | Approval gate | Deliverable |
 |---|---|---|---|---|---|
 | 1 | 1–1.5 days | M4.1, repository part: container build, host configuration, security headers with tests, a hosted check script, Stockroom caps on products and categories, hosting documentation | Nothing | The owner approves the pull request. No deployment | A merged pull request with CI green |
-| 2 | 1 day | M4.3 and M4.4 | Nothing | The owner approves each pull request | Two merged pull requests; CLAUDE.md describes the finishing command |
+| 2 | 1 day | M4.3 and M4.4 | Nothing | The owner approves each pull request | Two merged pull requests; CLAUDE.md describes the finishing command. **Done**, as one pull request (#23), not two |
 | 3 | 1 day | M4.1, deployment: the owner sets the secrets and runs the first deploy; hosted checks; sign-in from a physical phone | Step 1 | **Hosting approval, company account, rate-limiting decision, credentials** | A working link, not yet shared; the check results recorded here |
 | 4 | 1–2 days | M4.2 | Step 3 | The owner approves storing a deploy credential for the workflow, and the pull request | A preview link on a test pull request, and its removal on close |
 | 5 | 1 day | M4.5, the requested prototype, timed from request to merge | Step 2; step 4 for the preview link | A colleague's request; the owner approves the pull request | A merged prototype and a measured time |
@@ -236,8 +236,8 @@ If the gates for step 3 are not met, steps 1, 2 and 5 (without a preview link) a
 | M4.1 Secure hosting: repository changes (container build, headers, hosted check, Stockroom caps) | R17, C-15 | P0 | Not started |
 | M4.1 Secure hosting: one deployed instance, hosted checks passed | R07, P-02 | P0 | Blocked: hosting approval, company account, rate-limiting decision and credentials are unresolved |
 | M4.2 Preview link per pull request, with its own secrets | R07, R39 | P0 | Blocked: needs M4.1 deployed |
-| M4.3 `HOW_IT_WORKS.md` readable in the app | A | P0 | Not started |
-| M4.4 One finishing command for agents | A (R24) | P1 | Not started |
+| M4.3 `HOW_IT_WORKS.md` readable in the app | A | P0 | Done: PR #23 (`5791bd3`), C-18. `/how-it-works/<slug>`, opened from the title in the prototype's header; signed in only, for public prototypes too. Signed out it redirects to sign-in (`test:access`, `check:ui`); `check:access` covers the page; read at 375px and desktop in both themes; no dependency added |
+| M4.4 One finishing command for agents | A (R24) | P1 | Done: PR #23 (`5791bd3`), C-19. `npm run finish -- <slug>`, described in CLAUDE.md. On a throwaway prototype (since removed) it passed all ten steps, `check:ui` included; with a type error added it stopped at "types" with exit code 1; `test:tools` covers the rest |
 | M4.5 A prototype requested by a colleague, built through the workflow and timed | A | P1 | Not started. Separate from M3's workflow demonstration, which stays its own item |
 | M4.5 Trial with 2–3 team members; feedback recorded | A | P0 | Blocked: needs M4.1 deployed |
 | M4.5 Independent security review | D-06 | P0 | Not started. Completes the part of the D-06 review that M3 left open; needs a reviewer who did not build Trail, but not a hosted instance |
@@ -354,6 +354,7 @@ Recorded runs (Node 22.23.5, Windows 11). Runs up to 2026-12-19 20:13 UTC used t
 | 2026-12-23 | Independent read-only audit of `065239a` (code reading, plus probes of a gated production server: a signed-out crawl of every built file, path and header tricks, cookie tampering, write origins, sign-in; Stockroom's handlers called directly) | No defect in the gate or in Stockroom's stock rules. One defect: on a plain-HTTP LAN address Stockroom's Record threw (`crypto.randomUUID is not a function`) and sent nothing. Stale documents and lower-priority hardening are listed under "Later / ideas" |
 | 2026-12-23 | PR #19, code commit `7ad7a07`: the request-id fallback, with `scripts/lib/lan-checks.mjs` in `check:ui` | The new check on the old build: 6 of 7 fail (no request sent). On the fix: 7/7, three runs. Fresh clone at `7ad7a07` after `npm ci`: `check:metadata --base 065239a` OK, `verify` passed, `check:ui` 316/316 (309 as before, plus 7), `test:units` 47/47 (42, plus 5), `test:access` 120/120, `test:routes` 25/25, `test:metadata` 29/29 |
 | 2026-12-23 | PR #19 merged as `da600c7` (head `1d8ddc5`, CI green). Fresh clone of `main` at `da600c7`, after `npm ci`, full suite | All pass: `check:ui` 316/316; `test:units` 47/47; `test:access` 120/120; `test:routes` 25/25; `test:metadata` 29/29. Working tree clean afterwards |
+| 2026-12-23 | PR #23 (M4.3, M4.4), head `b6db4ab`, in its own worktree; merged as `5791bd3`, whose files are identical to that head | CI green on `b6db4ab`. Locally: `test:tools` 26/26 (new), `test:access` 121/121 (one new test: documentation signed out, signed in, encoded path tricks, no document text in any built file, and with `proxy.ts` removed), `test:routes` 25/25, `test:metadata` 29/29, `test:units` 47/47, `check:ui` 344/344 (28 new). `npm run finish` on a throwaway new prototype: 10 of 10 steps, `check:ui` 370/370 with it present; on Stockroom unchanged: passed, no file changed. Four `--check` runs left every file byte-identical. Header title measured at 13 widths: whole from 360px up; cut short at 320px and 344px, as on `main` before. No fresh clone of `main` at `5791bd3` was run, and nothing was checked on a physical device |
 
 **The six checks added since the earlier 44/44 run** (same date; superseded by the 50/50 run at 11:54 UTC):
 - **Theme selector (+3):**
@@ -436,6 +437,7 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 | 2026-12-22 | Stockroom (PR #13, `88f53f2`) | Claude, with the owner's approval to merge | CI green on `42f5a86`; fresh checkout of `main` passed (see Verification evidence) |
 | 2026-12-22 | Handover document (PR #14, `e28ff40`); `next dev` no longer writes `AGENTS.md` (PR #15, `82afdc9`); emulated-QA corrections (PR #16, `277bbce`); QA results and D-22 recorded (PRs #17 and #18, `a308786`, `065239a`) | Claude, with the owner's approval to merge | CI green on each PR head; fresh clones of `main` at `277bbce`, `a308786` and `065239a` passed |
 | 2026-12-23 | Final corrections (PR #19): Stockroom on plain-HTTP LAN addresses; documentation corrected | Claude, with the owner's approval to merge (`da600c7`) | CI green on the head `1d8ddc5`; fresh clones at `7ad7a07` and of `main` at `da600c7` passed (see Verification evidence) |
+| 2026-12-23 | M4.3 in-app documentation and M4.4 finishing command (PR #23) | Claude, with the owner's approval to merge (`5791bd3`) | CI green on the head `b6db4ab`; see Verification evidence |
 
 ## Change log
 
@@ -462,3 +464,4 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 | 2026-12-22 | QA results recorded after PR #16; C-17 accepted as D-22 | Owner approved (PRs #17 and #18) |
 | 2026-12-23 | Corrections after the independent audit: the M3 row "End-to-end workflow demo" no longer cites R24 (R24 is the rules file, Done*); "Security review against D-06" moved from Not started to Partial, with its evidence and what is open; the stale `AGENTS.md` item closed; audit hardening added under "Later / ideas"; verification and completed logs brought up to PR #19 | Owner approved (PR #19, merged as `da600c7`) |
 | 2026-12-23 | M4, Internal Pilot Readiness, added as a proposed milestone: secure hosting, previews per pull request, in-app documentation, a finishing command, real-world validation and a final assessment, estimated at 7–9 working days. Hosting approval, the company account, the rate-limiting decision and deployment credentials are recorded as unresolved. P-02, P-03, R07/R39 and two Later items now point to it. No status of existing work changed | Owner requested; awaiting approval of this pull request |
+| 2026-12-23 | M4.3 and M4.4 marked Done after PR #23 was merged as `5791bd3479a6d499bfaaf332786428e542039f4a`; evidence and the Completed log updated. M4.1, M4.2, M4.5 and M4.6 unchanged; M4 as a whole is not complete | Owner requested; awaiting approval of this pull request |
