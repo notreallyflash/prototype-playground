@@ -1,32 +1,45 @@
 "use client";
 
-import { useState } from "react";
 import { ControlPanelLayout } from "@/components/control-panel/control-panel";
 import { usePersistentState } from "@/components/control-panel/use-persistent-state";
-import { DEFAULT_SETTINGS, STORAGE_KEY } from "./data";
-import { randomSettings, sanitizeSettings } from "./easing";
-import { MotionControls } from "./motion-controls";
+import { COMPARE_KEY, DEFAULT_SETTINGS, SETTINGS_KEY } from "./data.mjs";
+import { randomSettings, sanitizeCurve, sanitizeSettings } from "./easing.mjs";
 import { MotionStage } from "./motion-stage";
+import { TunerPanel } from "./tuner-panel";
+import type { Bezier } from "./types";
 
+/**
+ * Owns the only copy of the values. The graph, the fields, the preview and
+ * the CSS are all drawn from `settings`, so they can't disagree.
+ */
 export function MotionTuner() {
-  const [settings, setSettings, resetSettings] = usePersistentState(
-    STORAGE_KEY,
-    DEFAULT_SETTINGS,
-    sanitizeSettings,
-  );
-  const [replayCount, setReplayCount] = useState(0);
+  const [settings, setSettings, resetSettings] = usePersistentState(SETTINGS_KEY, DEFAULT_SETTINGS, sanitizeSettings);
+  const [compared, setCompared, clearCompared] = usePersistentState<Bezier | null>(COMPARE_KEY, null, sanitizeCurve);
+
+  const swap = () => {
+    if (!compared) return;
+    setCompared(settings.curve);
+    setSettings({ ...settings, curve: compared });
+  };
 
   return (
     <ControlPanelLayout
       stage={
-        <MotionStage
+        <MotionStage settings={settings} compared={compared} onCurveChange={(curve) => setSettings({ ...settings, curve })} />
+      }
+      controls={
+        <TunerPanel
           settings={settings}
-          replayCount={replayCount}
-          onReplay={() => setReplayCount((n) => n + 1)}
+          compared={compared}
+          onChange={setSettings}
+          onCompare={(curve) => (curve ? setCompared(curve) : clearCompared())}
+          onSwap={swap}
         />
       }
-      controls={<MotionControls settings={settings} onChange={setSettings} />}
-      onReset={resetSettings}
+      onReset={() => {
+        resetSettings();
+        clearCompared();
+      }}
       onRandomize={() => setSettings(randomSettings())}
       // Exception to the default bottom sheet: you must see the object move
       // while tuning, so the controls sit in flow below the stage.

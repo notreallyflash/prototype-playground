@@ -1,0 +1,64 @@
+// Unit tests for Motion Tuner's logic, in plain Node. npm run test:units
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+import { DEFAULT_SETTINGS, DURATION_RANGE, PRESET_GROUPS, X_RANGE, Y_RANGE } from "./data.mjs";
+import { findPreset, nudgeSize, parseNumber, randomSettings, refine, sanitizeCurve, sanitizeSettings, setCurvePoint, setHandle, snap, toCssEasing } from "./easing.mjs";
+
+const presets = PRESET_GROUPS.flatMap((group) => group.presets);
+
+describe("values", () => {
+  test("dragging snaps to 0.01, typing keeps 0.001, both clamp", () => {
+    assert.equal(snap(0.3049, X_RANGE), 0.3);
+    assert.equal(refine(0.3049, X_RANGE), 0.305);
+    assert.equal(refine(7, X_RANGE), 1);
+    assert.equal(refine(-7, Y_RANGE), -0.5);
+    assert.ok(Object.is(refine(-0.0001, Y_RANGE), 0), "no negative zero");
+  });
+  test("parseNumber accepts finished numbers only", () => {
+    assert.deepEqual(["0.25", " -.5 ", "0,4", "−0.2", "1."].map(parseNumber), [0.25, -0.5, 0.4, -0.2, 1]);
+    for (const bad of ["", "-", ".", "0.2x", "1e3", "NaN", "Infinity"]) assert.equal(parseNumber(bad), null, bad);
+  });
+  test("arrow keys: 0.01, Shift 0.1, Alt 0.001; durations 10, 100, 1", () => {
+    const sizes = (range) => [{}, { shiftKey: true }, { altKey: true }].map((keys) => Number(nudgeSize(range, keys).toFixed(3)));
+    assert.deepEqual(sizes(X_RANGE), [0.01, 0.1, 0.001]);
+    assert.deepEqual(sizes(DURATION_RANGE), [10, 100, 1]);
+  });
+});
+
+describe("curves", () => {
+  test("a handle moves its own two values, x within 0–1 and y within the graph", () => {
+    assert.deepEqual(setHandle([0, 0, 1, 1], 0, -1, 2), [0, 1.5, 1, 1]);
+    assert.deepEqual(setHandle([0, 0, 1, 1], 1, 0.4, -3), [0, 0, 0.4, -0.5]);
+    assert.deepEqual(setCurvePoint([0, 0, 1, 1], 2, 0.1234), [0, 0, 0.123, 1]);
+  });
+  test("CSS keeps three decimals and no trailing zeros", () => {
+    assert.equal(toCssEasing([0.175, 0.885, 0.32, 1.275]), "cubic-bezier(0.175, 0.885, 0.32, 1.275)");
+    assert.equal(toCssEasing([0.1, 0, 1, -0.5]), "cubic-bezier(0.1, 0, 1, -0.5)");
+  });
+  test("every preset is unique, survives being stored and is found again", () => {
+    assert.equal(new Set(presets.map((p) => p.id)).size, presets.length);
+    for (const preset of presets) {
+      assert.deepEqual(sanitizeCurve(preset.curve), preset.curve);
+      assert.equal(findPreset(preset.curve)?.id, preset.id);
+    }
+    assert.equal(findPreset([0.251, 1, 0.5, 1]), undefined);
+  });
+  test("random curves never overshoot", () => {
+    for (let i = 0; i < 500; i++) assert.ok(randomSettings().curve.every((n) => n >= 0 && n <= 1));
+  });
+});
+
+describe("stored values", () => {
+  test("anything malformed falls back", () => {
+    for (const bad of [null, 5, {}, { duration: 1 }, { duration: "1", curve: [0, 0, 1, 1] }, { duration: 1, curve: [0, 0, 1] }, { duration: 1, curve: [0, null, 1, 1] }])
+      assert.deepEqual(sanitizeSettings(bad), DEFAULT_SETTINGS);
+    for (const bad of [null, "x", [1, 2, 3], [0, 0, 1, "1"]]) assert.equal(sanitizeCurve(bad), null);
+  });
+  test("settings saved by the first version still load", () => {
+    const old = { duration: 650, curve: [0.16, 1, 0.3, 1] };
+    assert.deepEqual(sanitizeSettings(old), old);
+  });
+  test("out-of-range values are clamped", () => {
+    assert.deepEqual(sanitizeSettings({ duration: 99999, curve: [-1, -9, 2, 9] }), { duration: 3000, curve: [0, -0.5, 1, 1.5] });
+  });
+});
