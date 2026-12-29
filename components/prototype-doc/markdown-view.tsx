@@ -2,6 +2,12 @@ import type { ReactNode } from "react";
 import { headingIds, inlineText } from "@/lib/markdown.mjs";
 import type { Block, Inline, ListBlock } from "@/lib/markdown.mjs";
 
+// JetBrains Mono's web files have no box-drawing characters or arrowheads. In
+// `font-mono` they come from next/font's fallback, a widened Arial, and the
+// lines miss each other. Courier New has them, as wide as JetBrains Mono's
+// letters (0.6em).
+const DIAGRAM_FONT = "[font-family:'JetBrains_Mono','Courier_New',monospace]";
+
 const FOCUS = "outline-hidden focus-visible:ring-2 focus-visible:ring-foreground/60";
 
 function inline(parts: Inline[]): ReactNode[] {
@@ -89,7 +95,7 @@ export function MarkdownView({ blocks }: { blocks: Block[] }) {
                 aria-label={section ? `${section}: diagram or code` : "Diagram or code"}
                 className={`mt-4 overflow-x-auto rounded-xl border bg-muted/40 p-4 font-mono text-xs leading-5 [overflow-wrap:normal] ${FOCUS}`}
               >
-                <code>{block.text}</code>
+                <code className={DIAGRAM_FONT}>{block.text}</code>
               </pre>
             );
           case "table":
