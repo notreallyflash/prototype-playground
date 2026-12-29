@@ -28,8 +28,8 @@ async function openControls(page) {
   await page.waitForTimeout(400);
 }
 
-/** On a narrow stage, from the example to the graph; a short one has only an icon for it. */
-const showCurve = (page) => button(page, "Curve").or(button(page, "Show the curve")).filter({ visible: true }).click();
+/** On a narrow stage, from the example to the graph. */
+const showCurve = (page) => button(page, "Curve").filter({ visible: true }).click();
 
 /** The example's moving part: how far open it is, and what moves it. */
 const part = (page, which = 0) =>
@@ -179,6 +179,12 @@ async function firstVisitChecks(browser, url, { check, withPage }) {
     await sheet.waitFor();
     await page.waitForFunction(() => document.querySelector("[role=dialog]").contains(document.activeElement));
     const tuned = await css(page);
+    for (const [value, expected] of [["easing", tuned], ["duration", "500ms"], ["transition", `transition: transform 500ms ${tuned};`]]) {
+      await button(sheet, `Copy ${value}`).focus();
+      await page.keyboard.press("Enter");
+      await sheet.getByText("Copied", { exact: true }).first().waitFor();
+      check(`${name}: the ${value} is copied on its own`, (await clipboard(page)) === expected, await clipboard(page));
+    }
     const taken = {};
     for (const use of ["Button", "Card", "Dialog", "Page"]) {
       await button(sheet, use).focus();
@@ -237,6 +243,15 @@ async function firstVisitChecks(browser, url, { check, withPage }) {
         const both = await clear();
         check(`${name}: nothing overlaps while comparing`, both.ok, JSON.stringify(both));
       }
+      // Every example and the curve are one tap away, and there is a way back.
+      for (const [tab, words] of [["Stock", "Blue centrefeed"], ["Task", "Print the badges"], ["Room", "Cedar room"]]) {
+        await button(page, tab).filter({ visible: true }).tap();
+        check(`${name}: ${tab} is one tap away`, (await page.locator("[data-example] button").innerText()).includes(words));
+      }
+      await showCurve(page);
+      const graph = await page.locator("[data-curve=current]").isVisible();
+      await button(page, "Room").or(button(page, "Show it in use")).filter({ visible: true }).first().tap();
+      check(`${name}: so is the curve, and the way back`, graph && (await page.locator("[data-example] button").isVisible()));
       await button(page, "Use it").tap();
       const sheet = page.getByRole("dialog", { name: "Use it in your project" });
       await sheet.waitFor();

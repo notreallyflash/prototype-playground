@@ -29,7 +29,7 @@ Randomize, Reset, Swap ────────┘       │
 ## Frontend
 - **First visit**: two lines say what easing is. Six feels come first, named for how they move and what they suit: Settle in, Rush off, Glide, Pop, Steady, Default. Each is an ordinary preset, and its usual name follows in brackets once chosen, as in "Settle in (Out quart)". The graph says how to read it, "Steep is fast, flat is slow", and asks you to drag 1 or 2 until the curve is no longer a preset. After that it is called "Your curve".
 - **Order of the panel**: feel, duration, comparison, then the exact numbers and every preset. Below `lg:` the panel is folded away, so the feels are also a row on the stage.
-- **Taking it with you**: Copy takes the `cubic-bezier()` value alone. **Use it** opens a sheet with the easing on a button, a card, a dialog or a page, moving, and the CSS for it, with the duration and a rule for reduced motion. The same values are there as JavaScript (`element.animate`) and for Tailwind CSS 4.
+- **Taking it with you**: Copy takes the `cubic-bezier()` value alone. **Use it** opens a sheet that starts with the three values, each with its own Copy: the easing, the duration, and the complete `transition` line. Below them the easing runs on a button, a card, a dialog or a page, with the CSS for it and a rule for reduced motion. The same values are there as JavaScript (`element.animate`) and for Tailwind CSS 4.
 - **Only what is tested**: the browser checks copy each piece of code, run it on an empty page in Chromium and compare its timing with the tuned one. The Tailwind lines are built with Tailwind 4.3. No other format is offered, because none has been tried.
 - **One source of truth**: the graph, the numbers, the preview and the CSS are all drawn from the same `settings`. None keeps its own copy, except a field while you type in it.
 - **Graph**: shows the whole editable range, x from 0 to 1 and y from -0.5 to 1.5. The scale never changes, so a handle stays under the pointer. Time and progress have different scales, so the graph can fill the space. Dragging snaps to 0.01.
@@ -47,7 +47,7 @@ Randomize, Reset, Swap ────────┘       │
 - **Randomize never overshoots**: it keeps y1 and y2 within 0 to 1, and leaves the compared curve alone. Reset clears both.
 - **Reduced motion**: changes go straight to the end state, and the examples open and close at once. Only Play and Replay animate.
 - **Responsive**: the controls are a side panel from `lg:` up. Below that, Motion Tuner uses the shared layout's `mobile="drawer"` mode, an **exception** to the default bottom sheet: a sheet would cover the moving object you are tuning. Play, Replay, Copy, Use it, Compare with the default and Controls are icon-only below `sm:`.
-- **Narrow stages**: under 42rem, "In use" and "Curve" switch between the example and the graph. While the stage is short the switch is one button beside Replay. The words, the introduction, the choice of example and its compared copy show only where there is room for them; the feels show from 26rem, so on small phones too, and the compared object always does.
+- **Narrow stages**: under 42rem, one row chooses what to look at: Room, Stock, Task or Curve. While the stage is short, the curve takes that row's height too, and a button beside Replay goes back. The words, the introduction and the compared copy show only where there is room for them; the feels show from 26rem, so on small phones too, and the compared object always does.
 - **Phones**: the graph, when shown, stays the largest thing with the controls open. The panel is short and scrolls by itself, and the four curve values sit two to a row without sliders, since the graph's handles do that job. When the stage is under 30rem tall, the compared object shares the object's lane. Under 22rem, Play and Replay move beside that lane and the CSS is hidden until the controls close.
 - **Touch**: a finger on a handle only moves the handle. Anywhere else, the graph and the panel scroll as usual when they have more to show; the page itself never does. Fields are 16px below `lg:`, so Safari doesn't zoom in on them.
 - **Headings**: one visually hidden `<h1>` in `prototype.tsx`, so the public page has it too.
@@ -79,6 +79,7 @@ MotionTunerPage (page.tsx, server: checks access, passes PrototypeHeader)
          │  ├─ Play / Pause, Replay
          │  ├─ CssOutput
          │  └─ UseIt (sheet)
+         │     ├─ ValueList
          │     ├─ UseDemo
          │     └─ CodeBlock × 3
          └─ controls: TunerPanel
@@ -113,6 +114,7 @@ motion-tuner/
 ├─ feel-picker.tsx       the six feels: in the panel, and as a row
 ├─ tab-button.tsx        one choice in a row
 ├─ use-it.tsx            the sheet with the code
+├─ value-list.tsx        the easing, the duration and the transition, each with Copy
 ├─ use-demo.tsx          the easing on a button, card, dialog or page
 ├─ demo.module.css       the same movements as the code
 ├─ code-block.tsx        code with Copy

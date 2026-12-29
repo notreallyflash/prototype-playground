@@ -4,6 +4,16 @@
 import { toCssEasing } from "./easing.mjs";
 /** @import { MotionSettings, UseId } from "./types" */
 
+/** The parts, for code that has a place for them already. @param {MotionSettings} settings */
+export function valuesFor({ duration, curve }) {
+  const easing = toCssEasing(curve);
+  return [
+    { name: "Easing", what: "how it speeds up and slows down", code: easing },
+    { name: "Duration", what: "how long it takes", code: `${duration}ms` },
+    { name: "Transition", what: "both, as one complete line", code: `transition: transform ${duration}ms ${easing};` },
+  ];
+}
+
 /** Where an easing is used most, and what moves there. @type {{ id: UseId, label: string, what: string }[]} */
 export const USES = [
   { id: "button", label: "Button", what: "Lifts when pointed at." },

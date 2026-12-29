@@ -8,19 +8,17 @@ import { CssOutput } from "./css-output";
 import { CurveGraph } from "./curve-graph";
 import { curveName, toCssEasing } from "./easing.mjs";
 import { ExampleStand } from "./example-stand";
+import { EXAMPLES } from "./examples";
 import { FeelStrip } from "./feel-picker";
 import { Intro } from "./intro";
 import { PreviewPlayer } from "./preview-player";
 import { PreviewTrack } from "./preview-track";
+import { TabButton } from "./tab-button";
 import type { Bezier, MotionSettings } from "./types";
 import { UseIt } from "./use-it";
 import { useReducedMotion } from "./use-reduced-motion";
 
 type View = "use" | "curve";
-const VIEWS: { id: View; label: string }[] = [
-  { id: "use", label: "In use" },
-  { id: "curve", label: "Curve" },
-];
 /** Shown on a narrow stage only. */
 const NARROW = "[@container_stage_(width>=42rem)]:hidden";
 
@@ -38,6 +36,7 @@ export function MotionStage({ settings, compared, onCurveChange, onCompareDefaul
   const reducedMotion = useReducedMotion();
   /** Side by side on a wide stage; a narrow one shows this one. */
   const [view, setView] = useState<View>("use");
+  const [example, setExample] = useState(EXAMPLES[0]);
   const { duration, curve } = settings;
   const easing = toCssEasing(curve);
   const comparedEasing = compared && toCssEasing(compared);
@@ -60,29 +59,34 @@ export function MotionStage({ settings, compared, onCurveChange, onCompareDefaul
           onCompare={onCompareDefault}
           className={cn("hidden [@container_stage_(height>=33rem)]:flex", view === "curve" && "[@container_stage_(width<42rem)]:hidden!")}
         />
-        <div role="group" aria-label="Show" className={cn("grid w-full shrink-0 grid-cols-2 gap-2 [@container_stage_(height<30rem)]:hidden", NARROW)}>
-          {VIEWS.map(({ id, label }) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={view === id}
-              onClick={() => setView(id)}
-              className={cn(
-                "min-h-11 rounded-lg text-sm font-medium transition-colors duration-200 ease-out-quart hover:bg-muted active:bg-muted motion-reduce:transition-none",
-                view === id ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground active:text-foreground",
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
         {/* From lg: up the panel shows these. */}
         <FeelStrip curve={curve} onPick={onCurveChange} className="self-start lg:hidden [@container_stage_(height<26rem)]:hidden" />
+        {/* What to look at: an example, or the curve. A short stage keeps its height for the curve. */}
+        <div role="group" aria-label="Show" className={cn("grid w-full shrink-0 grid-cols-4 gap-2", view === "curve" && "[@container_stage_(height<30rem)]:hidden", NARROW)}>
+          {EXAMPLES.map((e) => (
+            <TabButton
+              key={e.id}
+              pressed={view === "use" && e === example}
+              onClick={() => {
+                setExample(e);
+                setView("use");
+              }}
+            >
+              {e.tab}
+            </TabButton>
+          ))}
+          <TabButton pressed={view === "curve"} onClick={() => setView("curve")} className="flex items-center justify-center gap-1.5">
+            <ChartSplineIcon aria-hidden className="size-4" />
+            Curve
+          </TabButton>
+        </div>
         <div className="flex min-h-40 w-full max-w-6xl flex-1 gap-4">
           <div className={cn("min-w-0 flex-1", view === "use" && "[@container_stage_(width<42rem)]:hidden")}>
             <CurveGraph curve={curve} compared={compared} player={player} onChange={onCurveChange} />
           </div>
           <ExampleStand
+            example={example}
+            onExample={setExample}
             settings={settings}
             compared={compared}
             player={player}
@@ -107,15 +111,17 @@ export function MotionStage({ settings, compared, onCurveChange, onCompareDefaul
             <RotateCwIcon />
             <span className="sr-only sm:not-sr-only">Replay</span>
           </Button>
-          {/* Where the stage is too short for the two buttons above. */}
-          <Button
-            variant="outline"
-            className={cn("hidden size-11 shrink-0 [@container_stage_(height<30rem)]:inline-flex", "[@container_stage_(width>=42rem)]:hidden!")}
-            aria-label={view === "use" ? "Show the curve" : "Show it in use"}
-            onClick={() => setView(view === "use" ? "curve" : "use")}
-          >
-            {view === "use" ? <ChartSplineIcon /> : <PanelsTopLeftIcon />}
-          </Button>
+          {/* The way back, where the row above has given its height to the curve. */}
+          {view === "curve" && (
+            <Button
+              variant="outline"
+              className="hidden size-11 shrink-0 [@container_stage_(height<30rem)]:inline-flex [@container_stage_(width>=42rem)]:hidden!"
+              aria-label="Show it in use"
+              onClick={() => setView("use")}
+            >
+              <PanelsTopLeftIcon />
+            </Button>
+          )}
           <CssOutput settings={settings} className="[@container_stage_(height<22rem)]:hidden" />
           <UseIt settings={settings} />
         </div>

@@ -10,6 +10,8 @@ import { TabButton } from "./tab-button";
 import type { Bezier, MotionSettings } from "./types";
 
 type ExampleStandProps = {
+  example: Example;
+  onExample: (example: Example) => void;
   settings: MotionSettings;
   compared: Bezier | null;
   player: PreviewPlayer;
@@ -18,8 +20,7 @@ type ExampleStandProps = {
 };
 
 /** The tuned motion on something recognisable, to point at, focus, press or tap. */
-export function ExampleStand({ settings, compared, player, reducedMotion, className }: ExampleStandProps) {
-  const [example, setExample] = useState(EXAMPLES[0]);
+export function ExampleStand({ example, onExample, settings, compared, player, reducedMotion, className }: ExampleStandProps) {
   const shown = useRef(example);
   useEffect(() => {
     if (shown.current === example) return;
@@ -29,9 +30,10 @@ export function ExampleStand({ settings, compared, player, reducedMotion, classN
 
   return (
     <section aria-label="In use" className={cn("flex min-w-0 flex-col gap-3 [@container_stage_(height<30rem)]:gap-2", className)}>
-      <div role="group" aria-label="Example" className="grid shrink-0 grid-cols-3 gap-2 [@container_stage_(width<42rem)_and_(30rem<=height<38rem)]:hidden">
+      {/* A narrow stage has these in one row with the curve (motion-stage.tsx). */}
+      <div role="group" aria-label="Example" className="grid shrink-0 grid-cols-3 gap-2 [@container_stage_(width<42rem)]:hidden">
         {EXAMPLES.map((e) => (
-          <TabButton key={e.id} pressed={e === example} onClick={() => setExample(e)}>
+          <TabButton key={e.id} pressed={e === example} onClick={() => onExample(e)}>
             {e.tab}
           </TabButton>
         ))}
@@ -50,7 +52,7 @@ export function ExampleStand({ settings, compared, player, reducedMotion, classN
   );
 }
 
-type CopiesProps = Omit<ExampleStandProps, "className"> & { example: Example };
+type CopiesProps = Omit<ExampleStandProps, "className" | "onExample">;
 
 function Copies({ example, settings, compared, player, reducedMotion }: CopiesProps) {
   const [done, setDone] = useState(false);
