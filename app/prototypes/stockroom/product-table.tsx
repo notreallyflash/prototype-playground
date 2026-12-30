@@ -40,13 +40,13 @@ const OVER_NUMBERS = "pr-15.5!";
  * name takes what the others leave.
  */
 const SHARE = {
-  product: "lg:w-[30%]",
-  category: "lg:w-[11.5%]",
-  status: "lg:w-[10.5%]",
-  level: "lg:w-[13.5%]",
-  days: "lg:w-[12.5%]",
-  reorder: "lg:w-[13%]",
-  value: "lg:w-[8%]",
+  product: "lg:w-[28.5%]",
+  category: "lg:w-[10%]",
+  status: "lg:w-[10%]",
+  level: "lg:w-[13%]",
+  days: "lg:w-[12%]",
+  reorder: "lg:w-[12%]",
+  value: "lg:w-[11.5%]",
 };
 
 /** The SKU, and when it last moved while the list is sorted by that. */
