@@ -1,12 +1,12 @@
 {
   "title": "Nightwire Tuner",
-  "description": "Restyle Nightwire without writing code: select any element in the live preview, change its shape, colours, spacing or effects, then copy the CSS.",
+  "description": "Restyle Nightwire without code. Theme settings and shared shape, corner and height changes carry into Nightwire; other adjustments are preview-only.",
   "tags": [
     "design system",
     "theming"
   ],
   "createdAt": "2026-12-24",
-  "updatedAt": "2026-12-30T08:01:24.096Z",
+  "updatedAt": "2026-12-30T08:09:56.670Z",
   "hidden": false,
   "public": false
 }

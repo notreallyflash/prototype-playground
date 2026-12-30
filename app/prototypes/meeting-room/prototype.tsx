@@ -9,7 +9,7 @@ export default function MeetingRoomPrototype({ header }: PrototypeProps) {
       {header}
       {/* isolate: nothing pinned in here can cover Trail's header. */}
       <main className={`${theme.theme} ${dmSans.variable} isolate flex-1 text-sm ${header ? "border-t" : ""}`}>
-        <h1 className="sr-only">Meeting Room</h1>
+        <h1 className="sr-only">Atrium</h1>
         <MeetingRoom />
       </main>
     </div>

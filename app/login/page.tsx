@@ -29,7 +29,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         <Wordmark />
         <div className="flex flex-col gap-3">
           <h1 className="font-display text-3xl leading-none font-[650]">Sign in</h1>
-          {configured && <p className="text-pretty text-muted-foreground">Trail is a private gallery of working prototypes. Enter the shared password to open it.</p>}
+          {configured && <p className="text-pretty text-muted-foreground">This gallery is private. Enter the password you were given, or ask the person who shared this link for access.</p>}
         </div>
       </div>
       {configured ? (

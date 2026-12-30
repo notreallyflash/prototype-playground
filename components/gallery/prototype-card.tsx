@@ -48,7 +48,7 @@ export function PrototypeCard({ prototype, now, wide = false, eager = false }: P
           {title}
         </h3>
         {description && (
-          <p id={`${id}-desc`} className="line-clamp-4 text-[0.95rem] leading-relaxed text-pretty text-muted-foreground">
+          <p id={`${id}-desc`} className="line-clamp-5 text-[0.95rem] leading-relaxed text-pretty text-muted-foreground">
             {description}
           </p>
         )}

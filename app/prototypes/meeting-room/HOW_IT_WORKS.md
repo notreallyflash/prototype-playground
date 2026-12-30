@@ -1,7 +1,7 @@
-# Meeting Room
+# Atrium
 
 ## What It Does
-Book a meeting room in the office: see every room's day side by side, choose a free half hour, fill in the details and get a confirmation, then find or cancel the booking under My Bookings. These are the screens of Atrium, the company's meeting room booking app, running inside Trail on invented demo data.
+Meeting-room booking for teams: see every room's day side by side, choose a free half hour, fill in the details and get a confirmation, then find or cancel the booking under My Bookings. These are the screens of the live Atrium, the company's own booking app, running inside Trail on invented demo data. This prototype isn't connected to it.
 
 ## Architecture
 ```
