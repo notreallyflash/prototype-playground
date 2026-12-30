@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { addDays, dayKey, daysBetween, dueLabel, isDay, longDay } from "../../../components/nightwire/dates.mjs";
 import { sanitizeGuide } from "./guide.mjs";
-import { groupTasks, matches, newTaskId, rescheduleDays, sanitizeTasks, splitByDay, untouchedSamples, upsert, weekLoad } from "./tasks.mjs";
+import { dayInSentence, groupTasks, matches, newTaskId, rescheduleDays, sanitizeTasks, splitByDay, untouchedSamples, upsert, weekLoad } from "./tasks.mjs";
 
 const TODAY = "2026-12-24"; // a Thursday
 const task = (over) => ({ id: "a", title: "A", notes: "", project: null, priority: "medium", due: null, status: "todo", createdAt: "", ...over });
@@ -23,8 +23,8 @@ describe("dates", () => {
   test("labels", () => {
     assert.equal(dueLabel(TODAY, TODAY), "Today");
     assert.equal(dueLabel("2026-12-25", TODAY), "Tomorrow");
-    assert.equal(dueLabel("2026-12-23", TODAY), "1 day late");
-    assert.equal(dueLabel("2026-12-22", TODAY), "2 days late");
+    assert.equal(dueLabel("2026-12-23", TODAY), "1 day overdue");
+    assert.equal(dueLabel("2026-12-22", TODAY), "2 days overdue");
     assert.equal(dueLabel("2026-12-27", TODAY), "Sun 27 Dec");
     assert.equal(dueLabel("2027-08-23", TODAY), "Mon 23 Aug");
     assert.equal(dueLabel("2028-12-22", TODAY), "Fri 22 Dec 2028");
@@ -50,7 +50,10 @@ describe("tasks", () => {
     assert.deepEqual(ids(groups.doing), ["doing"]);
     assert.deepEqual(ids(groups.done), ["late-done"]);
   });
-  test("to do is split into today, later and undated, in the same order", () => {
+  test("a past day in a sentence is its date", () => {
+    assert.deepEqual([TODAY, "2026-12-25", "2026-12-20", "2025-12-20"].map((day) => dayInSentence(day, TODAY)), ["today", "tomorrow", "Sun 20 Dec", "Sat 20 Dec 2025"]);
+  });
+  test("open tasks are split into today, later and undated, in the same order", () => {
     const split = splitByDay(grouped({ day: null, project: null }).todo, TODAY);
     assert.deepEqual([ids(split.today), ids(split.upcoming), ids(split.undated)], [["high", "low"], ["far"], ["undated"]]);
   });

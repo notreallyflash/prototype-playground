@@ -2,7 +2,7 @@ import type { DayLoad, Filter, Priority, Status, Task } from "@/components/night
 
 /** A section of the list. */
 export type Group = "overdue" | Status;
-/** A part of To do. */
+/** Where an open task that isn't overdue belongs. */
 export type When = "today" | "upcoming" | "undated";
 
 export const PRIORITIES: readonly Priority[];
@@ -14,7 +14,7 @@ export function byUrgency(a: Task, b: Task): number;
 export function isOnDay(task: Task, day: string, today: string): boolean;
 export function matches(task: Task, filter: Filter, today: string): boolean;
 export function groupTasks(tasks: readonly Task[], today: string): Record<Group, Task[]>;
-export function splitByDay(todo: readonly Task[], today: string): Record<When, Task[]>;
+export function splitByDay(open: readonly Task[], today: string): Record<When, Task[]>;
 export function rescheduleDays(today: string, due?: string | null): { day: string; label: string }[];
 export function dayInSentence(day: string, today: string): string;
 export function untouchedSamples(tasks: readonly Task[], samples: readonly Task[]): Task[];

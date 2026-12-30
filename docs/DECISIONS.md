@@ -469,9 +469,10 @@ The theme decision was accepted with a System option; see D-13.
 ### C-29: Nightwire's list says what is for today
 - **Who:** Claude, 2026-12-29, for the Nightwire improvement the owner asked for.
 - **Context:** Everything not started sat in one To do section, so a first visit showed ten tasks, from today to next week and one without a date, in one run. What to do today had to be read out of small dates.
-- **Decision:** To do is shown as Today, Coming up and No date. Only the view changes: the statuses, sorting and saved tasks are the same, and a chosen day still has one To do section. Today stays when nothing is due, and says how to bring a task forward.
-- **Alternatives:** A section per day: up to seven more headings, which the week already gives. Tasks in progress inside their day: today would be complete, but it hides what is under way.
-- **Trade-offs:** The week's Today counts late and started tasks too, so it can be higher than the section's number.
+- **Decision:** Open tasks are shown as Today, Coming up and No date. Only the view changes: the statuses and saved tasks are the same, and a chosen later day still has one To do section. Today stays when nothing is due, and says how to bring a task forward.
+- **Alternatives:** A section per day: up to seven more headings, which the week already gives. An In progress section above Today: tried first, see below.
+- **Changed (2026-12-30):** The In progress section is gone. A started task due today sat outside Today, so the week said 4 tasks and Today said 2, and Today began 1,045px down on a phone. Every open task is now filed by when it is due; a started one says In progress and leads its section.
+- **Trade-offs:** Started tasks are no longer gathered in one place when they are due on different days.
 
 ### C-17: accepted as D-22
 The gallery card naming was accepted by the owner; see D-22.

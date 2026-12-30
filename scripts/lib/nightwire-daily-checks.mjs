@@ -119,6 +119,41 @@ export async function nightwireDailyChecks(browser, url, { check, withPage }) {
       }),
     ),
 
+    // Each section's number, and the week's, count the same tasks, whatever is filtered or started.
+    open({}, [{ title: "Late", due: -3, project: "home" }, { title: "Ready", due: 0, project: "home", priority: "high" }, { title: "Started", due: 0, status: "doing", project: "work" }, { title: "Next", due: 1, project: "work" }], async (page) => {
+      const list = page.getByRole("region", { name: "Tasks" });
+      const headings = async () => (await list.getByRole("heading").allInnerTexts()).map((text) => text.replace(/\s+/g, " ")).join();
+      const today = page.locator("[data-day]").first();
+      check("nightwire: today holds every task due today, started ones first and marked", (await headings()) === "Overdue 1,Today 2,Coming up 1" && (await titles(page)).join() === "Late,Started,Ready,Next" && (await list.getByText("In progress", { exact: true }).count()) === 1, `${await headings()}: ${await titles(page)}`);
+      check("nightwire: the week counts today's and overdue tasks alike", /, 3 tasks, 1 overdue$/.test(await today.getAttribute("aria-label")), await today.getAttribute("aria-label"));
+      check("nightwire: overdue is the only word for it", (await list.getByText("3 days overdue").count()) === 1 && (await page.getByText("Overdue", { exact: true }).count()) >= 1 && !/\blate\b/.test(await page.locator("main").innerText()));
+      await button(page, "#work").click();
+      check("nightwire: with a project chosen, the week and the count cover only it", /, 1 task$/.test(await today.getAttribute("aria-label")) && (await page.getByText("2 open", { exact: true }).count()) === 1, await today.getAttribute("aria-label"));
+      await today.click();
+      await button(page, "Show all days").waitFor();
+      check("nightwire: and pressing the day shows just that many", (await titles(page)).join() === "Started" && (await headings()) === "Today 1", `${await headings()}: ${await titles(page)}`);
+    }),
+
+    // A saved edit says so, and can be taken back like any other change.
+    open({}, [{ title: "Original", notes: "keep me", due: 0 }], async (page) => {
+      const dialog = page.getByRole("dialog");
+      const save = async (label, value) => {
+        await page.locator("button[aria-haspopup=dialog][id=edit-t0]").click();
+        await dialog.getByLabel(label).fill(value);
+        await dialog.locator("form button[type=submit]").click();
+        await dialog.waitFor({ state: "detached" });
+      };
+      await save("Title", "Oops");
+      check("nightwire: a saved edit says so", await page.getByText("Saved: Oops").isVisible());
+      await button(page, "Undo").click();
+      await row(page, "Original").waitFor();
+      check("nightwire: and can be undone", (await named(page, "Original"))?.notes === "keep me");
+      const day = await dayIn(page, -2);
+      await save("Due", day);
+      const [weekday, date] = await page.evaluate((d) => ["weekday", "day"].map((part) => new Intl.DateTimeFormat("en-GB", { [part]: part === "day" ? "numeric" : "short", timeZone: "UTC" }).format(new Date(d))), day);
+      check("nightwire: a day picked in the panel says where the task went, past days by date", await page.getByText(new RegExp(`^Moved to ${weekday} ${date} \\w+: Original$`)).isVisible(), await page.locator("[role=status]").last().innerText());
+    }),
+
     open({}, LATE, async (page) => {
       await button(page, "Move to another day: Oldest").focus();
       await page.keyboard.press("Enter");
@@ -263,6 +298,15 @@ export async function nightwireDailyChecks(browser, url, { check, withPage }) {
     }),
 
     open({ viewport: PHONE }, null, async (page) => {
+      const today = await section(page, "Tasks").getByRole("region", { name: /^Today/ }).locator("[data-part=row]").first().boundingBox();
+      check("nightwire phone: a first visit's first screen reaches today's tasks", today.y + today.height <= PHONE.height, String(today.y + today.height));
+      const example = button(page, "Fill in an example");
+      check("nightwire phone: the guide waits in one line", !(await example.isVisible()));
+      await button(page, "Show").click();
+      await example.waitFor();
+      check("nightwire phone: and opens in place", (await button(page, "Show less").getAttribute("aria-expanded")) === "true");
+      await button(page, "Show less").click();
+      await example.waitFor({ state: "hidden" });
       await page.getByRole("group", { name: "Next seven days" }).getByRole("button").nth(1).click();
       await button(page, "Show all days").waitFor();
       const box = await row(page, "Cut the cold start").boundingBox();
@@ -274,7 +318,7 @@ export async function nightwireDailyChecks(browser, url, { check, withPage }) {
       await page.keyboard.press("ArrowDown");
       check("nightwire: Down goes to the next task", await row(page, "Second").evaluate((el) => el === document.activeElement));
       await button(page, "Start: Second").hover();
-      const tip = page.getByText("Start: move to In progress");
+      const tip = page.getByText("Start: mark as in progress");
       await tip.waitFor();
       check("nightwire: pointing at Start says what it does", await tip.isVisible());
       await page.mouse.move(5, 5);
