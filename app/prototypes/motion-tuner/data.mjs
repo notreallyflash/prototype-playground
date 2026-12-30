@@ -4,6 +4,8 @@
 
 export const SETTINGS_KEY = "motion-tuner:settings";
 export const COMPARE_KEY = "motion-tuner:compare";
+export const SAVED_KEY = "motion-tuner:saved";
+export const SAVED_MAX = 12;
 
 /** Grouped by the job a curve does. @type {PresetGroup[]} */
 export const PRESET_GROUPS = [

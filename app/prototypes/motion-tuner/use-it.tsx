@@ -4,8 +4,10 @@ import { useState } from "react";
 import { CodeIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
 import { CodeBlock } from "./code-block";
 import { cssFor, scriptFor, tailwindFor, USES } from "./snippets.mjs";
+import { STACKED } from "./stacked";
 import { TabButton } from "./tab-button";
 import type { MotionSettings } from "./types";
 import { UseDemo } from "./use-demo";
@@ -17,9 +19,9 @@ export function UseIt({ settings }: { settings: MotionSettings }) {
   const [use, setUse] = useState(USES[0]);
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <Button className="size-11 shrink-0 sm:w-auto sm:px-4" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <Button className={cn(STACKED, "shrink-0 sm:px-4")} aria-haspopup="dialog" onClick={() => setOpen(true)}>
         <CodeIcon />
-        <span className="sr-only sm:not-sr-only">Use it</span>
+        Use it
       </Button>
       <SheetContent showCloseButton={false} className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-lg">
         <div className="flex items-start gap-2 border-b py-3 pr-2 pl-4">

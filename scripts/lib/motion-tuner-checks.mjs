@@ -15,7 +15,7 @@ const LAYOUTS = [
 
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 const field = (page, name) => page.getByRole("spinbutton", { name: `${name} value` });
-const handle = (page, n) => page.getByRole("slider", { name: `Handle ${n}` });
+const handle = (page, n) => page.getByRole("slider", { name: `Handle ${n},` });
 const css = (page) => page.locator("[data-css]").innerText();
 const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("trail:motion-tuner:settings")));
 const isMobile = (page) => page.viewportSize().width < 1024;
@@ -158,12 +158,12 @@ async function firstVisitChecks(browser, url, { check, withPage }) {
   await visit({ viewport: LAYOUTS[1][1] }, async (page, errors) => {
     const name = "motion-tuner first visit";
     const seen = await page.evaluate(() => [...document.querySelectorAll("p, h2, button")].filter((el) => el.checkVisibility() && el.getBoundingClientRect().bottom <= innerHeight).map((el) => el.textContent).join("|"));
-    check(`${name}: the first screen says what easing is, what to pick and how to shape it`, ["speeds up and slows down", "Pick a feel", "Settle in", "Drag 1 or 2", "Use it"].every((text) => seen.includes(text)), seen);
+    check(`${name}: the first screen says what easing is, what to pick and how to shape it`, ["speeds up and slows down", "Pick a feel", "Settle in", "Drag 1 to shape the start", "Use it"].every((text) => seen.includes(text)), seen);
     await feel(page, /^Glide/).click();
     check(`${name}: a feel is one press`, (await css(page)) === "cubic-bezier(0.65, 0, 0.35, 1)" && (await feel(page, /^Glide/).getAttribute("aria-pressed")) === "true");
     await handle(page, 1).focus();
     await page.keyboard.press("ArrowLeft");
-    check(`${name}: shaping it makes it yours, and the hint to drag has done its job`, (await page.getByText("Your curve", { exact: true }).count()) > 0 && (await page.getByText("Drag 1 or 2").count()) === 0);
+    check(`${name}: shaping it makes it yours, and the hint to drag has done its job`, (await page.getByText("Your curve", { exact: true }).count()) > 0 && (await page.getByText("Drag 1 to shape").count()) === 0);
     await button(page, "Compare with the default").click();
     await page.locator("[data-preview=compared]").waitFor();
     const easing = await page.locator("[data-preview=compared]").evaluate((el) => el.getAnimations()[0].effect.getTiming().easing);
@@ -211,16 +211,21 @@ async function firstVisitChecks(browser, url, { check, withPage }) {
     }
     await page.emulateMedia({ reducedMotion: "reduce" });
     for (const [use, code] of Object.entries(taken)) check(`motion-tuner code: the CSS for a ${use} is still with reduced motion`, (await runs(page, code, use)) === null);
-    const played = await page.evaluate((script) => {
+    const play = () => page.evaluate((script) => {
       const element = document.createElement("div");
       document.body.append(element);
-      const { duration, easing } = new Function("element", `return ${script}`)(element).effect.getTiming();
+      new Function("element", script)(element);
+      const { duration, easing } = element.getAnimations()[0]?.effect.getTiming() ?? { duration: 0 };
       return { duration, easing };
     }, script);
+    check("motion-tuner code: the JavaScript is still with reduced motion", (await play()).duration === 0);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const played = await play();
     check("motion-tuner code: the JavaScript runs as tuned", played.duration === 500 && played.easing === tuned, JSON.stringify(played));
     const { compile } = await import("tailwindcss");
     const built = (await compile(`${tailwind}\n@tailwind utilities;`)).build(/class="([^"]+)"/.exec(tailwind)[1].split(" "));
     check("motion-tuner code: Tailwind builds the classes as tuned", built.includes(tuned) && built.includes("--ease-custom") && /duration: 500ms/.test(built) && built.includes("transition-property: transform"), built);
+    check("motion-tuner code: Tailwind's classes are still with reduced motion", /prefers-reduced-motion: reduce\) \{[^}]*transition-property: none/.test(built), built);
   });
 
   // Phones: the feels are on the first screen, and nothing lies over anything else, comparing or not.
@@ -250,7 +255,7 @@ async function firstVisitChecks(browser, url, { check, withPage }) {
       }
       await showCurve(page);
       const graph = await page.locator("[data-curve=current]").isVisible();
-      await button(page, "Room").or(button(page, "Show it in use")).filter({ visible: true }).first().tap();
+      await button(page, "Room").or(button(page, "In use")).filter({ visible: true }).first().tap();
       check(`${name}: so is the curve, and the way back`, graph && (await page.locator("[data-example] button").isVisible()));
       await button(page, "Use it").tap();
       const sheet = page.getByRole("dialog", { name: "Use it in your project" });
@@ -262,8 +267,107 @@ async function firstVisitChecks(browser, url, { check, withPage }) {
   ));
 }
 
+/** Nothing made by hand is lost: Undo, saved curves, and what a comparison says. */
+export async function keepChecks(browser, url, { check, withPage }) {
+  const visit = (options, fn) =>
+    withPage(browser, options, async (page, errors) => {
+      await page.goto(`${url}/prototypes/motion-tuner`, { waitUntil: "networkidle" });
+      await fn(page, errors);
+      check(`motion-tuner keep ${options.viewport.width}: no console errors`, errors.length === 0, errors.join(" | "));
+    });
+  const state = (page) => page.evaluate(() => ["settings", "compare", "saved"].map((key) => JSON.parse(localStorage.getItem(`trail:motion-tuner:${key}`))));
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const off = async (page, name) => (await button(page, name).getAttribute("aria-disabled")) === "true" || (await button(page, name).isDisabled());
+
+  await visit({ viewport: LAYOUTS[1][1] }, async (page) => {
+    const name = "motion-tuner keep";
+    check(`${name}: there is nothing to undo at first`, await off(page, "Undo"));
+    await drag(page, 1, [0.7, 0.2]);
+    await field(page, "Duration").fill("730");
+    await page.waitForTimeout(700); // the drag and the typing are one gesture, over now
+    await button(page, "Pin this one").click();
+    const [mine, pinned] = await state(page);
+    check(`${name}: pinned, both are said to be the same`, await page.getByText("Both are the same.").first().isVisible());
+    check(`${name}: the pinned copy has a name of its own`, (await page.getByText("Pinned curve", { exact: true }).count()) > 0 && (await page.getByText("Your curve", { exact: true }).count()) > 0);
+
+    // Each way to lose it, and back.
+    for (const press of ["Reset", "Randomize", "Out expo"]) {
+      await button(page, press).click();
+      const lost = await state(page);
+      await button(page, "Undo").click();
+      const [settings, compared] = await state(page);
+      check(`${name}: ${press} is undone, with the comparison`, !same(lost[0], mine) && same(settings, mine) && same(compared, pinned), JSON.stringify([mine, lost, settings, compared]));
+    }
+    check(`${name}: Undo says what it undid`, await page.getByRole("status").getByText("Preset undone").count() === 1);
+    await button(page, "Reset").click();
+    await page.keyboard.press("Control+z");
+    check(`${name}: Ctrl+Z does the same`, same((await state(page))[0], mine));
+    await button(page, "Linear").click();
+    check(`${name}: the comparison says how the two differ`, await page.getByText(/^After \d+% of the time, solid is \d+% there and dashed is \d+%\.$/).filter({ visible: true }).count() === 1);
+    await button(page, "Undo").click();
+
+    // Saved: the curve with its duration, through Reset and a reload.
+    await button(page, "Save this curve").click();
+    const row = page.getByRole("list", { name: "Your curves" }).filter({ visible: true }).getByRole("button", { name: "Curve 1 730 ms" });
+    check(`${name}: a saved curve is listed with its duration, and marked`, (await row.getAttribute("aria-pressed")) === "true" && (await off(page, "Saved as Curve 1")));
+    await button(page, "Reset").click();
+    await page.reload({ waitUntil: "networkidle" });
+    await row.click();
+    check(`${name}: it comes back after Reset and a reload`, same((await state(page))[0], mine));
+    await button(page, "Out expo").click();
+    await page.getByLabel("Compare with").filter({ visible: true }).selectOption({ label: "Curve 1" });
+    check(`${name}: it can be compared with, under its name`, same((await state(page))[1], mine.curve) && (await page.getByText("Curve 1", { exact: true }).filter({ visible: true }).count()) >= 2);
+    await button(page, "Remove Curve 1").click();
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("trail:motion-tuner:saved")).length === 0);
+    await button(page, "Undo").click();
+    await row.waitFor(); // it opens from no height
+    check(`${name}: removing it can be undone`, same(((one) => one && { ...one, id: undefined })((await state(page))[2]?.[0]), mine) && (await row.count()) === 1, JSON.stringify(await state(page)));
+
+    const footer = await button(page, "Randomize").evaluate((el) => [el.getBoundingClientRect().right, el.parentElement.getBoundingClientRect().right - 16]);
+    check(`${name}: Undo, Reset and Randomize fit the panel`, footer[0] <= footer[1] + 0.5, footer.join());
+
+    // The handle says where it is while it moves, inside the graph.
+    for (const to of [[0.02, 1.45], [0.98, -0.45], [0.5, 0.5]]) {
+      await drag(page, 2, to, { release: false });
+      const seen = await handle(page, 2).evaluate((el) => {
+        const tag = el.querySelector("[data-readout]");
+        const [r, g] = [tag, el.closest("[class*='container-type']").parentElement].map((e) => e.getBoundingClientRect());
+        return { text: tag.textContent, ok: getComputedStyle(tag).visibility === "visible" && r.left >= g.left && r.right <= g.right && r.top >= g.top && r.bottom <= g.bottom };
+      });
+      await page.mouse.up();
+      check(`${name}: a handle dragged to ${to} shows it`, seen.ok && same(seen.text.split(", ").map(Number), to), JSON.stringify(seen));
+    }
+  });
+
+  await Promise.all([[320, 568], [375, 740]].map(([width, height]) =>
+    visit({ viewport: { width, height }, hasTouch: true, isMobile: true }, async (page) => {
+      const name = `motion-tuner keep ${width}×${height}`;
+      const words = ["Play", "Replay", "Use it", "Controls", "Undo", "Reset", "Randomize"];
+      const wrong = await page.evaluate((words) => {
+        const buttons = [...document.querySelectorAll("button")].filter((b) => b.checkVisibility());
+        return words.filter((word) => {
+          const b = buttons.find((b) => b.innerText.trim().replace("Pause", "Play") === word); // it plays by itself at first
+          const text = b && document.createRange();
+          text?.selectNodeContents(b);
+          const [r, t] = [b?.getBoundingClientRect(), text?.getBoundingClientRect()];
+          return !b || r.width < 44 || r.height < 44 || r.right > innerWidth || t.width > r.width || t.height > r.height;
+        });
+      }, words);
+      check(`${name}: every action has its word, inside a 44px button`, wrong.length === 0, wrong.join());
+      await button(page, "Randomize").tap();
+      await button(page, "Undo").tap();
+      check(`${name}: Undo is one tap from Randomize`, (await css(page)).replace(/\s+/g, " ") === "cubic-bezier(0.25, 1, 0.5, 1)");
+      await openControls(page);
+      await button(page, "Save this curve").tap();
+      await button(page, "Remove Curve 1").waitFor();
+      check(`${name}: saving works, and nothing is wider than the screen`, (await state(page))[2].length === 1 && (await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)));
+    }),
+  ));
+}
+
 export async function motionTunerWorkbenchChecks(browser, url, { check, withPage }) {
   await firstVisitChecks(browser, url, { check, withPage });
+  await keepChecks(browser, url, { check, withPage });
 
   const open = ({ example = false, ...options }, fn) =>
     withPage(browser, { viewport: LAYOUTS[1][1], ...options }, async (page, errors) => {
@@ -336,7 +440,7 @@ export async function motionTunerWorkbenchChecks(browser, url, { check, withPage
       // Compare.
       const compared = page.locator("[data-preview=compared]");
       check(`${name}: nothing is compared at first`, (await compared.count()) === 0);
-      await button(page, "Keep this one").click();
+      await button(page, "Pin this one").click();
       await button(page, "Linear").click();
       await compared.waitFor();
       const pair = await page.evaluate(() => {
@@ -372,7 +476,7 @@ export async function motionTunerWorkbenchChecks(browser, url, { check, withPage
     open({ viewport: { width, height }, hasTouch: true, isMobile: true }, async (page) => {
       const name = `motion-tuner ${width}×${height}, comparing, controls open`;
       await openControls(page);
-      await button(page, "Keep this one").click();
+      await button(page, "Pin this one").click();
       await button(page, "Linear").click();
       await page.waitForTimeout(400);
       const seen = await page.evaluate(() => {
@@ -581,7 +685,7 @@ export async function motionTunerWorkbenchChecks(browser, url, { check, withPage
     }),
     open({}, async (page) => {
       await slow(page);
-      await button(page, "Keep this one").click();
+      await button(page, "Pin this one").click();
       await button(page, "Out expo").click();
       await page.waitForTimeout(3000);
       await card(page).hover();

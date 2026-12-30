@@ -18,6 +18,6 @@ test("the values on their own are ready to paste", () => {
   assert.deepEqual(valuesFor(settings).map((value) => value.code), [EASING, "420ms", `transition: transform 420ms ${EASING};`]);
 });
 test("JavaScript and Tailwind carry the same values", () => {
-  assert.ok(scriptFor(settings).includes("duration: 420,") && scriptFor(settings).includes(`easing: "${EASING}"`));
+  assert.ok(scriptFor(settings).includes("duration: lessMotion ? 0 : 420,") && scriptFor(settings).includes(`easing: "${EASING}"`));
   assert.ok(tailwindFor(settings).includes(`--ease-custom: ${EASING};`) && tailwindFor(settings).includes("duration-420 ease-custom"));
 });

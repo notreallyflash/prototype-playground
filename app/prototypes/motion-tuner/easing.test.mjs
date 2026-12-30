@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { DEFAULT_SETTINGS, DURATION_RANGE, PRESET_GROUPS, X_RANGE, Y_RANGE } from "./data.mjs";
-import { describeCurve, describeDuration, findPreset, nudgeSize, parseNumber, progressAt, randomSettings, refine, sanitizeCurve, sanitizeSettings, setCurvePoint, setHandle, snap, toCssEasing } from "./easing.mjs";
+import { curveName, describeCurve, describeDifference, describeDuration, findPreset, nudgeSize, parseNumber, progressAt, randomSettings, refine, sanitizeCurve, sanitizeSaved, sanitizeSettings, setCurvePoint, setHandle, snap, toCssEasing } from "./easing.mjs";
 
 const presets = PRESET_GROUPS.flatMap((group) => group.presets);
 
@@ -48,7 +48,26 @@ describe("curves", () => {
   });
 });
 
+describe("two curves", () => {
+  test("the difference is given where it is largest, not always halfway", () => {
+    assert.equal(describeDifference([0, 0, 1, 1], [0.32, 0, 0.67, 0]), "After 50% of the time, solid is 50% there and dashed is 13%.");
+    assert.match(describeDifference([0, 0, 1, 1], [0, 0, 1, 1]), /^Both are the same/);
+  });
+  test("a saved curve is called by its name, and a preset keeps its own", () => {
+    const saved = [{ id: 3, duration: 200, curve: [0.1, 0.2, 0.3, 0.4] }];
+    assert.equal(curveName([0.1, 0.2, 0.3, 0.4], saved), "Curve 3");
+    assert.equal(curveName([0.1, 0.2, 0.3, 0.5], saved), "Your curve");
+    assert.equal(curveName([0, 0, 1, 1], saved), "Steady (Linear)");
+  });
+});
+
 describe("stored values", () => {
+  test("saved curves: whole ones are kept, the rest dropped", () => {
+    const good = { id: 1, duration: 300, curve: [0.1, 0.2, 0.3, 0.4] };
+    assert.deepEqual(sanitizeSaved([good, null, 5, { ...good }, { ...good, id: 2, curve: [1] }, { ...good, id: 0 }, { ...good, id: 4, duration: "x" }]), [good]);
+    for (const bad of [null, {}, "x"]) assert.deepEqual(sanitizeSaved(bad), []);
+    assert.equal(sanitizeSaved(Array.from({ length: 40 }, (_, i) => ({ ...good, id: i + 1 }))).length, 12);
+  });
   test("anything malformed falls back", () => {
     for (const bad of [null, 5, {}, { duration: 1 }, { duration: "1", curve: [0, 0, 1, 1] }, { duration: 1, curve: [0, 0, 1] }, { duration: 1, curve: [0, null, 1, 1] }])
       assert.deepEqual(sanitizeSettings(bad), DEFAULT_SETTINGS);

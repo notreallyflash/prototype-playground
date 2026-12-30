@@ -466,6 +466,13 @@ The theme decision was accepted with a System option; see D-13.
 - **Alternatives:** A link or an iframe: a second app to launch and sign in to, and the owner ruled it out. Calling Atrium's API: demo bookings would reach real calendars and inboxes, and Trail would need its credentials. An API in Trail, as Stockroom has: nothing here needs a server.
 - **Trade-offs:** It is a copy: later changes to Atrium don't arrive by themselves. Rows are 46px instead of 32px, so a half hour is a 44px target. Atrium's sign-in, Admin area, Google Calendar and email are not shown.
 
+### C-31: Motion Tuner has Undo and saved curves, and words on its phone buttons
+- **Who:** Claude, 2026-12-30, for the Motion Tuner improvements the owner asked for. (C-29 and C-30 are taken by open branches.)
+- **Context:** Reset, Randomize, a preset or Swap replaced a curve made by hand, with no way back. "Keep this one" only filled the comparison, so the next one replaced it. On a phone, most actions were icons without a word.
+- **Decision:** One Undo for every change, for this visit; saved curves with their duration in this browser, which Reset leaves alone. `ControlPanelLayout` gets optional `onUndo`, `canUndo` and `barLabels`, so Nightwire Tuner stays as it is. Motion Tuner's phone buttons show their word under the icon, as the way back to the gallery does (C-27): another exception to icon-only buttons.
+- **Alternatives:** Asking before Reset and Randomize: it interrupts the many presses that lose nothing. An Undo that disappears after a few seconds: it is gone when the loss is noticed.
+- **Trade-offs:** No redo, and the steps end with the page. Saved curves are numbered, not named, and don't follow you to another browser.
+
 ### C-17: accepted as D-22
 The gallery card naming was accepted by the owner; see D-22.
 

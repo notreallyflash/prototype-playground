@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { cn } from "@/lib/utils";
-import { curveName, describeCurve, describeDuration, toCssEasing } from "./easing.mjs";
+import { describeCurve, describeDuration, toCssEasing } from "./easing.mjs";
 import styles from "./example.module.css";
 import { EXAMPLES, type Example } from "./examples";
 import type { PreviewPlayer } from "./preview-player";
@@ -14,13 +14,15 @@ type ExampleStandProps = {
   onExample: (example: Example) => void;
   settings: MotionSettings;
   compared: Bezier | null;
+  name: string;
+  comparedName: string | null;
   player: PreviewPlayer;
   reducedMotion: boolean;
   className?: string;
 };
 
 /** The tuned motion on something recognisable, to point at, focus, press or tap. */
-export function ExampleStand({ example, onExample, settings, compared, player, reducedMotion, className }: ExampleStandProps) {
+export function ExampleStand({ example, onExample, settings, compared, name, comparedName, player, reducedMotion, className }: ExampleStandProps) {
   const shown = useRef(example);
   useEffect(() => {
     if (shown.current === example) return;
@@ -38,7 +40,7 @@ export function ExampleStand({ example, onExample, settings, compared, player, r
           </TabButton>
         ))}
       </div>
-      <Copies key={example.id} example={example} settings={settings} compared={compared} player={player} reducedMotion={reducedMotion} />
+      <Copies key={example.id} example={example} settings={settings} compared={compared} name={name} comparedName={comparedName} player={player} reducedMotion={reducedMotion} />
       <div className={cn("flex shrink-0 flex-col gap-1 text-sm text-pretty [@container_stage_(height<30rem)]:hidden", compared && "[@container_stage_(height<46rem)]:hidden")}>
         <p data-feel>
           {describeCurve(settings.curve)} {settings.duration} ms: {describeDuration(settings.duration)}
@@ -54,7 +56,7 @@ export function ExampleStand({ example, onExample, settings, compared, player, r
 
 type CopiesProps = Omit<ExampleStandProps, "className" | "onExample">;
 
-function Copies({ example, settings, compared, player, reducedMotion }: CopiesProps) {
+function Copies({ example, settings, compared, name, comparedName, player, reducedMotion }: CopiesProps) {
   const [done, setDone] = useState(false);
   const [by, setBy] = useState({ pointer: false, focus: false });
   const held = by.pointer || by.focus || done;
@@ -96,7 +98,7 @@ function Copies({ example, settings, compared, player, reducedMotion }: CopiesPr
         }}
       >
         <div ref={attachCurrent} {...copy(settings.curve)}>
-          {compared && <span className="annotation text-muted-foreground">{curveName(settings.curve)}</span>}
+          {compared && <span className="annotation text-muted-foreground">{name}</span>}
           <button
             type="button"
             aria-pressed={done}
@@ -122,7 +124,7 @@ function Copies({ example, settings, compared, player, reducedMotion }: CopiesPr
           // transitions on tall stages too.
           <div aria-hidden className="[@container_stage_(height<38rem)]:invisible [@container_stage_(height<38rem)]:-mt-2 [@container_stage_(height<38rem)]:h-0 [@container_stage_(height<38rem)]:overflow-hidden [@container_stage_(width<42rem)_and_(height<46rem)]:invisible [@container_stage_(width<42rem)_and_(height<46rem)]:-mt-2 [@container_stage_(width<42rem)_and_(height<46rem)]:h-0 [@container_stage_(width<42rem)_and_(height<46rem)]:overflow-hidden">
             <div ref={attachCompared} {...copy(compared)}>
-              <span className="annotation text-muted-foreground">{curveName(compared)}, compared</span>
+              <span className="annotation text-muted-foreground">{comparedName}, compared</span>
               <Card done={done} />
             </div>
           </div>

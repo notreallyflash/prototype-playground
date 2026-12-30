@@ -323,7 +323,8 @@ async function motionTunerChecks(browser, url) {
       await page.goto(path, { waitUntil: "networkidle" });
       const replay = page.getByRole("button", { name: "Replay" });
       check(`motion-tuner ${label}: Replay has the accessible name "Replay"`, (await replay.count()) === 1);
-      await checkIconOnly(page, replay, `motion-tuner ${label}: Replay`, label === "mobile");
+      // Its phone buttons keep their words, under the icons.
+      await checkIconOnly(page, replay, `motion-tuner ${label}: Replay`, false);
 
       await replay.click();
       const t1 = await objectTransform(page);
@@ -333,7 +334,7 @@ async function motionTunerChecks(browser, url) {
       if (label === "mobile") {
         const toggle = page.getByRole("button", { name: "Controls" });
         check('motion-tuner mobile: Controls has the accessible name "Controls"', (await toggle.count()) === 1);
-        await checkIconOnly(page, toggle, "motion-tuner mobile: Controls", true);
+        await checkIconOnly(page, toggle, "motion-tuner mobile: Controls", false);
         await toggle.click();
         await page.waitForTimeout(400);
         check("motion-tuner mobile: drawer opens (in flow)", (await toggle.getAttribute("aria-expanded")) === "true");

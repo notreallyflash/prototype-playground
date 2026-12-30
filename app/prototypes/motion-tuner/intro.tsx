@@ -1,6 +1,7 @@
 import { ColumnsIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { STACKED } from "./stacked";
 
 type IntroProps = {
   comparing: boolean;
@@ -15,12 +16,15 @@ export function Intro({ comparing, onCompare, className }: IntroProps) {
       <div className="min-w-0">
         <p className="font-display text-lg leading-tight font-[650] sm:text-xl">Tune how things move</p>
         <p className="mt-0.5 text-xs text-pretty text-muted-foreground sm:text-sm">
-          Easing is how a movement speeds up and slows down. Feel it on a card, shape it, take the code.
+          Easing is how a movement speeds up and slows down: the difference between smooth and abrupt.
         </p>
       </div>
-      <Button variant="outline" className="size-11 shrink-0 sm:w-auto sm:px-3.5" onClick={onCompare}>
+      <Button variant="outline" className={cn(STACKED, "shrink-0 px-1.5 sm:px-3.5")} onClick={onCompare}>
         {comparing ? <XIcon /> : <ColumnsIcon />}
-        <span className="sr-only sm:not-sr-only">{comparing ? "Stop comparing" : "Compare with the default"}</span>
+        <span>
+          {comparing ? "Stop" : "Compare"}
+          <span className="sr-only sm:not-sr-only">{comparing ? " comparing" : " with the default"}</span>
+        </span>
       </Button>
     </div>
   );

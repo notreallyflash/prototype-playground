@@ -1,7 +1,7 @@
 // @ts-check
 // Pure logic: no React, no DOM. Tested in easing.test.mjs.
-import { DEFAULT_SETTINGS, DURATION_RANGE, FEEL_ORDER, PRESET_GROUPS, RANDOM_DURATION, RANDOM_Y, X_RANGE, Y_RANGE } from "./data.mjs";
-/** @import { Bezier, EasingPreset, MotionSettings, Range } from "./types" */
+import { DEFAULT_SETTINGS, DURATION_RANGE, FEEL_ORDER, PRESET_GROUPS, RANDOM_DURATION, RANDOM_Y, SAVED_MAX, X_RANGE, Y_RANGE } from "./data.mjs";
+/** @import { Bezier, EasingPreset, MotionSettings, Range, SavedCurve } from "./types" */
 
 /** @param {number} value @param {Pick<Range, "min" | "max">} range */
 export const clamp = (value, { min, max }) => Math.min(max, Math.max(min, value));
@@ -58,10 +58,16 @@ export const BROWSER_DEFAULT = /** @type {EasingPreset} */ (PRESETS.find((preset
 /** @param {Bezier} curve */
 export const findPreset = (curve) => PRESETS.find((preset) => sameCurve(preset.curve, curve));
 
-/** The plain name with the usual one, so one teaches the other. @param {Bezier} curve */
-export function curveName(curve) {
+/** @param {Pick<SavedCurve, "id">} saved */
+export const savedName = ({ id }) => `Curve ${id}`;
+
+/** The plain name with the usual one, so one teaches the other. @param {Bezier} curve @param {SavedCurve[]} saved */
+export function curveName(curve, saved = []) {
   const preset = findPreset(curve);
-  if (!preset) return "Your curve";
+  if (!preset) {
+    const own = saved.find((one) => sameCurve(one.curve, curve));
+    return own ? savedName(own) : "Your curve";
+  }
   return preset.feel ? `${preset.feel.name} (${preset.label})` : preset.label;
 }
 
@@ -98,6 +104,16 @@ export function describeCurve(curve) {
   return speed + back + past;
 }
 
+/** Two curves in numbers, at the moment they are furthest apart. @param {Bezier} curve @param {Bezier} compared */
+export function describeDifference(curve, compared) {
+  if (sameCurve(curve, compared)) return "Both are the same. Change this one to see them part.";
+  const percent = (/** @type {number} */ n) => Math.round(n * 100);
+  const [at] = [0.25, 0.5, 0.75]
+    .map((time) => ({ time, solid: progressAt(curve, time), dashed: progressAt(compared, time) }))
+    .sort((a, b) => Math.abs(b.solid - b.dashed) - Math.abs(a.solid - a.dashed));
+  return `After ${percent(at.time)}% of the time, solid is ${percent(at.solid)}% there and dashed is ${percent(at.dashed)}%.`;
+}
+
 /** @param {number} ms */
 export const describeDuration = (ms) =>
   ms < 120 ? "so quick it can be missed." : ms <= 300 ? "quick, a good fit for pointing and pressing." : ms <= 500 ? "steady, a good fit for panels and cards." : ms <= 1000 ? "slow for everyday use, but easy to study." : "very slow, for studying the curve.";
@@ -128,6 +144,19 @@ export function sanitizeSettings(stored) {
   const curve = sanitizeCurve(storedCurve);
   if (!isNumber(duration) || !curve) return DEFAULT_SETTINGS;
   return { duration: refine(duration, DURATION_RANGE), curve };
+}
+
+/** Keeps every saved curve that is still whole. @param {unknown} stored @returns {SavedCurve[]} */
+export function sanitizeSaved(stored) {
+  if (!Array.isArray(stored)) return [];
+  /** @type {SavedCurve[]} */
+  const kept = [];
+  for (const one of stored) {
+    const curve = sanitizeCurve(one?.curve);
+    if (!curve || !isNumber(one.duration) || !Number.isInteger(one.id) || one.id < 1 || kept.some(({ id }) => id === one.id)) continue;
+    kept.push({ id: one.id, duration: refine(one.duration, DURATION_RANGE), curve });
+  }
+  return kept.slice(0, SAVED_MAX);
 }
 
 /** SVG path in a unit box with y flipped, so "up" is progress. @param {Bezier} curve */

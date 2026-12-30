@@ -7,6 +7,9 @@ export type MotionSettings = {
   curve: Bezier;
 };
 
+/** A curve the user kept. Its number is its name. */
+export type SavedCurve = MotionSettings & { id: number };
+
 export type EasingPreset = {
   id: string;
   label: string;

@@ -63,14 +63,16 @@ export function cssFor(use, { duration, curve }) {
 }${calm(use, "transition")}`;
 }
 
-/** For the browser's own element.animate(). @param {MotionSettings} settings */
-export const scriptFor = ({ duration, curve }) => `element.animate(
+/** For the browser's own element.animate(), which no CSS rule for reduced motion reaches. @param {MotionSettings} settings */
+export const scriptFor = ({ duration, curve }) => `const lessMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+element.animate(
   [
     { transform: "translateY(24px)" },
     { transform: "none" },
   ],
   {
-    duration: ${duration},
+    duration: lessMotion ? 0 : ${duration},
     easing: "${toCssEasing(curve)}",
   },
 );`;
@@ -80,4 +82,4 @@ export const tailwindFor = ({ duration, curve }) => `@theme {
   --ease-custom: ${toCssEasing(curve)};
 }
 
-/* class="transition-transform duration-${duration} ease-custom" */`;
+/* class="transition-transform duration-${duration} ease-custom motion-reduce:transition-none" */`;
