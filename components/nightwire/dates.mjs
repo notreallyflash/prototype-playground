@@ -1,16 +1,14 @@
 // @ts-check
 // Calendar-day arithmetic on "YYYY-MM-DD" keys. All in UTC, so a clock change
-// never makes a day 23 or 25 hours long. Only dayKey() reads local time.
+// never makes a day 23 or 25 hours long. Only dayKey() reads a clock: Kuwait's.
+import { region } from "../../lib/region.mjs";
 
 /** @import { Task } from "./types.mjs" */
 
 const DAY_MS = 86_400_000;
 
-/** @param {Date} date @returns {string} the local calendar day */
-export function dayKey(date) {
-  const pad = (/** @type {number} */ n) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
+/** @param {Date} date @returns {string} its calendar day in Kuwait, whatever the device is set to */
+export const dayKey = (date) => region.dayOf(date);
 
 /** @param {string} day */
 const toMs = (day) => Date.parse(`${day}T00:00:00Z`);

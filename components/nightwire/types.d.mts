@@ -1,5 +1,5 @@
 // Shared shapes for Nightwire. Declarations only: the .mjs logic imports them
-// in JSDoc as "./types.mjs". Days are local calendar days, "YYYY-MM-DD".
+// in JSDoc as "./types.mjs". Days are Kuwait's calendar days, "YYYY-MM-DD".
 
 export type Status = "todo" | "doing" | "done";
 export type Priority = "high" | "medium" | "low";

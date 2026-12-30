@@ -6,13 +6,8 @@ const PHONE = { width: 375, height: 740 };
 const TABLET = { width: 820, height: 1100 };
 const DESKTOP = { width: 1280, height: 800 };
 
-/** Runs in the page: its own calendar day, `count` days from today. */
-const dayIn = (page, count) =>
-  page.evaluate((n) => {
-    const date = new Date();
-    date.setDate(date.getDate() + n);
-    return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
-  }, count);
+/** Kuwait's day by the page's clock, `count` days from today. Worked out without the app's code: Kuwait is three hours ahead of UTC all year. */
+const dayIn = (page, count) => page.evaluate((n) => new Date(Date.now() + 3 * 3_600_000 + n * 86_400_000).toISOString().slice(0, 10), count);
 
 const row = (page, title) => page.locator("button[aria-haspopup=dialog]", { hasText: title });
 const button = (page, name) => page.getByRole("button", { name, exact: true });
@@ -40,9 +35,10 @@ const smallButtons = (page) =>
 
 export async function nightwireDailyChecks(browser, url, { check, withPage }) {
   const address = `${url}/prototypes/nightwire`;
-  /** Opens Nightwire, with these tasks or as a first visit. `due` is days from today. */
-  const open = (options, seed, fn) =>
+  /** Opens Nightwire, with these tasks or as a first visit. `due` is days from today. `clock` sets the page's time first. */
+  const open = ({ clock, ...options }, seed, fn) =>
     withPage(browser, { viewport: DESKTOP, reducedMotion: "reduce", ...options }, async (page) => {
+      await clock?.(page);
       await page.goto(address);
       await page.getByRole("heading", { name: "Nightwire", level: 1 }).waitFor();
       if (seed) {
@@ -336,6 +332,48 @@ export async function nightwireDailyChecks(browser, url, { check, withPage }) {
       await page.keyboard.press("Enter");
       await row(page, "Fifth day").waitFor();
       check("nightwire: a task added from an empty day is due that day", await dueBecomes(page, "Fifth day", 4));
+    }),
+
+    // Whatever the device is set to, the day is Kuwait's. In each zone but the last, these moments fall on another day there.
+    ...[
+      ["UTC", "2026-12-30T21:00:00Z", "2026-12-31", "2027-01-01"],
+      ["Europe/London", "2026-12-31T21:00:00Z", "2027-01-01", "2027-01-02"],
+      ["Europe/London", "2027-06-30T23:30:00+01:00", "2027-07-01", "2027-07-02"],
+      ["America/New_York", "2026-12-31T04:30:00Z", "2026-12-31", "2027-01-01"],
+      ["Asia/Dubai", "2026-12-31T20:59:59Z", "2026-12-31", "2027-01-01"],
+      ["Asia/Tokyo", "2026-12-31T16:00:00Z", "2026-12-31", "2027-01-01"],
+      ["Asia/Kuwait", "2026-12-31T21:00:00Z", "2027-01-01", "2027-01-02"],
+    ].map(([timezoneId, at, today, tomorrow]) =>
+      open({ timezoneId, clock: (page) => page.clock.setFixedTime(new Date(at)) }, [{ title: "Late", due: -1 }, { title: "Now", due: 0 }, { title: "Soon", due: 1 }], async (page) => {
+        const name = `nightwire in ${timezoneId} at ${at}`;
+        const has = (heading, title) => section(page, heading).getByRole("checkbox", { name: `Done: ${title}` }).count();
+        check(`${name}: tasks are filed by Kuwait's day`, (await has("Overdue", "Late")) + (await has("Today", "Now")) + (await has("Coming up", "Soon")) === 3);
+        const week = await page.locator("[data-day]").evaluateAll((days) => days.map((day) => day.dataset.day));
+        check(`${name}: the week starts on Kuwait's today`, week.length === 7 && week[0] === today && week[1] === tomorrow, week.join(" "));
+        await page.getByLabel("New task").fill("Call Sam tomorrow");
+        await page.keyboard.press("Enter");
+        await row(page, "Call Sam").waitFor();
+        const added = (await named(page, "Call Sam"))?.due;
+        check(`${name}: "tomorrow" is saved as Kuwait's`, added === tomorrow, added);
+        await button(page, "Move to another day: Late").click();
+        await page.getByRole("menuitem", { name: /^Today/ }).click();
+        await section(page, "Today").getByRole("checkbox", { name: "Done: Late" }).waitFor();
+        const moved = (await named(page, "Late"))?.due;
+        check(`${name}: a task moved to Today is saved as Kuwait's`, moved === today, moved);
+      }),
+    ),
+
+    // Stopped a second before midnight, so neither the 30-second check nor a return to the tab can be what moves the day on.
+    open({ timezoneId: "America/New_York", clock: (page) => page.clock.install({ time: new Date("2026-12-31T20:59:35Z") }) }, [{ title: "Now", due: 0 }, { title: "Soon", due: 1 }], async (page) => {
+      const saved = await tasks(page);
+      const first = () => page.locator("[data-day]").first().getAttribute("data-day");
+      await page.clock.pauseAt(new Date("2026-12-31T20:59:59Z"));
+      const before = await first();
+      await page.clock.runFor(1100);
+      await section(page, "Overdue").waitFor({ timeout: 5000 }).catch(() => {});
+      check("nightwire: an open page moves on at midnight in Kuwait, into the new year", before === "2026-12-31" && (await first()) === "2027-01-01", `${before} ${await first()}`);
+      check("nightwire: then today's task is overdue and tomorrow's is today's", (await section(page, "Overdue").getByRole("checkbox", { name: "Done: Now" }).count()) + (await section(page, "Today").getByRole("checkbox", { name: "Done: Soon" }).count()) === 2);
+      check("nightwire: and nothing saved has changed", JSON.stringify(await tasks(page)) === JSON.stringify(saved));
     }),
 
     // A wide screen is used: the list grows, a long title still wraps at a readable length, and nothing runs off the side.

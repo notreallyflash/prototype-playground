@@ -52,6 +52,20 @@ export async function nightwireTunerChecks(browser, url, { check, withPage }) {
       }),
     ),
 
+    // Left open over midnight in Kuwait, on a device set to another zone.
+    withPage(browser, { viewport: LAYOUTS[1][1], reducedMotion: "reduce", timezoneId: "America/New_York" }, async (page) => {
+      await page.clock.install({ time: new Date("2026-12-31T20:59:35Z") });
+      await page.goto(`${url}/prototypes/nightwire-tuner`);
+      await page.getByRole("checkbox").first().waitFor();
+      const seen = () => page.locator("[data-workbench]").evaluate((preview) => [preview.querySelector("[data-day]").dataset.day, ...[...preview.querySelectorAll("[data-zone=tasks] li")].map((li) => /\d+ days? overdue|Today|Tomorrow/.exec(li.innerText)?.[0] ?? "")].join());
+      await page.clock.pauseAt(new Date("2026-12-31T20:59:59Z"));
+      const before = await seen();
+      await page.clock.runFor(1100);
+      await page.locator("[data-day='2027-01-01']").first().waitFor({ timeout: 5000 }).catch(() => {});
+      const [day, ...labels] = (await seen()).split(",");
+      check("nightwire-tuner: the preview's examples move on at midnight in Kuwait", before.startsWith("2026-12-31,") && day === "2027-01-01" && labels.join() === before.split(",").slice(1).join(), `${before} | ${day},${labels}`);
+    }),
+
     open(LAYOUTS[1][1], async ({ page, press, el, css, select }) => {
       // Every selector finds its element, and what the panel shows as shipped is what the kit draws.
       const wrong = [];
