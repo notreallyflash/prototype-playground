@@ -466,6 +466,13 @@ The theme decision was accepted with a System option; see D-13.
 - **Alternatives:** A link or an iframe: a second app to launch and sign in to, and the owner ruled it out. Calling Atrium's API: demo bookings would reach real calendars and inboxes, and Trail would need its credentials. An API in Trail, as Stockroom has: nothing here needs a server.
 - **Trade-offs:** It is a copy: later changes to Atrium don't arrive by themselves. Rows are 46px instead of 32px, so a half hour is a 44px target. Atrium's sign-in, Admin area, Google Calendar and email are not shown.
 
+### C-32: Trail's frame around a prototype is 52px of header, and the theme control has words
+- **Who:** Claude, 2026-12-30, for the frame review the owner asked for. (C-29 to C-31 are used on unmerged branches.)
+- **Context:** The prototypes felt cramped. Measured from 320 to 1920px, the frame takes no width: `main` is always as wide as the window, with nothing scaled. It took 64px of height, set by a bordered theme control. The monitor icon was read as a desktop view, and touch has no tooltip to say otherwise. The browser's own bar followed the device, not the chosen theme.
+- **Decision:** The header is 52px on prototype and documentation pages: 44px controls and their focus outlines. Light, Dark and System show their words there. The browser's bar takes the theme chosen in Trail. Each prototype keeps its own width.
+- **Alternatives:** One width for all: a calendar, a table and a reading list need different ones. A header that hides while scrolling, or a full-screen button: the way back must stay in view (C-27). A device preview: nobody asked for one, and the browser window already is one.
+- **Trade-offs:** Only 12px more height. The empty sides on wide screens come from Stockroom's (1024px) and Nightwire's (1152px) own limits, and are theirs to change. The gallery's theme control keeps its icons alone.
+
 ### C-17: accepted as D-22
 The gallery card naming was accepted by the owner; see D-22.
 

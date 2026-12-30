@@ -29,6 +29,69 @@ const ok = (r) => r.text === "Gallery" && r.onScreen && r.onTop && r.large && r.
 
 const toTheEnd = (page) => page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
 
+/**
+ * Trail's frame around a prototype is the header and nothing else: the
+ * prototype has the whole width and the rest of the height, and the theme
+ * control says what it does.
+ */
+export async function frameChecks(browser, url, { check, withPage, slugs }) {
+  await withPage(browser, { viewport: { width: 1440, height: 900 }, colorScheme: "dark", reducedMotion: "reduce" }, async (page) => {
+    for (const slug of slugs) {
+      await page.goto(`${url}/prototypes/${slug}`, { waitUntil: "networkidle" });
+      const bad = [];
+      for (const width of [320, 375, 640, 768, 1024, 1280, 1440]) {
+        await page.setViewportSize({ width, height: 800 });
+        const at = await page.evaluate(() => {
+          const header = document.querySelector("[data-trail-header]");
+          const main = document.querySelector("main").getBoundingClientRect();
+          const buttons = [...header.querySelectorAll("[aria-label=Theme] button")].map((b) => {
+            const words = document.createRange();
+            words.selectNodeContents(b);
+            const [box, text] = [b.getBoundingClientRect(), words.getBoundingClientRect()];
+            return { word: b.innerText.trim(), ok: box.width >= 44 && box.height >= 44 && box.right <= innerWidth && text.left >= box.left && text.right <= box.right && text.top >= box.top && text.bottom <= box.bottom };
+          });
+          return {
+            header: header.offsetHeight, said: getComputedStyle(document.documentElement).getPropertyValue("--trail-header"), main: [main.left, main.width, main.top],
+            words: buttons.map((b) => b.word).join(), fits: buttons.every((b) => b.ok) && header.scrollWidth <= header.clientWidth && document.documentElement.scrollWidth <= innerWidth, width: document.documentElement.clientWidth,
+          };
+        });
+        const ok = at.header === 52 && at.said === "3.25rem" && at.main[0] === 0 && at.main[1] === at.width && at.main[2] === 52 && at.words === "Light,Dark,System" && at.fits;
+        if (!ok) bad.push({ width, ...at });
+      }
+      check(`frame: ${slug} has the whole width below a 52px header, and the theme control its words, from 320 to 1440px`, bad.length === 0, JSON.stringify(bad));
+    }
+
+    // Each choice, against a device that wants the other, and System with a device that changes.
+    const bar = { dark: "#100e0c", light: "#f9f6f1" };
+    const shows = async (pressed, theme) => {
+      const at = await page.waitForFunction(([pressed, theme, color]) => {
+        const chosen = [...document.querySelectorAll("[aria-label=Theme] [aria-pressed=true]")].map((b) => b.getAttribute("aria-label")).join();
+        const metas = [...document.querySelectorAll("meta[name=theme-color]")];
+        return chosen === pressed && document.documentElement.classList.contains("dark") === (theme === "dark") && metas.length === 1 && metas[0].content === color;
+      }, [pressed, theme, bar[theme]], { timeout: 3000 }).then(() => true, () => false);
+      return at;
+    };
+    const press = (name) => page.getByRole("group", { name: "Theme" }).getByRole("button", { name, exact: true }).click();
+    const seen = [];
+    await press("Light");
+    seen.push(["Light on a dark device", await shows("Light", "light")]);
+    await page.reload({ waitUntil: "networkidle" });
+    seen.push(["Light, reloaded", await shows("Light", "light")]);
+    await press("System");
+    seen.push(["System on a dark device", await shows("System", "dark")]);
+    await page.emulateMedia({ colorScheme: "light" });
+    seen.push(["System, the device turns light", await shows("System", "light")]);
+    await page.reload({ waitUntil: "networkidle" });
+    seen.push(["System, reloaded", await shows("System", "light")]);
+    await press("Dark");
+    seen.push(["Dark on a light device", await shows("Dark", "dark")]);
+    for (const name of ["Light", "System", "Dark", "Light", "Dark", "System"]) await press(name);
+    seen.push(["System after switching fast", await shows("System", "light")]);
+    const wrong = seen.filter(([, ok]) => !ok).map(([what]) => what);
+    check("frame: Light, Dark and System set the page, the pressed button and the browser's bar", wrong.length === 0, wrong.join("; "));
+  });
+}
+
 /** @param {{ check: Function, withPage: Function, slugs: string[] }} tools */
 export async function galleryLinkChecks(browser, url, { check, withPage, slugs }) {
   const paths = slugs.flatMap((slug) => [`/prototypes/${slug}`, `/how-it-works/${slug}`]);
@@ -83,6 +146,8 @@ export async function galleryLinkChecks(browser, url, { check, withPage, slugs }
     }),
   ));
 
+  await frameChecks(browser, url, { check, withPage, slugs });
+
   if (!slugs.includes("nightwire")) return;
   // Nightwire's week stays in view beside the list, below the header.
   await withPage(browser, { viewport: { width: 1280, height: 800 } }, async (page) => {
@@ -94,7 +159,7 @@ export async function galleryLinkChecks(browser, url, { check, withPage, slugs }
       const h1 = document.querySelector("h1").getBoundingClientRect();
       return { header: header.bottom, h1: h1.top, scrollY };
     });
-    check("gallery link: nightwire's week column sticks below the header", at.scrollY === 300 && at.header === 64 && at.h1 >= at.header, JSON.stringify(at));
+    check("gallery link: nightwire's week column sticks below the header", at.scrollY === 300 && at.header === 52 && at.h1 >= at.header, JSON.stringify(at));
 
     // Rows slide in a view transition: the header is a layer of its own, above them.
     const layers = await page.evaluate(async () => {
