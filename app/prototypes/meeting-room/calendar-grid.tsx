@@ -45,8 +45,9 @@ interface CalendarGridProps {
  *
  * - Booked time: other people's in a neutral fill with a dark edge; yours in soft clay with
  *   a terracotta edge and "Yours"; ended bookings flat with an outline and "Ended".
- * - Free time that can still be booked: one button per half hour, quiet until hover or
- *   focus. One Tab stop for all of them; the arrow keys move between times and columns.
+ * - Free time that can still be booked: one button per half hour, always showing a plus and
+ *   its time, quietly; hover and focus add a fill and an outline. One Tab stop for all of
+ *   them; the arrow keys move between times and columns.
  * - The current time: a terracotta line across today's columns, its time in the axis.
  *
  * The page scrolls, not the calendar: its header row stays pinned below the toolbar, and a
@@ -306,7 +307,7 @@ export function CalendarGrid({
                   tabIndex={slot.key === activeKey ? 0 : -1}
                   onClick={() => onBook(column.room, column.day, slot.start)}
                   aria-label={`Book ${column.room.name} from ${formatTime(slot.start)}, ${dayName}`}
-                  className="absolute inset-x-[3px] z-[2] flex h-[46px] items-center gap-1.5 rounded-[5px] px-2.5 text-left text-[0.8125rem] font-semibold text-transparent hover:bg-accent hover:text-(--primary-strong) hover:shadow-[inset_0_0_0_1px_var(--clay-line)] focus-visible:bg-accent focus-visible:text-(--primary-strong) focus-visible:outline-offset-[-2px] active:bg-(--clay)"
+                  className="absolute inset-x-[3px] z-[2] flex h-[46px] items-center gap-1.5 rounded-[5px] px-2.5 text-left text-[0.8125rem] font-medium text-muted-foreground hover:bg-accent hover:text-(--primary-strong) hover:shadow-[inset_0_0_0_1px_var(--clay-line)] focus-visible:bg-accent focus-visible:text-(--primary-strong) focus-visible:outline-offset-[-2px] active:bg-(--clay)"
                   style={{ top: y(slot.minutes) }}
                 >
                   <Icon name="plus" size={14} />
@@ -380,7 +381,10 @@ export function CalendarGrid({
         aria-label="Legend"
         className="flex flex-wrap gap-x-5 gap-y-2 border-t border-border px-4 py-2.5 text-[0.8125rem] text-muted-foreground"
       >
-        <LegendItem swatch="bg-card shadow-[inset_0_0_0_1px_var(--input)]">Available: select a half hour</LegendItem>
+        <li className="inline-flex items-center gap-[7px]">
+          <Icon name="plus" size={14} />
+          Available: select a half hour
+        </li>
         <LegendItem swatch="bg-(--booked) shadow-[inset_4px_0_0_var(--booked-edge)]">Booked</LegendItem>
         <LegendItem swatch="bg-(--own) shadow-[inset_4px_0_0_var(--own-edge)]">Your booking</LegendItem>
         <LegendItem swatch="bg-(--past) shadow-[inset_0_0_0_1px_var(--past-line)]">Ended</LegendItem>

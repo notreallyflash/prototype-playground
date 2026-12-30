@@ -22,6 +22,8 @@ data.mjs (rooms, one invented working week)     localStorage (the visitor's chan
 
 **What comes from Atrium.** The calendar, booking form, dialogs, phone layout, My Bookings, wording and light colours are Atrium's own, moved to Trail's tokens. `bookings.mjs` does what Atrium's server does: the same free time, rules and messages.
 
+**What Trail does differently.** In Atrium's calendar, a free half hour looks empty until it is pointed at. Here it always shows a plus and its time, so it can be found by touch and at a glance. This is a deliberate improvement in the prototype, not a copy of Atrium. The booking rules are unchanged.
+
 **What stays out.** Nothing here calls Atrium: no server, database, sign-in, Google Calendar or email. Atrium keeps running separately, and nothing done here reaches it. Its Admin area is not included.
 
 **The demo week.** `data.mjs` holds one working week that repeats around today, so the schedule looks lived-in on any date. The people and meetings are invented. Only the visitor's changes are stored.
@@ -29,7 +31,10 @@ data.mjs (rooms, one invented working week)     localStorage (the visitor's chan
 ## Frontend / API
 - No API. State lives in the browser under `trail:meeting-room:bookings`: `{ added: Booking[], cancelled: string[] }`.
 - **Day view**: every room on one day. **Week view**: one room, Sunday to Saturday. The office is open 08:00 to 18:00, Sunday to Thursday, Kuwait time, whatever the visitor's own time zone.
+- **Free times**: in the calendar, each free half hour that can still be booked shows a plus and its time. Pointing at it or focusing it adds a fill and an outline. Booked, ended and past times never show the plus.
 - **Booking**: press a free half hour, "Book a room", or Book in a room's details. Start and end offer only free time, so a clash can't be picked. The rules are checked again when it is sent: half-hour steps, not in the past, within office hours, no overlap, no more people than the room holds.
+- **Dialogs**: the title, and the booking form's buttons, stay in view; only the fields between them scroll. A field that needs correcting is brought into view with its label and message.
+- **Demo notice**: "Demo · Sample data. No real rooms are booked." In the app bar from 1100px up, in a slim line under it below that.
 - **Confirmation**: the dialog shows what was booked. Done shows it on the schedule, with focus on it.
 - **After hours or at the weekend**, a message offers the next day with free time, and "Book a room" starts there.
 - **Cancelling** takes two steps and frees the time. The booking stays under "Past & cancelled".

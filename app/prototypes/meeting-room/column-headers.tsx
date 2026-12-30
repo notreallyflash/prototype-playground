@@ -14,12 +14,12 @@ function bookingCount(data: Availability): string {
 /** A room's heading in the Day view: its name and details, how many it holds, and what it is doing. */
 export function RoomColumnHeader({ room, data, now, day, onBook, onShowWeek }: { room: Room; data: Availability; now: number; day: string; onBook: () => void; onShowWeek: () => void }) {
   return (
-    <div className="min-w-0 py-2.5 pr-2.5 pl-3.5">
+    <div className="min-w-0 pt-2.5 pr-2.5 pb-1.5 pl-3.5">
       <div className="flex items-center justify-between gap-1">
         <h3 className="min-w-0 text-[0.9375rem] leading-5 font-semibold tracking-[-0.005em] break-words">{room.name}</h3>
         <RoomInfoButton room={room} onBook={onBook} onShowWeek={onShowWeek} />
       </div>
-      <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+      <div className="mt-0.5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
         <span className={META}>{capacityText(room)}</span>
         {data.window && (day === officeDay(now) ? <RoomStatusLine data={data} now={now} isToday /> : <span className={META}>{bookingCount(data)}</span>)}
       </div>

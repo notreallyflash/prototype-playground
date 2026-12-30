@@ -9,14 +9,25 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: "bookings", label: "My Bookings" },
 ];
 
+/** Says that nothing here is real. */
+function DemoNotice({ className }: { className: string }) {
+  return (
+    <p data-demo className={`text-[0.8125rem] text-foreground ${className}`}>
+      <strong className="font-semibold text-(--primary-strong)">Demo</strong> · Sample data. No real rooms are booked.
+    </p>
+  );
+}
+
 /**
  * Atrium's app bar: its mark, the two sections, and who is booking. It scrolls
  * away, because Trail's header stays. On a phone the sections are a bar at the
- * bottom of the screen, within thumb reach.
+ * bottom of the screen, within thumb reach. The demo notice sits in the bar
+ * where there is room, and in a slim line under it otherwise.
  */
 export function AppBar({ section, onOpen, onReset }: { section: Section; onOpen: (section: Section) => void; onReset?: () => void }) {
   const initials = VISITOR.split(" ").map((name) => name[0]).join("");
   return (
+    <>
     <div data-app-bar className="flex h-14 items-center gap-3 border-b border-border bg-card px-4 sm:gap-7 sm:px-6">
       <Brand size={26} />
       <nav
@@ -40,7 +51,8 @@ export function AppBar({ section, onOpen, onReset }: { section: Section; onOpen:
           </button>
         ))}
       </nav>
-      <div className="ml-auto flex min-w-0 items-center gap-2.5">
+      <DemoNotice className="ml-auto hidden rounded-full bg-(--clay) px-3 py-1 whitespace-nowrap min-[1100px]:block" />
+      <div className="ml-auto flex min-w-0 items-center gap-2.5 min-[1100px]:ml-0">
         {onReset && (
           <button
             type="button"
@@ -60,9 +72,10 @@ export function AppBar({ section, onOpen, onReset }: { section: Section; onOpen:
             <span className="sr-only">Booking as </span>
             {VISITOR}
           </span>
-          <span className="block truncate text-xs text-muted-foreground">Demo data</span>
         </span>
       </div>
     </div>
+    <DemoNotice className="border-b border-border bg-(--clay) px-4 py-1 sm:px-6 min-[1100px]:hidden" />
+    </>
   );
 }

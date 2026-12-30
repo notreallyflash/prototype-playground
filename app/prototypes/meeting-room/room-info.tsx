@@ -99,7 +99,7 @@ export function RoomInfoButton({ room, onBook, onShowWeek }: RoomInfoButtonProps
             close(true);
           }
         }}
-        className={`-my-2 -mr-2 inline-flex size-11 shrink-0 items-center justify-center rounded-md ${
+        className={`-my-2.5 -mr-2 inline-flex size-11 focus-visible:outline-offset-[-2px] shrink-0 items-center justify-center rounded-md ${
           open ? "bg-foreground text-background" : "text-muted-foreground hover:bg-muted hover:text-foreground active:bg-border"
         }`}
       >
