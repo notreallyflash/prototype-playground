@@ -3,10 +3,6 @@
 /** @import { AdjustedReason, MovementType, Reason, ReceivedReason, ShippedReason, SortKey, Unit } from "./types.mjs" */
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
-/** The stockroom's own clock: every time shown and every day's start, wherever the browser or server is. */
-export const TIME_ZONE = "Asia/Kuwait";
-/** Kuwait is UTC+3 all year: it has no daylight saving. A test checks this against TIME_ZONE. */
-export const UTC_OFFSET_MS = 3 * 60 * 60 * 1000;
 /** Days of history used for usage and days left. */
 export const USAGE_WINDOW_DAYS = 30;
 /** A product with this many days left or fewer is low, whatever its level. */

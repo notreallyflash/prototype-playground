@@ -1,7 +1,8 @@
 // @ts-check
 // The stock rules (plan §3). Pure: every function takes the clock as input.
 /** @import { Movement, Overview, Product, ProductView, StockStatus } from "./types.mjs" */
-import { COVER_DAYS, DAY_MS, LEAD_TIME_DAYS, SERIES_DAYS, USAGE_WINDOW_DAYS, UTC_OFFSET_MS } from "./data.mjs";
+import { COVER_DAYS, DAY_MS, LEAD_TIME_DAYS, SERIES_DAYS, USAGE_WINDOW_DAYS } from "./data.mjs";
+import { region } from "../../../lib/region.mjs";
 
 const USAGE_REASONS = new Set(["order", "internal-use"]);
 
@@ -94,7 +95,7 @@ export function viewOf(product, movements, now) {
 
 /** Midnight in Kuwait at or before `ms`. @param {number} ms */
 export function startOfDay(ms) {
-  return Math.floor((ms + UTC_OFFSET_MS) / DAY_MS) * DAY_MS - UTC_OFFSET_MS;
+  return region.startOfDay(region.dayOf(ms));
 }
 
 /**

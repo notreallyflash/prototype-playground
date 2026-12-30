@@ -1,12 +1,10 @@
 // @ts-check
 // GBP and en-GB formatting, in one place (plan §7). Money is integer pence.
 /** @import { Unit } from "./types.mjs" */
-import { TIME_ZONE } from "./data.mjs";
+import { region } from "../../../lib/region.mjs";
 
 const pounds = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
 const wholePounds = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", minimumFractionDigits: 0, maximumFractionDigits: 0 });
-const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: TIME_ZONE });
-const dayTime = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: TIME_ZONE });
 const integer = new Intl.NumberFormat("en-GB");
 
 /**
@@ -64,12 +62,12 @@ export function penceToInput(pence) {
 
 /** "21 Dec" (Kuwait) @param {string} iso */
 export function formatDay(iso) {
-  return day.format(new Date(iso));
+  return region.formatInstant(iso, { day: "numeric", month: "short" });
 }
 
 /** "21 Dec, 14:05" (Kuwait) @param {string} iso */
 export function formatDayTime(iso) {
-  return dayTime.format(new Date(iso));
+  return region.formatInstant(iso, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
 /** "1,240" @param {number} n */

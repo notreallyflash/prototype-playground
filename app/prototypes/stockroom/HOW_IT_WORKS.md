@@ -51,7 +51,7 @@ The data is a **shared demo**: one in-memory data set on the server, the same fo
   - Daily usage is the last 30 days of shipments (orders and internal use), divided by 30. Days left is the level divided by that.
   - **Low**: at or below the reorder point, or 7 days left or fewer (the lead time). **Out**: nothing on hand.
   - Suggested reorder (Low and Out only): enough for 30 days of usage, never less than twice the reorder point, minus the level.
-- **Times**: the stockroom keeps Kuwait time (`Asia/Kuwait`, UTC+3 all year), whatever the browser or server is set to. Times are stored and sorted as UTC instants, shown in Kuwait time (`format.mjs`), and a day in the 30-day series or the demo data starts at midnight in Kuwait (`startOfDay`).
+- **Times**: the stockroom keeps Kuwait time (`Asia/Kuwait`, from Trail's shared `lib/region.mjs`), whatever the browser or server is set to. Times are stored and sorted as UTC instants, shown in Kuwait time (`format.mjs`), and a day in the 30-day series or the demo data starts at midnight in Kuwait (`startOfDay`).
 - **Status display (D-19)**: a word and a shape. In stock is a filled dot (muted), Low a half dot (foreground), Out a ring in the red `destructive` token, at least 4.5:1. Low and Out sit in a pale pill, so they stand out down the list. The signal colour is never a status.
 - **List (W1, W5)**:
   - The overview leads with what needs attention: how many products, a bar of out, low and healthy stock with its counts, and **Review**. Review lists exactly those products, clearing any search or category, what is out first and then the fewest days left; the card then says "Shown below" and has the selected border.

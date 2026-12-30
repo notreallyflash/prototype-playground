@@ -1,7 +1,7 @@
 // Unit tests for the stock rules (plan §3). npm run test:units
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { DAY_MS, TIME_ZONE, UTC_OFFSET_MS } from "./data.mjs";
+import { DAY_MS } from "./data.mjs";
 import { dailyUsage, daysLeft, levelOf, overviewOf, seriesOf, startOfDay, statusOf, suggestedReorder, viewOf } from "./stock.mjs";
 
 const NOW = Date.UTC(2026, 11, 22, 9);
@@ -85,8 +85,7 @@ describe("series and overview", () => {
     assert.equal(startOfDay(midnight), midnight);
     assert.equal(startOfDay(midnight - 1), midnight - DAY_MS);
     assert.equal(startOfDay(midnight + DAY_MS - 1), midnight);
-    const clock = new Intl.DateTimeFormat("en-GB", { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-    for (const month of [0, 3, 6, 9]) assert.equal(clock.format(Date.UTC(2026, month, 1) - UTC_OFFSET_MS), "00:00");
+    for (const month of [0, 3, 6, 9]) assert.equal(startOfDay(Date.UTC(2026, month, 1, 12)), Date.UTC(2026, month, 0, 21), "in every season");
   });
 
   test("a movement either side of midnight in Kuwait counts on its own day", () => {
