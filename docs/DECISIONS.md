@@ -467,8 +467,15 @@ The theme decision was accepted with a System option; see D-13.
 - **Alternatives:** A link or an iframe: a second app to launch and sign in to, and the owner ruled it out. Calling Atrium's API: demo bookings would reach real calendars and inboxes, and Trail would need its credentials. An API in Trail, as Stockroom has: nothing here needs a server.
 - **Trade-offs:** It is a copy: later changes to Atrium don't arrive by themselves. Rows are 46px instead of 32px, so a half hour is a 44px target. Atrium's sign-in, Admin area, Google Calendar and email are not shown.
 
-### C-31: The gallery says what Trail is for, and sorts prototypes into apps and design tools
-- **Who:** Claude, 2026-12-30, for the first-impression pass the owner asked for. (C-29 and C-30 are used on unmerged branches.)
+### C-32: Trail's frame around a prototype is 52px of header
+- **Who:** Claude, 2026-12-30, for the frame review the owner asked for.
+- **Context:** The prototypes felt cramped. Measured from 320 to 1920px, the frame takes no width: `main` is always as wide as the window, with nothing scaled. It took 64px of height, set by a bordered theme control. The monitor icon was read as a desktop view, and touch has no tooltip to say otherwise. The browser's own bar followed the device, not the chosen theme.
+- **Decision:** The header is 52px on prototype and documentation pages: 44px controls and their focus outlines. The theme control is the menu in D-13, as amended: it names its choices, and its button is 44px. The browser's bar takes the theme chosen in Trail. Each prototype keeps its own width.
+- **Alternatives:** One width for all: a calendar, a table and a reading list need different ones. A header that hides while scrolling, or a full-screen button: the way back must stay in view (C-27). A device preview: nobody asked for one, and the browser window already is one.
+- **Trade-offs:** Only 12px more height. The empty sides on wide screens came from Stockroom's and Nightwire's own limits, and were theirs to change (C-30, C-29).
+
+### C-33: The gallery says what Trail is for, and sorts prototypes into apps and design tools
+- **Who:** Claude, 2026-12-30, for the first-impression pass the owner asked for.
 - **Context:** The introduction said what the entries were, not why they exist. The same thing was called a prototype, an experiment and an entry. Five unrelated cards sat in one list, whichever was edited last on top, and the first one started 550px down. The sign-in page explained nothing, and a crash showed the framework's own message.
 - **Decision:** The introduction leads with the purpose. Two sections, worked out from the tags, each newest first (R09). "Prototype" is the only word for a prototype. The sign-in page says that the gallery is private and how to get access. `app/error.tsx` offers a reload and a way back, and like the 404 names nothing, as signed-out visitors can see it.
 - **Atrium's name (Owner, 2026-12-30):** The Meeting Room prototype is shown as "Atrium", the name of the real product it copies. Its description says it isn't connected to that product. The slug, route, storage key and entry number stay `meeting-room`'s.

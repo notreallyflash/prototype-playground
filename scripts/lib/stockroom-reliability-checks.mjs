@@ -966,7 +966,7 @@ async function signOutChecks(open, other, check) {
     return o;
   };
   for (const [where, leave] of [
-    ["on the list of experiments", (page) => page.locator("header a").filter({ hasText: "Experiments" }).first().click()],
+    ["in the gallery", (page) => page.getByRole("link", { name: "Gallery, all prototypes", exact: true }).click()],
     ["on How it works", (page) => page.locator('header a[href*="/how-it-works/"]').first().click()],
     ["on a page that never loaded Stockroom", async (page) => {
       await page.goto(new URL("/", page.url()).href);

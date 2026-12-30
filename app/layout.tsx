@@ -1,4 +1,4 @@
-import type { Metadata, Viewport } from "next";
+import type { Metadata } from "next";
 import { Bricolage_Grotesque, Instrument_Sans, JetBrains_Mono } from "next/font/google";
 import { SignOutWatch } from "@/components/sign-out-watch";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -36,14 +36,6 @@ export const metadata: Metadata = {
   title: { default: "Trail", template: "%s · Trail" },
   description: "A private gallery of working prototypes.",
   icons: { icon: `data:image/svg+xml,${encodeURIComponent(ICON)}` },
-};
-
-// The browser's own bar matches ink or paper (hex: not every browser reads oklch here).
-export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#100e0c" },
-    { media: "(prefers-color-scheme: light)", color: "#f9f6f1" },
-  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
