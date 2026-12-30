@@ -1,5 +1,6 @@
 // @ts-check
 // Pure logic: no React, no DOM. Tested in easing.test.mjs.
+import { region } from "../../../lib/region.mjs";
 import { DEFAULT_SETTINGS, DURATION_RANGE, FEEL_ORDER, PRESET_GROUPS, RANDOM_DURATION, RANDOM_Y, SAVED_MAX, X_RANGE, Y_RANGE } from "./data.mjs";
 /** @import { Bezier, EasingPreset, MotionSettings, Range, SavedCurve } from "./types" */
 
@@ -20,6 +21,18 @@ export const refine = (value, range) => roundTo(value, range, range.precision);
 export function parseNumber(text) {
   const clean = text.trim().replace(",", ".").replace("−", "-");
   return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(clean) ? Number(clean) : null;
+}
+
+/**
+ * A typed duration, or null when it isn't clearly one. A comma only separates
+ * thousands: "1,200" is 1200, and "1,20" is nothing. Neither is "1.200", which
+ * means 1200 in some countries and 1.2 in others.
+ * @param {string} text
+ */
+export function parseWhole(text) {
+  const clean = text.trim();
+  const plain = /^[+-]?\d{1,3}(\.\d{3})+$/.test(clean) ? null : region.ungroup(clean);
+  return plain === null ? null : parseNumber(plain);
 }
 
 /** How far an arrow key goes: Shift is coarse, Alt is fine. @param {Range} range @param {{ shiftKey: boolean, altKey: boolean }} keys */

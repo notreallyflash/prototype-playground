@@ -4,6 +4,7 @@ export function clamp(value: number, range: Pick<Range, "min" | "max">): number;
 export function snap(value: number, range: Range): number;
 export function refine(value: number, range: Range): number;
 export function parseNumber(text: string): number | null;
+export function parseWhole(text: string): number | null;
 export function nudgeSize(range: Range, keys: { shiftKey: boolean; altKey: boolean }): number;
 export function rangeOf(index: number): Range;
 export function setCurvePoint(curve: Bezier, index: number, value: number): Bezier;
