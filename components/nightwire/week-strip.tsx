@@ -105,7 +105,7 @@ function DayTasks({ day, tasks }: { day: string; tasks: Task[] }) {
   );
 }
 
-const KEY: [string, string][] = [["Late", LATE], ["High", BLOCK.high], ["Medium", BLOCK.medium], ["Low", BLOCK.low]];
+const KEY: [string, string][] = [["Overdue", LATE], ["High", BLOCK.high], ["Medium", BLOCK.medium], ["Low", BLOCK.low]];
 
 /** What the blocks' colours mean. */
 export function WeekKey({ className }: { className?: string }) {

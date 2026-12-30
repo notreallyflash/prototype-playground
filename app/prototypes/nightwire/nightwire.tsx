@@ -60,25 +60,32 @@ function Board({ today }: { today: string }) {
   const deleting = useRef<Task | null>(null);
   const list = useRef<HTMLDivElement>(null);
 
-  const week = weekLoad(tasks, today);
   const projects = projectsOf(tasks);
   // A filter goes when its last task or its day does.
-  const filter: Filter = {
-    day: week.some(({ day }) => day === chosen.day) ? chosen.day : null,
-    project: chosen.project !== null && projects.includes(chosen.project) ? chosen.project : null,
-  };
+  const project = chosen.project !== null && projects.includes(chosen.project) ? chosen.project : null;
+  // The week and the count cover what the list can show, so pressing a day never finds fewer tasks than it promised.
+  const inProject = tasks.filter((task) => project === null || task.project === project);
+  const week = weekLoad(inProject, today);
+  const filter: Filter = { day: week.some(({ day }) => day === chosen.day) ? chosen.day : null, project };
   const terms = searchTerms(query);
   const found = tasks.filter((task) => matchesSearch(task, terms));
   const shown = found.filter((task) => matches(task, filter, today));
   // Matches the filters hide, so a search never says "nothing" too soon.
   const outside = terms.length > 0 ? found.length - shown.length : 0;
   const groups = groupTasks(shown, today);
-  const open = tasks.filter((task) => task.status !== "done").length;
+  const open = inProject.filter((task) => task.status !== "done").length;
   const samples = untouchedSamples(tasks, sampleTasks(today));
 
   // Out of the way while the list is narrowed, or on a phone the result of the press is below the screen.
   const offerSamples = samples.length > 0 && terms.length === 0 && filter.day === null && filter.project === null;
   const shownOpen = shown.filter((task) => task.status !== "done").length;
+
+  // Said only of the whole list: a filter or a search may be hiding today's tasks.
+  const later = [...groups.doing, ...groups.todo].some((task) => task.due !== today);
+  const freeToday =
+    shownOpen > 0 && terms.length === 0 && filter.project === null
+      ? `Nothing ${groups.overdue.length > 0 ? "else " : ""}is due today.${later ? " To bring a task forward, press its calendar button." : ""}`
+      : undefined;
 
   const edits = editor ? draftChanges(editor.task, editor.draft) : {};
   const unsaved = Boolean(editor?.open) && Object.keys(edits).length > 0;
@@ -148,11 +155,11 @@ function Board({ today }: { today: string }) {
     });
   };
 
-  const reschedule = (late: Task[], day: string | null) => {
-    const to = day ? `to ${dayInSentence(day, today)}` : "to no date";
-    const message = late.length === 1 ? `Moved ${to}: ${late[0].title}` : `Moved ${late.length} tasks ${to}`;
+  const movedTo = (day: string | null, what = "") => `Moved ${what}to ${day ? dayInSentence(day, today) : "no date"}`;
+  const reschedule = (moved: Task[], day: string | null) => {
+    const message = moved.length === 1 ? `${movedTo(day)}: ${moved[0].title}` : movedTo(day, `${moved.length} tasks `);
     tried("move");
-    change(() => editAll(late, { due: day }, message), `edit-${late[0].id}`);
+    change(() => editAll(moved, { due: day }, message), `edit-${moved[0].id}`);
   };
   const { drag, ghost, grab } = useDayDrag((task, day) => reschedule([task], day));
 
@@ -165,9 +172,11 @@ function Board({ today }: { today: string }) {
   const saveEdits = () => {
     if (!editor) return;
     if (!unsaved) return setEditor({ ...editor, open: false });
-    const completed = edits.status === "done";
-    const task = edit(editor.task, edits, completed ? `Done: ${edits.title ?? editor.task.title}` : undefined);
-    // Ticking a late task under "today" may hide it; that has its own undo.
+    const moved = edits.due !== undefined && Object.keys(edits).length === 1;
+    if (edits.due !== undefined) tried("move");
+    const what = edits.status === "done" ? "Done" : moved ? movedTo(edits.due ?? null) : "Saved";
+    const task = edit(editor.task, edits, `${what}: ${edits.title ?? editor.task.title}`);
+    // Ticking an overdue task under "today" may hide it; that has its own undo.
     if (edits.project !== undefined || edits.due !== undefined || edits.title !== undefined || edits.notes !== undefined) reveal(task);
     setEditor({ ...editor, open: false, asking: false });
   };
@@ -244,6 +253,8 @@ function Board({ today }: { today: string }) {
           <TaskList
             groups={groups}
             today={today}
+            byDay={filter.day === null || filter.day === today}
+            freeToday={freeToday}
             glitchId={glitchId}
             freshId={freshId}
             onGrab={grab}

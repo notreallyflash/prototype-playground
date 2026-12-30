@@ -36,7 +36,7 @@ export function EmptyList({ none, query, filter, onExample, onAdd, onShowAll }: 
   const within = filter.project ? ` in #${filter.project}` : "";
   if (none) {
     return (
-      <Empty title="A clear board" text="Type your first task above. End with a day to put it on the week, and add !high or #project if you like.">
+      <Empty title="No tasks yet" text="Type your first task above. End with a day to put it on the week, and add !high or #project if you like.">
         <KitButton tone="outline" onClick={onExample}>Fill in an example</KitButton>
       </Empty>
     );
@@ -45,7 +45,7 @@ export function EmptyList({ none, query, filter, onExample, onAdd, onShowAll }: 
     return <Empty title={`Nothing matches “${query}”`} text={`${within || filter.day ? `Searched${within}${filter.day ? ` on ${longDay(filter.day)}` : ""}. ` : ""}Titles, notes and projects are searched.`} />;
   }
   return (
-    <Empty title={filter.day ? `Nothing due ${longDay(filter.day)}${within}` : `Nothing${within}`} text={filter.day ? "A free day, or room for something that’s late." : ""}>
+    <Empty title={filter.day ? `Nothing due ${longDay(filter.day)}${within}` : `Nothing${within}`} text={filter.day ? "A free day, or room for something overdue." : ""}>
       <KitButton onClick={onAdd}>Add a task</KitButton>
       <KitButton tone="outline" onClick={onShowAll}>Show all tasks</KitButton>
     </Empty>

@@ -1,12 +1,12 @@
 {
   "title": "Nightwire",
-  "description": "A task manager with a cyber look: type a task with its day, priority and project in one line, and see the week's load as stacked signal blocks.",
+  "description": "Plan your week: add a task in one line, see what's overdue and what's due today, and move work to a quieter day.",
   "tags": [
     "tasks",
     "productivity"
   ],
   "createdAt": "2026-12-24",
-  "updatedAt": "2026-12-29T10:29:22.634Z",
+  "updatedAt": "2026-12-30T09:28:13.152Z",
   "hidden": false,
   "public": false
 }

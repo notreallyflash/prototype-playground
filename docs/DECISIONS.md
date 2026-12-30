@@ -467,6 +467,14 @@ The theme decision was accepted with a System option; see D-13.
 - **Alternatives:** A link or an iframe: a second app to launch and sign in to, and the owner ruled it out. Calling Atrium's API: demo bookings would reach real calendars and inboxes, and Trail would need its credentials. An API in Trail, as Stockroom has: nothing here needs a server.
 - **Trade-offs:** It is a copy: later changes to Atrium don't arrive by themselves. Rows are 46px instead of 32px, so a half hour is a 44px target. Atrium's sign-in, Admin area, Google Calendar and email are not shown.
 
+### C-29: Nightwire's list says what is for today
+- **Who:** Claude, 2026-12-29, for the Nightwire improvement the owner asked for.
+- **Context:** Everything not started sat in one To do section, so a first visit showed ten tasks, from today to next week and one without a date, in one run. What to do today had to be read out of small dates.
+- **Decision:** Open tasks are shown as Today, Coming up and No date. Only the view changes: the statuses and saved tasks are the same, and a chosen later day still has one To do section. Today stays when nothing is due, and says how to bring a task forward.
+- **Alternatives:** A section per day: up to seven more headings, which the week already gives. An In progress section above Today: tried first, see below.
+- **Changed (2026-12-30):** The In progress section is gone. A started task due today sat outside Today, so the week said 4 tasks and Today said 2, and Today began 1,045px down on a phone. Every open task is now filed by when it is due; a started one says In progress and leads its section.
+- **Trade-offs:** Started tasks are no longer gathered in one place when they are due on different days.
+
 ### C-30: Stockroom leads with what needs attention
 - **Who:** Claude, 2026-12-29, for the interface improvement the owner asked for.
 - **Context:** Three equal boxes gave the one urgent figure no more weight than the others, and nothing showed that they could be pressed.

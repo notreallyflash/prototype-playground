@@ -47,13 +47,17 @@ export const dayOfMonth = (day) => format(day, { day: "numeric" });
 /** @param {string} day e.g. "Friday 25 December" */
 export const longDay = (day) => format(day, { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
 
-/** @param {string} day @param {string} today @returns {string} e.g. "2 days late", "Tomorrow", "Fri 25 Dec"; with the year when the day is far off */
+/** @param {string} day @param {string} today @returns {string} e.g. "Fri 25 Dec"; with the year when the day is far off */
+export const shortDay = (day, today) =>
+  format(day, { weekday: "short", day: "numeric", month: "short", ...(Math.abs(daysBetween(today, day)) >= 300 && { year: "numeric" }) }).replace(",", "");
+
+/** @param {string} day @param {string} today @returns {string} e.g. "2 days overdue", "Tomorrow", "Fri 25 Dec" */
 export function dueLabel(day, today) {
   const distance = daysBetween(today, day);
   if (distance === 0) return "Today";
   if (distance === 1) return "Tomorrow";
-  if (distance < 0) return distance === -1 ? "1 day late" : `${-distance} days late`;
-  return format(day, { weekday: "short", day: "numeric", month: "short", ...(distance >= 300 && { year: "numeric" }) }).replace(",", "");
+  if (distance < 0) return distance === -1 ? "1 day overdue" : `${-distance} days overdue`;
+  return shortDay(day, today);
 }
 
 /** @param {Task} task @param {string} today */
