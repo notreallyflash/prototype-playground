@@ -1,6 +1,6 @@
 # Supervisor demonstration guide
 
-**Draft for Thursday 31 December 2026.** For the 31 December release (branch `stabilization/dec-31`). The main steps below were rehearsed on that code in Chromium at 1280 × 800, dark theme, with the browser's clock set to Thursday 10:10 Kuwait time. If you present from the earlier version (`cd75da1`) instead, use the guide from the branch `docs/supervisor-demo-guide`: names and buttons differ.
+**For Thursday 31 December 2026,** and the release of that day (branch `stabilization/dec-31`). The main steps below were rehearsed on that code in Chromium at 1280 × 800, dark theme, with the browser's clock set to Thursday 10:10 Kuwait time. If you present from the earlier version (`cd75da1`) instead, use the guide from the branch `docs/supervisor-demo-guide`: names and buttons differ.
 
 **This guide covers what to show and say.** Starting, checking and recovering Trail is in [DEMO-OPERATIONS.md](DEMO-OPERATIONS.md), beside this file. Keep it open on the day.
 
@@ -24,7 +24,7 @@ Allow ten minutes, on the computer and browser you will present with. Do the pow
    - Atrium: **Reset demo**, then confirm. It appears only after a change.
    - Nightwire Tuner: **Reset**. This also returns Nightwire to its own look.
    - Motion Tuner: **Reset**. This also clears the compared curve. Curves you saved stay: remove them one by one.
-   - Nightwire: delete any task left over from rehearsing. It has no reset button.
+   - Nightwire: delete any task left over from rehearsing. It has no reset button. **Don't press Clear samples:** it empties the list, and the sample tasks don't come back.
 4. **Set the theme to Dark** in the menu at the top right, browser zoom to 100% and the window to at least 1280px wide.
 5. **Check that reduced motion is off** in Windows (Settings > Accessibility > Visual effects > Animation effects on). Otherwise Motion Tuner's cards change instantly, by design.
 6. **Don't restart the server afterwards.** Stockroom's data lives in its memory.
@@ -40,7 +40,7 @@ The order tells one story: two apps for everyday work, one app with its own char
 
 | Time | Where | Do | Say |
 |---|---|---|---|
-| 0:00 | Gallery | Scroll once past the cards, to More projects and back, then open Atrium | "Five ideas, all running. Each is something you can use, not a picture of it. Below them is other work, at its real stage." |
+| 0:00 | Gallery | Scroll once past the cards, to More projects and back, then open the **Atrium** card | "Five ideas, all running. Each is something you can use, not a picture of it. Below them is other work, at its real stage." |
 | 1:00 | Atrium | Book a room, then find it in My Bookings | "This is a real office problem: which room is free, and is it mine?" |
 | 2:45 | Stockroom | Review what needs attention, receive a delivery | "Same place, different job. This one has a server behind it." |
 | 4:45 | Nightwire | Type a task in one line, move it to another day | "A prototype can have its own personality and still belong here." |
@@ -48,6 +48,12 @@ The order tells one story: two apps for everyday work, one app with its own char
 | 7:30 | Motion Tuner | Compare two movements on a booking card | "And this is how we decide how it should feel." |
 | 8:45 | How it works, then Gallery | Open one document, return to the Gallery | "Every idea explains itself. The next one is a folder away." |
 | 9:30 | Close | Ask your question | "Which of these would you want your team to try first?" |
+
+**The gallery isn't in this order.** It puts the most recently updated prototype first, so Stockroom has the large card at the top. Find each one by its name:
+- **Apps:** Stockroom, then Nightwire and Atrium side by side below it.
+- **Design tools:** Motion Tuner, then Nightwire Tuner.
+
+If someone asks why Stockroom is first: it was updated last.
 
 **Going back** is always the same: **← Gallery**, top left.
 
@@ -78,12 +84,14 @@ The order tells one story: two apps for everyday work, one app with its own char
 1. On the **10 need attention** card, press **Review**. The list shows only low and out-of-stock products, the most urgent first.
 2. Open **Blue centrefeed roll**: 2 left, 1 day of stock, suggested reorder 49.
 3. Type **49**. Before anything is saved it shows **Level 2 → 51**.
-4. Press **Record**. The level, status, chart and history all change.
+4. Press **Record**, and wait for **Received 49 × Blue centrefeed roll. Level 51.** The level, status, chart and history all change.
 5. Close the panel: the card now says **9 need attention**.
 
 **Be open about:** it is a demo, not an inventory system. The data is shared by everyone signed in, and resets when the server restarts. There are no separate user accounts, suppliers or purchase orders.
 
 **If asked about reliability:** if the connection drops while recording, retrying counts the delivery once, not twice.
+
+**Avoid** signing out, reloading or leaving the page before that message appears. There is one known gap: if signing out fails while a delivery is still being saved, the page can come back without saying that it was recorded. The stock is still right. Trust the level and the history, and don't enter the delivery again.
 
 ## 3. Nightwire
 
@@ -122,7 +130,7 @@ The order tells one story: two apps for everyday work, one app with its own char
 
 **Sequence**
 1. Point at the room card, then away. It opens and closes on the chosen movement. Leave halfway to show it turning back smoothly. Read out the sentence: "Starts fast, then settles."
-2. Press **Pin this one**, then **Steady**. Point at the top card: both cards move, the top one mechanical, the lower one settling. The sentence may disappear here to make room.
+2. Press **Pin this one**, then **Steady**. Point at the top card: both cards move, the top one mechanical, the lower one settling.
 3. Set the duration to **1500**, then **200**: both cards, slow and then quick.
 4. Press **Swap**, so that the movement that settles is the current one. Then press **Copy**: this is the CSS a developer pastes in.
 
@@ -166,6 +174,8 @@ Say "connected" only for what is: the prototypes share a home, a standard and a 
 | Stockroom refuses a change | Check the address is `http://localhost:3000`, then sign in there |
 | "Booking has finished for today" | Press **Go to Sun 3 January** and book there |
 | Nightwire has odd colours or shapes | Nightwire Tuner, then **Reset** |
-| Stockroom's numbers don't match this guide | **Reset demo data** |
+| Stockroom's numbers don't match this guide | **Reset demo data**, then **Reset** |
+| Stockroom doesn't say whether a delivery was recorded | Look at the product's level and history. If the delivery is there, go on; don't enter it again |
+| Nightwire's list is empty | The samples were cleared. Type two or three tasks and carry on |
 | Motion Tuner's card jumps instead of moving | Reduced motion is on in Windows. **Play** still animates |
 | The page doesn't load | Reload, and check the address. Then follow `DEMO-OPERATIONS.md`. A missing window doesn't mean the server has stopped, so check port 3000 before starting another. A restart resets Stockroom |

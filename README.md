@@ -164,7 +164,9 @@ CLAUDE.md is written as instructions for the agent, but it is also the most comp
 | What was decided and why, including where Trail departs from the brief | [docs/DECISIONS.md](docs/DECISIONS.md) |
 | What is in scope, and what is deliberately not | [docs/SCOPE.md](docs/SCOPE.md) |
 | Requirements, milestones and the evidence for each | [ROADMAP.md](ROADMAP.md) |
-| The current state, a ten-minute demonstration and known limitations | [docs/HANDOVER.md](docs/HANDOVER.md) |
+| What to show in the 31 December demonstration, and in what order | [docs/SUPERVISOR-DEMO-GUIDE.md](docs/SUPERVISOR-DEMO-GUIDE.md) |
+| How to run, switch and recover Trail for it, and what was tested | [docs/DEMO-OPERATIONS.md](docs/DEMO-OPERATIONS.md) |
+| The state on 23 December 2026, known limitations and the hosting work that remains | [docs/HANDOVER.md](docs/HANDOVER.md) |
 | How each prototype works | [Motion Tuner](app/prototypes/motion-tuner/HOW_IT_WORKS.md), [Stockroom](app/prototypes/stockroom/HOW_IT_WORKS.md), [Nightwire](app/prototypes/nightwire/HOW_IT_WORKS.md), [Nightwire Tuner](app/prototypes/nightwire-tuner/HOW_IT_WORKS.md), [Atrium](app/prototypes/meeting-room/HOW_IT_WORKS.md) |
 | The visual identity, Field Notes | [docs/design/IDENTITY.md](docs/design/IDENTITY.md) |
 

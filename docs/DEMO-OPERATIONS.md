@@ -33,7 +33,7 @@ if ($c) { Get-CimInstance Win32_Process -Filter "ProcessId=$($c.OwningProcess)" 
 - **"Port 3000 is free":** start Trail.
 - **Anything else:** another program has the port. Find out what it is before closing it.
 
-The server started on 29 December runs in the background with **no window**, so a missing window doesn't mean it has stopped. Its process ID was 49112; the ID changes at every start.
+The server may be running in the background with **no window**, so a missing window doesn't mean it has stopped. Its process ID changes at every start.
 
 To check that it answers, this should print `200`:
 
@@ -62,7 +62,7 @@ Something is already using port 3000, almost always Trail itself. The second cop
 |---|---|---|---|
 | Stockroom | The server's memory, shared by everyone signed in | **Lost**: back to the original 60 products | **Reset demo data**, then **Reset** |
 | Atrium | This browser | Kept | **Reset demo**, then **Reset demo** to confirm. It appears only after a change |
-| Nightwire | This browser | Kept | No reset button: delete leftover tasks |
+| Nightwire | This browser | Kept | No reset button: delete leftover tasks. **Clear samples** empties the list for good |
 | Nightwire Tuner | This browser | Kept | **Reset**. Also returns Nightwire to its own look |
 | Motion Tuner | This browser | Kept | **Reset**. Saved curves stay: remove them one by one |
 
@@ -112,6 +112,15 @@ This applies once the version you will present is running.
 - **The build:** don't run `npm run build`, `npm run verify`, `npm run finish`, `npm run thumbnails` or `npm run check:ui` in `Trail\main`. They can replace the files the running server is using.
 - **Dependencies:** don't run `npm install`, `npm ci` or `npm update` there.
 - **Node.js and the browser:** don't update them.
+
+## What was checked, and what wasn't
+
+On 30 December, on the release's own production build (branch `stabilization/dec-31`):
+
+- **The complete browser suite has not passed in one uninterrupted run.** Its first part passed all 615 checks, then Windows went to sleep and ended it. The groups that hadn't finished were run separately, and passed apart from the case below.
+- **Atrium's group** timed out once while loading, then passed all 82 checks when run again.
+- **Known and intermittent:** if signing out of Stockroom fails while a delivery is still being saved, the page can come back without saying that it was recorded. The delivery is counted once and the level is right. The version before this release does the same. To avoid it, wait for the "Received" message before signing out, reloading or leaving.
+- **Not tested:** GitHub's checks on this release, Firefox, Safari, a screen reader and physical phones. The switch and the way back, above, have not been rehearsed.
 
 ## If Trail becomes unavailable
 
