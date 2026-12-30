@@ -1,11 +1,12 @@
 // @ts-check
 // GBP and en-GB formatting, in one place (plan §7). Money is integer pence.
 /** @import { Unit } from "./types.mjs" */
+import { TIME_ZONE } from "./data.mjs";
 
 const pounds = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
 const wholePounds = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", minimumFractionDigits: 0, maximumFractionDigits: 0 });
-const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-const dayTime = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: TIME_ZONE });
+const dayTime = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: TIME_ZONE });
 const integer = new Intl.NumberFormat("en-GB");
 
 /**
@@ -61,12 +62,12 @@ export function penceToInput(pence) {
   return (pence / 100).toFixed(2);
 }
 
-/** "21 Dec" @param {string} iso */
+/** "21 Dec" (Kuwait) @param {string} iso */
 export function formatDay(iso) {
   return day.format(new Date(iso));
 }
 
-/** "21 Dec, 14:05" (UTC) @param {string} iso */
+/** "21 Dec, 14:05" (Kuwait) @param {string} iso */
 export function formatDayTime(iso) {
   return dayTime.format(new Date(iso));
 }
@@ -87,13 +88,21 @@ const UNIT_WORDS = {
 };
 
 /**
+ * The word after a number of units: "boxes", or nothing for "each".
+ * @param {number} n
+ * @param {Unit} unit
+ */
+export function unitWord(n, unit) {
+  return UNIT_WORDS[unit][Math.abs(n) === 1 ? 0 : 1];
+}
+
+/**
  * A quantity with its unit, read as words: "41 boxes", "1 litre", "12".
  * @param {number} n
  * @param {Unit} unit
  */
 export function formatQuantity(n, unit) {
-  const [one, many] = UNIT_WORDS[unit];
-  const word = Math.abs(n) === 1 ? one : many;
+  const word = unitWord(n, unit);
   return word ? `${formatNumber(n)} ${word}` : formatNumber(n);
 }
 

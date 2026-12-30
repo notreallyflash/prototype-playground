@@ -130,7 +130,7 @@ export function ProductSheet({ productId, dataSetId, categories, returnFocus, on
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div className="flex flex-col gap-1.5">
                 <span className="font-display text-4xl leading-none font-[650] tabular-nums">{formatQuantity(product.level, product.unit)}</span>
-                <StatusMark status={product.status} className="text-sm" />
+                <StatusMark status={product.status} className="ml-0 self-start text-sm" />
               </div>
               {!editing && (
                 <Button ref={editRef} variant="outline" className="h-11 rounded-xl" onClick={() => setEditing(true)}>

@@ -1,7 +1,8 @@
 // Unit tests for the list's filters and sort (W5). npm run test:units
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { applyQuery, knownCategory, DEFAULT_QUERY, isFiltered, parseQuery, queryToParams } from "./query.mjs";
+import { formatDayTime } from "./format.mjs";
+import { applyQuery, ATTENTION_QUERY, knownCategory, DEFAULT_QUERY, isFiltered, parseQuery, queryToParams } from "./query.mjs";
 
 const p = (id, name, sku, extra = {}) => ({ id, name, sku, categoryId: "c_01", status: "in-stock", level: 10, daysLeft: null, stockValue: 0, lastMovementAt: null, ...extra });
 const PRODUCTS = [
@@ -37,8 +38,31 @@ describe("sort", () => {
     assert.deepEqual(ids({ sort: "days", dir: "asc" }), ["p_3", "p_1", "p_2", "p_4"], "no usage last");
     assert.deepEqual(ids({ sort: "value", dir: "desc" }), ["p_2", "p_1", "p_4", "p_3"]);
     assert.deepEqual(ids({ sort: "recent", dir: "desc" }), ["p_2", "p_1", "p_3", "p_4"]);
+    const at = (iso) => ({ lastMovementAt: iso });
+    const nearMidnight = [p("p_1", "A", "A", at("2026-12-21T20:59:00.000Z")), p("p_2", "B", "B", at("2026-12-21T21:00:00.000Z"))];
+    const recent = applyQuery(nearMidnight, { ...DEFAULT_QUERY, sort: "recent", dir: "desc" });
+    assert.deepEqual(recent.map((x) => formatDayTime(x.lastMovementAt)), ["22 Dec, 00:00", "21 Dec, 23:59"], "in the order of the times shown");
     const again = ids({ sort: "level", dir: "asc" });
     assert.deepEqual(ids({ sort: "level", dir: "asc" }), again);
+  });
+});
+
+describe("Review", () => {
+  test("drops the search and category, and lists every low and out product, most urgent first", () => {
+    const before = { ...DEFAULT_QUERY, q: "box", category: "c_01", sort: "value", dir: "asc" };
+    const query = { ...before, ...ATTENTION_QUERY };
+    assert.equal(query.q, "");
+    assert.equal(query.category, null);
+    assert.equal(queryToParams(query).toString(), "status=low%2Cout&sort=days");
+    const stock = [
+      p("p_1", "Unused, low", "A-1", { status: "low", daysLeft: null }),
+      p("p_2", "Six days", "A-2", { status: "low", daysLeft: 6 }),
+      p("p_3", "Healthy", "A-3", { daysLeft: 1 }),
+      p("p_4", "Almost out", "A-4", { status: "low", level: 1, daysLeft: 0 }),
+      p("p_5", "Two days", "A-5", { status: "low", daysLeft: 2, categoryId: "c_02" }),
+      p("p_6", "Out", "A-6", { status: "out", level: 0, daysLeft: 0 }),
+    ];
+    assert.deepEqual(applyQuery(stock, query).map((x) => x.id), ["p_6", "p_4", "p_5", "p_2", "p_1"]);
   });
 });
 

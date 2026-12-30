@@ -467,6 +467,15 @@ The theme decision was accepted with a System option; see D-13.
 - **Alternatives:** A link or an iframe: a second app to launch and sign in to, and the owner ruled it out. Calling Atrium's API: demo bookings would reach real calendars and inboxes, and Trail would need its credentials. An API in Trail, as Stockroom has: nothing here needs a server.
 - **Trade-offs:** It is a copy: later changes to Atrium don't arrive by themselves. Rows are 46px instead of 32px, so a half hour is a 44px target. Atrium's sign-in, Admin area, Google Calendar and email are not shown.
 
+### C-30: Stockroom leads with what needs attention
+- **Who:** Claude, 2026-12-29, for the interface improvement the owner asked for.
+- **Context:** Three equal boxes gave the one urgent figure no more weight than the others, and nothing showed that they could be pressed.
+- **Decision:** One wide card says how many products need attention, splits them into out and low, and has a visible Review. It clears any search and category and sorts by days left, so the list matches the figure. Stock value and movements are two smaller figures that sort the list. In the table, Low and Out are pills, units have their own column and every sortable heading shows it.
+- **Time zone (2026-12-30):** Stockroom keeps `Asia/Kuwait` time for what it shows and for where a day starts, instead of UTC. The demo data is dated from midnight in Kuwait, so its working hours still read as before.
+- **Width (2026-12-30):** The page is up to 1280px wide (`max-w-7xl`) instead of the 1024px approved in D-20.3, for the wide-screen fix the owner asked for. Each column has a share of the table, because extra width alone went to the name. The headings stay in view, because "6" far down the list didn't say whether it was the level or the reorder.
+- **Alternatives:** Keeping an earlier search when Review is pressed, as before: the list would show fewer products than the card promised. A list of urgent products on the dashboard: it would repeat the table right below it.
+- **Trade-offs:** Review replaces the sort and search in use. The API, stock rules and demo quantities are unchanged. C-29 is used on an unmerged Nightwire branch.
+
 ### C-32: Trail's frame around a prototype is 52px of header
 - **Who:** Claude, 2026-12-30, for the frame review the owner asked for.
 - **Context:** The prototypes felt cramped. Measured from 320 to 1920px, the frame takes no width: `main` is always as wide as the window, with nothing scaled. It took 64px of height, set by a bordered theme control. The monitor icon was read as a desktop view, and touch has no tooltip to say otherwise. The browser's own bar followed the device, not the chosen theme.

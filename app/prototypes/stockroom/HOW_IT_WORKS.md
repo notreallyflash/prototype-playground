@@ -51,12 +51,14 @@ The data is a **shared demo**: one in-memory data set on the server, the same fo
   - Daily usage is the last 30 days of shipments (orders and internal use), divided by 30. Days left is the level divided by that.
   - **Low**: at or below the reorder point, or 7 days left or fewer (the lead time). **Out**: nothing on hand.
   - Suggested reorder (Low and Out only): enough for 30 days of usage, never less than twice the reorder point, minus the level.
-- **Status display (D-19)**: a word and a shape. In stock is a filled dot (muted), Low a half dot (foreground), Out a ring in the red `destructive` token, at least 4.5:1. The signal colour is never a status.
+- **Times**: the stockroom keeps Kuwait time (`Asia/Kuwait`, UTC+3 all year), whatever the browser or server is set to. Times are stored and sorted as UTC instants, shown in Kuwait time (`format.mjs`), and a day in the 30-day series or the demo data starts at midnight in Kuwait (`startOfDay`).
+- **Status display (D-19)**: a word and a shape. In stock is a filled dot (muted), Low a half dot (foreground), Out a ring in the red `destructive` token, at least 4.5:1. Low and Out sit in a pale pill, so they stand out down the list. The signal colour is never a status.
 - **List (W1, W5)**:
-  - Three overview figures act as shortcuts: need attention → Low and Out; in stock → sort by value; movements this week → sort by most recent.
-  - Search by name or SKU, a category select, a sort select and All / Low / Out chips.
+  - The overview leads with what needs attention: how many products, a bar of out, low and healthy stock with its counts, and **Review**. Review lists exactly those products, clearing any search or category, what is out first and then the fewest days left; the card then says "Shown below" and has the selected border.
+  - Two quieter figures sort the list: in stock → by value; movements this week → by most recent, with each product's last movement beside its SKU.
+  - Search by name or SKU, All / Low / Out chips with the number of products in each (over the whole stock, not the filtered list), a category select and a sort select.
   - All of it is kept in the URL (`history.replaceState`), so it survives a reload and can be shared. A category that no longer exists is taken out, so it can't match one made later. Changes run inside a view transition (instant with reduced motion). Only the rows are pictures while they slide; everything else can be used meanwhile (`stockroom.module.css`). A click in the moment the browser takes those pictures is kept and passed on to its button, one after another (`list-transition.ts`). The rows themselves can't be pressed until they have stopped, about a quarter of a second. Opening a sheet ends the slide. A double click on a heading sorts by it once.
-  - A table from `md:` up, with sortable headers (`aria-sort`); Category and Value show from `lg:`. Cards below `md:`. Each row is one link: a 44px target that also covers the row.
+  - A table from `md:` up, with sortable headers (`aria-sort`, and an arrow on every one that sorts). Numbers line up with units in a column of their own, and a low or out level shows its reorder point ("min 10"); Category and Value show from `lg:`, where every column has a set share of the width (30% for the name), so a wider screen opens all of them. The headings stay in view while the list scrolls. Cards below `md:`. Each row is one link: a 44px target that also covers the row.
 - **Product sheet (W2–W4, W7, W8)**:
   - `?product=<id>` opens it, so it can be linked. Opening pushes a history entry, so Back closes it, and focus returns to the row.
   - A side panel from `lg:` up, a bottom sheet below (`panel.tsx`, the control panel's pattern), with a 44px close button.
@@ -101,7 +103,7 @@ The data is a **shared demo**: one in-memory data set on the server, the same fo
   - A failure message scrolls into view.
   - Validation errors are inline with `aria-invalid` and `aria-describedby`, and the first invalid field takes focus.
   - Buttons say Saving… and can't send twice.
-- **Responsive**: `max-w-5xl`, no horizontal scrolling at 375px, every target at least 44px, both themes through tokens. With reduced motion, view transitions, sheet transitions and height animations are off.
+- **Responsive**: `max-w-7xl`, no horizontal scrolling at 375px, every target at least 44px, both themes through tokens. With reduced motion, view transitions, sheet transitions and height animations are off.
 
 ## API
 Everything is under `/api/stockroom`, in JSON, with `Cache-Control: private, no-store`.
@@ -142,13 +144,13 @@ None.
 ## Component Tree
 ```
 StockroomPage (page.tsx, server: checks access, passes PrototypeHeader)
-└─ StockroomPrototype (prototype.tsx, max-w-5xl column, sr-only h1)
+└─ StockroomPrototype (prototype.tsx, max-w-7xl column, sr-only h1)
    └─ Suspense
       └─ Stockroom → ToastProvider
          └─ StockroomList (owns list state, the URL and the sheets)
             ├─ DataNotice (Reset demo data, inline confirm)
             ├─ MissedNotices (entries that were never saved, while their sheet is closed)
-            ├─ Overview (three figure buttons)
+            ├─ Overview (attention card, two figure buttons)
             ├─ Toolbar (search, Add product, category and sort selects, status chips)
             ├─ LoadError | SignedOut | ListSkeleton | EmptyState | ProductTable (md:) + ProductCards
             │  └─ StatusMark

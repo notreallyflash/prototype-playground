@@ -27,9 +27,16 @@ describe("money is GBP, in pence", () => {
 });
 
 describe("dates and quantities", () => {
-  test("en-GB, in UTC", () => {
-    assert.equal(formatDay("2026-12-21T23:30:00.000Z"), "21 Dec");
-    assert.equal(formatDayTime("2026-12-21T14:05:00.000Z"), "21 Dec, 14:05");
+  test("en-GB, in Kuwait (UTC+3)", () => {
+    assert.equal(formatDay("2026-12-21T14:05:00.000Z"), "21 Dec");
+    assert.equal(formatDayTime("2026-12-21T14:05:00.000Z"), "21 Dec, 17:05");
+  });
+
+  test("the date changes at midnight in Kuwait, not in UTC", () => {
+    assert.equal(formatDayTime("2026-12-21T20:59:00.000Z"), "21 Dec, 23:59");
+    assert.equal(formatDayTime("2026-12-21T21:00:00.000Z"), "22 Dec, 00:00");
+    assert.equal(formatDay("2026-12-21T21:00:00.000Z"), "22 Dec");
+    assert.equal(formatDayTime("2026-12-31T21:00:00.000Z"), "1 Jan, 00:00");
   });
 
   test("quantities read with their unit", () => {

@@ -163,6 +163,27 @@ export async function addCategoryChecks(page, label, check, name = "Garden") {
   check(`stockroom ${label}: W6 the new category is in the filter`, fetched && options === 1, `list reloaded after the POST: ${fetched}; "${name}" options: ${options}`);
 }
 
+/** W1: Review drops any search and category, and lists the most urgent first. Exported so it can be run alone. */
+export async function reviewChecks(page, label, check) {
+  const category = page.getByLabel("Category", { exact: true });
+  await page.getByRole("searchbox").fill("tape");
+  await category.selectOption({ index: 1 });
+  await page.waitForURL((u) => u.searchParams.get("q") === "tape" && u.searchParams.has("category"), { timeout: 5000 }).catch(() => {});
+  const filtered = params(page).get("q") === "tape" && params(page).has("category");
+  await page.getByRole("button", { name: /\bReview\b/ }).click();
+  await page.getByText("10 of 60 products", { exact: true }).waitFor({ timeout: 5000 }).catch(() => {});
+  const cleared = (await page.getByRole("searchbox").inputValue()) === "" && (await category.inputValue()) === "";
+  check(`stockroom ${label}: W1 Review clears the search and category`, filtered && cleared && new URL(page.url()).search === "?status=low%2Cout&sort=days", page.url());
+  const rows = await page.locator("main a[href*='product=']").filter({ visible: true }).evaluateAll((links) =>
+    links.map((link) => {
+      const row = link.closest("tr") ?? link;
+      return { status: row.querySelector("[data-status]").dataset.status, days: Number(/(\d+) days?\b/.exec(row.innerText)?.[1] ?? Infinity) };
+    }),
+  );
+  const rank = (r) => (r.status === "out" ? -1 : r.days);
+  check(`stockroom ${label}: W1 Review puts what is out first, then the fewest days left`, rows.length === 10 && rows[0].status === "out" && rows.every((r, i) => i === 0 || rank(rows[i - 1]) <= rank(r)), JSON.stringify(rows));
+}
+
 /** W1–W9 in one layout and theme. */
 async function workflowChecks(browser, url, { check, withPage, reset }, label, viewport, theme) {
   await reset();
@@ -176,8 +197,7 @@ async function workflowChecks(browser, url, { check, withPage, reset }, label, v
     await statusChecks(page, theme, label, check);
 
     // W1: the morning check
-    await page.getByRole("button", { name: /need attention/ }).click();
-    await page.getByText("10 of 60 products", { exact: true }).waitFor({ timeout: 5000 }).catch(() => {});
+    await reviewChecks(page, label, check);
     const statuses = await page.locator("main [data-status]").evaluateAll((els) => els.filter((e) => e.getClientRects().length).map((e) => e.dataset.status));
     check(`stockroom ${label}: W1 need attention lists the 10 low and out`, (await countText(page)) === "10 of 60 products" && statuses.length === 10 && statuses.every((s) => s !== "in-stock"), `${await countText(page)} ${statuses}`);
     check(`stockroom ${label}: W1 the filter is in the URL`, params(page).get("status") === "low,out", page.url());
@@ -186,7 +206,7 @@ async function workflowChecks(browser, url, { check, withPage, reset }, label, v
     await page.reload();
     await page.getByText("10 of 60 products", { exact: true }).waitFor({ timeout: 5000 }).catch(() => {});
     check(`stockroom ${label}: W5 the filter survives a reload`, (await countText(page)) === "10 of 60 products");
-    await page.getByRole("button", { name: "All", exact: true }).click();
+    await page.getByRole("button", { name: /^All \d/ }).click();
     await page.getByRole("searchbox").fill("zzzz");
     await page.getByText("No matches.").waitFor({ timeout: 5000 }).catch(() => {});
     check(`stockroom ${label}: W5 no matches offers Clear filters`, (await page.getByRole("button", { name: "Clear filters" }).count()) === 1);
@@ -200,7 +220,7 @@ async function workflowChecks(browser, url, { check, withPage, reset }, label, v
     await page.getByLabel("Sort by").selectOption("name");
 
     // W7, W8: a low product's sheet
-    await page.getByRole("button", { name: "Low", exact: true }).click();
+    await page.getByRole("button", { name: /^Low \d/ }).click();
     const link = page.locator(mobile ? "main ul a" : "main tbody a").first();
     const name = (await link.innerText()).split("\n")[0];
     await link.click();
@@ -258,7 +278,7 @@ async function workflowChecks(browser, url, { check, withPage, reset }, label, v
     await page.goBack();
     await sheet.waitFor({ state: "hidden" });
     check(`stockroom ${label}: Back closes the sheet and keeps the filter`, !params(page).get("product") && params(page).get("status") === "low", page.url());
-    await page.getByRole("button", { name: "All", exact: true }).click();
+    await page.getByRole("button", { name: /^All \d/ }).click();
     const row = page.locator(mobile ? "main ul a" : "main tbody a").nth(2);
     const rowName = (await row.innerText()).split("\n")[0];
     await row.focus();
@@ -272,7 +292,7 @@ async function workflowChecks(browser, url, { check, withPage, reset }, label, v
     check(`stockroom ${label}: Escape closes it and focus returns to the product`, (await page.evaluate(() => document.activeElement?.innerText ?? "")).startsWith(rowName) && !params(page).get("product"));
 
     // W6: add a product, add a category
-    await page.getByRole("button", { name: "All", exact: true }).click();
+    await page.getByRole("button", { name: /^All \d/ }).click();
     await page.getByRole("button", { name: "Add product" }).click();
     await sheet.getByRole("button", { name: "Add product" }).click();
     check(`stockroom ${label}: W6 an empty form focuses Name`, await sheet.getByLabel("Name").evaluate((el) => el === document.activeElement && el.getAttribute("aria-invalid") === "true"));
@@ -381,6 +401,68 @@ async function transitionChecks(browser, url, { check, withPage }) {
   });
 }
 
+/** The table on wide screens: every column gets some of the width, and the headings stay with the numbers. */
+export async function tableChecks(browser, url, { check, withPage }) {
+  await withPage(browser, { viewport: { width: 1440, height: 900 } }, async (page, errors) => {
+    await page.goto(`${url}/prototypes/stockroom`);
+    await page.getByText("60 products", { exact: true }).waitFor();
+    const table = () =>
+      page.evaluate(() => {
+        const heads = [...document.querySelectorAll("thead th")].filter((th) => th.checkVisibility());
+        const table = document.querySelector("table").getBoundingClientRect().width;
+        return {
+          table: Math.round(table),
+          product: heads[0].getBoundingClientRect().width / table,
+          widths: heads.map((th) => Math.round(th.getBoundingClientRect().width)),
+          cut: [...document.querySelectorAll("tbody a > span")].filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent),
+          fits: document.documentElement.scrollWidth <= innerWidth,
+        };
+      });
+    // By recent activity a time follows the SKU: the longest the first column gets.
+    await page.getByLabel("Sort by").selectOption("recent");
+    await page.waitForTimeout(500);
+    const seen = [];
+    for (const width of [1024, 1280, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      seen.push([width, await table()]);
+    }
+    const [[, small], ...wide] = seen;
+    check("stockroom table: 976px wide at 1024px, and 1232px from 1280px up, without scrolling sideways", small.table === 976 && wide.every(([, t]) => t.table === 1232) && seen.every(([, t]) => t.fits), JSON.stringify(seen));
+    check("stockroom table: the name has under a third of it, and no name or SKU is cut", seen.every(([, t]) => t.product < 1 / 3 && t.cut.length === 0), JSON.stringify(seen));
+    check("stockroom table: every column is wider on a wide screen", wide.every(([, t]) => t.widths.every((w, i) => w > small.widths[i])), JSON.stringify(seen));
+
+    for (const width of [768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.evaluate(() => scrollTo({ top: 1500, behavior: "instant" }));
+      const stuck = await page.evaluate(() => {
+        const head = document.querySelector("thead").getBoundingClientRect();
+        const level = [...document.querySelectorAll("thead button")].find((b) => b.textContent === "Level").getBoundingClientRect();
+        const said = getComputedStyle(document.documentElement).scrollPaddingTop;
+        return { scrolled: scrollY, top: head.top, bottom: head.bottom, header: document.querySelector("[data-trail-header]").getBoundingClientRect().bottom, said: parseFloat(said), onTop: document.elementFromPoint(level.x + 5, level.y + 22)?.closest("thead") !== null };
+      });
+      check(`stockroom table ${width}: the headings stay right below Trail's header`, stuck.scrolled === 1500 && stuck.top === stuck.header && stuck.onTop && stuck.said >= stuck.bottom, JSON.stringify(stuck));
+      const covered = [];
+      await page.locator("tbody a").nth(40).focus();
+      for (let i = 0; i < 25; i++) {
+        await page.keyboard.press("Shift+Tab");
+        const top = await page.evaluate(() => (document.activeElement.closest("tbody") ? document.activeElement.getBoundingClientRect().top - document.querySelector("thead").getBoundingClientRect().bottom : 0));
+        if (top < 0) covered.push(top);
+      }
+      check(`stockroom table ${width}: Shift+Tab keeps the focused product clear of them`, covered.length === 0, covered.join());
+    }
+
+    // Sorting from there, with rows sliding under the headings, and the press answered.
+    await page.evaluate(() => scrollTo({ top: 1500, behavior: "instant" }));
+    const value = page.getByRole("columnheader").getByRole("button", { name: "Value" });
+    await value.click();
+    const [clip, stuck] = await page.evaluate(() => [getComputedStyle(document.documentElement, "::view-transition").clipPath, `inset(${document.querySelector("thead").getBoundingClientRect().bottom}px 0px 0px)`]);
+    await value.click();
+    await page.waitForTimeout(500);
+    check("stockroom table: its headings sort from far down the list, twice in a row, and rows slide below them", (await page.locator("th[aria-sort]").getAttribute("aria-sort")) === "ascending" && clip === stuck, `${clip} ${stuck} ${await page.locator("th[aria-sort]").getAttribute("aria-sort")}`);
+    check("stockroom table: no console errors", errors.length === 0, errors.join(" | "));
+  });
+}
+
 export async function stockroomChecks(browser, url, { check, withPage, session }) {
   const call = client(url, session);
   const reset = async () => {
@@ -392,6 +474,7 @@ export async function stockroomChecks(browser, url, { check, withPage, session }
   }
   await stateChecks(browser, url, { check, withPage });
   await transitionChecks(browser, url, { check, withPage });
+  await tableChecks(browser, url, { check, withPage });
   await stockroomReliabilityChecks(browser, url, { check, withPage, call });
   await reset();
 }

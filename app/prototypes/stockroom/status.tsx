@@ -14,7 +14,10 @@ export function StatusMark({ status, className }: { status: StockStatus; classNa
       data-status={status}
       className={cn(
         "inline-flex items-center gap-1.5 whitespace-nowrap",
-        status === "out" ? "font-medium text-destructive" : status === "low" ? "text-foreground" : "text-muted-foreground",
+        status === "in-stock"
+          ? "text-muted-foreground"
+          : // Low and Out stand out from the healthy ones; only Out has a colour.
+            cn("-ml-2 rounded-full px-2 py-0.5 font-medium", status === "out" ? "bg-destructive/10 text-destructive" : "bg-muted text-foreground"),
         className,
       )}
     >
