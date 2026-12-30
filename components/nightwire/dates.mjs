@@ -36,7 +36,7 @@ export function weekday(day) {
 }
 
 /** @param {string} day @param {Intl.DateTimeFormatOptions} options */
-const format = (day, options) => new Intl.DateTimeFormat("en-GB", { ...options, timeZone: "UTC" }).format(toMs(day));
+const format = (day, options) => region.formatDay(day, options);
 
 /** @param {string} day e.g. "Fri" */
 export const shortWeekday = (day) => format(day, { weekday: "short" });
