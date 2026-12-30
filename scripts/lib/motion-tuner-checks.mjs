@@ -365,9 +365,66 @@ export async function keepChecks(browser, url, { check, withPage }) {
   ));
 }
 
+/** Commas typed into the fields, in browsers set to places that read them differently. */
+export async function typedNumberChecks(browser, url, { check, withPage }) {
+  for (const [locale, timezoneId] of [["ar-KW", "Asia/Kuwait"], ["de-DE", "America/Los_Angeles"]]) {
+    await withPage(browser, { viewport: { width: 1280, height: 800 }, locale, timezoneId }, async (page, errors) => {
+      const name = `motion-tuner typed numbers, ${locale}`;
+      await page.goto(`${url}/prototypes/motion-tuner`, { waitUntil: "networkidle" });
+      const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem("trail:motion-tuner:settings")));
+      const duration = field(page, "Duration");
+      /** Key by key, since a number applies as soon as it is one; then leaves the field. */
+      const type = async (into, text) => {
+        await into.click();
+        await into.press("ControlOrMeta+a");
+        await into.pressSequentially(text);
+        await into.press("Tab");
+      };
+
+      const taken = [];
+      for (const [text, ms] of [["1,200", 1200], ["900", 900], ["+1,200", 1200], ["3,000", 3000], ["250.5", 251], ["50", 100], ["12,000", 3000]]) {
+        await type(duration, text);
+        const now = [await duration.inputValue(), (await stored()).duration];
+        if (now[0] !== String(ms) || now[1] !== ms) taken.push([text, ...now]);
+      }
+      check(`${name}: a duration takes commas between thousands, and shows none`, taken.length === 0, JSON.stringify(taken));
+
+      await type(duration, "730");
+      const moved = [];
+      for (const text of ["1,20", "1,2", "0,500", "12,00", "1,2000", "1.200", "150,5", "abc"]) {
+        await type(duration, text);
+        const now = [await duration.inputValue(), (await stored()).duration];
+        if (now[0] !== "730" || now[1] !== 730) moved.push([text, ...now]);
+      }
+      check(`${name}: an unclear duration changes nothing`, moved.length === 0, JSON.stringify(moved));
+
+      // Pasted or filled in at once.
+      await duration.fill("1,20");
+      await duration.press("Enter");
+      const refused = await duration.inputValue();
+      await duration.fill("1,200");
+      await duration.press("Enter");
+      check(`${name}: the same all at once`, refused === "730" && (await duration.inputValue()) === "1200", refused);
+
+      await type(field(page, "X1"), "0,25");
+      await type(field(page, "Y1"), "-0,2");
+      check(`${name}: in a curve value a comma is the decimal, and the CSS has a point`, (await css(page)).replace(/\s+/g, " ").trim() === "cubic-bezier(0.25, -0.2, 0.5, 1)", await css(page));
+      const example = await page.locator("main").innerText();
+      check(`${name}: the Room example keeps its times`, /Next meeting 14:00/.test(example) && /10:00 to 10:30/.test(example));
+
+      await button(page, "Save this curve").click();
+      const before = await page.evaluate(() => JSON.stringify(localStorage));
+      await page.reload({ waitUntil: "networkidle" });
+      check(`${name}: what is kept is plain numbers, the same after a reload`, (await page.evaluate(() => JSON.stringify(localStorage))) === before && before.includes('\\"duration\\":1200') && (await button(page, "Saved as Curve 1").count()) === 1, before);
+      check(`${name}: no console errors`, errors.length === 0, errors.join(" | "));
+    });
+  }
+}
+
 export async function motionTunerWorkbenchChecks(browser, url, { check, withPage }) {
   await firstVisitChecks(browser, url, { check, withPage });
   await keepChecks(browser, url, { check, withPage });
+  await typedNumberChecks(browser, url, { check, withPage });
 
   const open = ({ example = false, ...options }, fn) =>
     withPage(browser, { viewport: LAYOUTS[1][1], ...options }, async (page, errors) => {
