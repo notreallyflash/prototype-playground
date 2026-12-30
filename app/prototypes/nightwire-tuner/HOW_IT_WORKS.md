@@ -39,6 +39,7 @@ A visual workbench for Nightwire's components. Press an element in the live prev
 - **Shapes**: two layers behind the content, a line and a fill, are clipped; the component never is, so its focus outline stays whole. A triangle is only for checkboxes and week blocks, which hold no text.
 - **Week blocks**: a block stands for a kind of task, so it has variants and no override. On a phone they are drawn at half height, as in Nightwire.
 - **Touch**: shared heights can't go under 44px, and a checkbox of any size sits in a 44px button.
+- **Preview tasks**: examples dated from today in Kuwait. They move on with the day if the page is open at midnight, and are never saved.
 - **Light and dark**: check a design in each with Trail's theme selector. The preview follows the window's width, so check a phone's layout on a narrow window.
 - **Responsive**: controls sit in a side panel from `lg:` up. Below that they use the shared layout's `mobile="drawer"`, an **exception** to the default bottom sheet: a sheet would cover the preview you are editing.
 - **Headings**: one visually hidden `<h1>`, "Nightwire Tuner". The large "Nightwire" in the preview is plain text.

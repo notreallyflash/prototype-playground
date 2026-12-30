@@ -13,7 +13,7 @@ TaskRow (done, start) ───┼─► change() ─► useTasks ─► usePers
 TaskForm (save, delete) ─┤   (view       (undo)      "nightwire:tasks"
 UndoToast (undo) ────────┘   transition)             (localStorage, sanitized)
                                                           │
-           useToday (the visitor's day) ──────────┐       ▼
+           useToday (Kuwait's day) ───────────────┐       ▼
            Filter { day, project }, search ───────┼──► Task[]
                                                   ▼       │
                               ┌───────────────────┴───────┤
@@ -25,6 +25,7 @@ UndoToast (undo) ────────┘   transition)             (localSto
 
 ## Frontend
 - **State**: the task list is saved under `trail:nightwire:tasks`, in this browser only. Until the first change it shows sample tasks dated from today. An emptied list stays empty.
+- **Days**: today is Kuwait's, whatever time zone the device is set to (`lib/region.mjs`), and an open page moves on at midnight there. It decides what is overdue, today and coming up, the week, and what "tomorrow" means. Due dates are plain calendar days: they are saved as `YYYY-MM-DD` and never shifted. In the edit panel, the browser decides how the date field looks and which day its calendar marks as today.
 - **First visit**: above the sample tasks, a guide names three things to try: type a task in one line (an example can be filled in), press a day, move a task. Each ticks itself off when it is really done, and what was tried is saved under `trail:nightwire:guide`. It can be hidden for good, and steps aside while the list is filtered. On a phone it is one line until opened, so the first screen reaches today's tasks.
 - **Loading**: until the browser says what day it is, the board's shape shows in place of the tasks.
 - **Empty and done**: no tasks at all, nothing on a day, nothing found and everything done each say so, with the next thing to do.
@@ -61,6 +62,7 @@ None.
 ## Key Dependencies
 - Chakra Petch, through `next/font` (downloaded at build time, served by Trail)
 - `components/nightwire/`: theme, look and display components, shared with Nightwire Tuner
+- `lib/region.mjs`: Kuwait's day and its next midnight
 - Shared: `usePersistentState`, `components/ui/` button, input, label and sheet
 - Base UI's menu, for Reschedule, and tooltip
 
@@ -69,7 +71,7 @@ None.
 NightwirePage (page.tsx, server: checks access, passes PrototypeHeader)
 └─ NightwirePrototype (prototype.tsx)
    └─ Shell (client: theme, saved look, column)
-      └─ Nightwire (client: waits for the visitor's day; BoardSkeleton until then)
+      └─ Nightwire (client: waits for the current day; BoardSkeleton until then)
          └─ Board (owns filter, editor and changes)
             ├─ SearchBox
             ├─ WeekStrip, WeekKey

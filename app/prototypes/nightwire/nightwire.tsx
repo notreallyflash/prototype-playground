@@ -38,7 +38,7 @@ import { WeekKey, WeekStrip } from "@/components/nightwire/week-strip";
 /** `task` as it was opened, `draft` as typed; `asking` whether to save before closing; `field` is the one to start in. */
 type Editor = { task: Task; draft: TaskDraft; open: boolean; asking: boolean; field?: "due" };
 
-/** Waits for the visitor's own day and saved tasks, which the server can't know. */
+/** Waits for the current day and the visitor's saved tasks, which a page built earlier can't know. */
 export function Nightwire() {
   const today = useToday();
   return today ? <Board today={today} /> : <BoardSkeleton />;

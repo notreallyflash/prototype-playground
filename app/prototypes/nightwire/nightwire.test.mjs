@@ -1,7 +1,8 @@
 // Unit tests for Nightwire's logic, in plain Node. npm run test:units
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { describe, test } from "node:test";
-import { addDays, dayKey, daysBetween, dueLabel, isDay, longDay } from "../../../components/nightwire/dates.mjs";
+import { addDays, daysBetween, dueLabel, isDay, longDay } from "../../../components/nightwire/dates.mjs";
 import { sanitizeGuide } from "./guide.mjs";
 import { dayInSentence, groupTasks, matches, newTaskId, rescheduleDays, sanitizeTasks, splitByDay, untouchedSamples, upsert, weekLoad } from "./tasks.mjs";
 
@@ -15,7 +16,24 @@ describe("dates", () => {
     assert.equal(addDays("2028-02-28", 1), "2028-02-29");
     assert.equal(daysBetween("2026-12-24", "2027-01-01"), 8);
   });
-  test("dayKey is the local day", () => assert.equal(dayKey(new Date(2026, 0, 5, 23, 59)), "2026-01-05"));
+  test("dayKey is Kuwait's day, whatever the device is set to", () => {
+    const moments = {
+      "2026-12-30T20:59:59Z": "2026-12-30",
+      "2026-12-30T21:00:00Z": "2026-12-31",
+      "2026-12-31T20:59:59Z": "2026-12-31",
+      "2026-12-31T21:00:00Z": "2027-01-01",
+      // Summer time in London and New York.
+      "2027-06-30T20:59:59Z": "2027-06-30",
+      "2027-06-30T21:00:00Z": "2027-07-01",
+    };
+    const script = `import { dayKey } from ${JSON.stringify(new URL("../../../components/nightwire/dates.mjs", import.meta.url).href)};
+      console.log(JSON.stringify([new Date(2027, 0, 1).getTimezoneOffset(), ...${JSON.stringify(Object.keys(moments))}.map((at) => dayKey(new Date(at)))]));`;
+    for (const [TZ, offset] of Object.entries({ UTC: 0, "Asia/Kuwait": -180, "Europe/London": 0, "America/New_York": 300, "Asia/Dubai": -240, "Asia/Tokyo": -540 })) {
+      const { stdout, stderr } = spawnSync(process.execPath, ["--input-type=module", "-e", script], { env: { ...process.env, TZ }, encoding: "utf8" });
+      // The offset proves the zone was really set.
+      assert.equal(stdout.trim(), JSON.stringify([offset, ...Object.values(moments)]), `${TZ} ${stderr}`);
+    }
+  });
   test("isDay refuses days that don't exist", () => {
     assert.ok(isDay("2028-02-29"));
     for (const bad of ["2026-02-30", "2026-13-01", "24-12-2026", "", null, 5]) assert.equal(isDay(bad), false);
@@ -92,6 +110,9 @@ describe("tasks", () => {
     assert.deepEqual(sanitizeTasks([]), []);
     const stored = [null, 4, { id: "x" }, { id: "BAD ID", title: "x" }, { id: "ok", title: " T ", due: "2026-02-30", status: "?", priority: 9 }, { id: "ok", title: "T2" }];
     assert.deepEqual(sanitizeTasks(stored), [task({ id: "ok", title: "T2" })]);
+  });
+  test("a saved due date stays the day it was", () => {
+    for (const due of ["2026-12-31", "2027-01-01", "2028-02-29"]) assert.equal(sanitizeTasks([task({ due })])[0].due, due);
   });
   test("ids are valid for storage and don't repeat", () => {
     const made = Array.from({ length: 2000 }, () => newTaskId());
