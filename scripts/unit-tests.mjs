@@ -1,5 +1,5 @@
-// Runs the prototypes' unit tests (app/prototypes/**/*.test.mjs) with Node's
-// test runner. Node 20's `--test` doesn't expand globs, so this finds the
+// Runs the shared region's unit tests and the prototypes' (app/prototypes/**/*.test.mjs)
+// with Node's test runner. Node 20's `--test` doesn't expand globs, so this finds the
 // files and passes their paths. Uses nothing newer than Node 20.11: the
 // minimum this repository supports, which CI tests too.
 //
@@ -21,5 +21,5 @@ if (files.length === 0) {
   console.error("No unit tests found under app/prototypes.");
   process.exit(1);
 }
-const result = spawnSync(process.execPath, ["--test", ...files], { cwd: ROOT, stdio: "inherit" });
+const result = spawnSync(process.execPath, ["--test", path.join("lib", "region.test.mjs"), ...files], { cwd: ROOT, stdio: "inherit" });
 process.exit(result.status ?? 1);
