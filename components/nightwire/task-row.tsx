@@ -43,7 +43,8 @@ export function TaskRow({ task, today, glitch, fresh = false, showDue = true, on
     <>
       <span
         className={cn(
-          "text-base leading-snug wrap-anywhere underline-offset-4 group-hover/title:underline group-active/title:underline",
+          // However wide the row, a long title keeps to a line that reads well.
+          "max-w-prose text-base leading-snug wrap-anywhere underline-offset-4 group-hover/title:underline group-active/title:underline",
           done && "text-muted-foreground line-through",
           glitch && theme.glitch,
         )}
@@ -56,7 +57,7 @@ export function TaskRow({ task, today, glitch, fresh = false, showDue = true, on
           </span>
         )}
       </span>
-      {excerpt && <span className="text-sm leading-snug wrap-anywhere text-muted-foreground">{excerpt}</span>}
+      {excerpt && <span className="max-w-prose text-sm leading-snug wrap-anywhere text-muted-foreground">{excerpt}</span>}
       <span className="annotation flex flex-wrap items-center gap-x-2 gap-y-1 sm:gap-x-3 text-muted-foreground">
         {!done && <PriorityMark priority={task.priority} />}
         {doing && <span className="text-foreground">In progress</span>}

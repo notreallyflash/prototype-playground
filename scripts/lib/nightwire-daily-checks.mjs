@@ -338,6 +338,19 @@ export async function nightwireDailyChecks(browser, url, { check, withPage }) {
       check("nightwire: a task added from an empty day is due that day", await dueBecomes(page, "Fifth day", 4));
     }),
 
+    // A wide screen is used: the list grows, a long title still wraps at a readable length, and nothing runs off the side.
+    ...[[1024, 580], [1280, 800], [1440, 900], [1920, 900]].map(([width, least]) =>
+      open({ viewport: { width, height: 900 } }, [{ title: "A long title that keeps going well past what anyone reads in one line, ".repeat(2).trim(), due: 0, project: "launch" }], async (page) => {
+        const at = await page.evaluate(() => {
+          const range = document.createRange();
+          range.selectNodeContents(document.querySelector("[data-part=row] button[aria-haspopup=dialog] > span"));
+          const size = (selector) => document.querySelector(selector).getBoundingClientRect().width;
+          return { list: size("[data-part=row]"), day: size("[data-day]"), line: Math.max(...[...range.getClientRects()].map((box) => box.width)), over: document.documentElement.scrollWidth - innerWidth };
+        });
+        check(`nightwire at ${width}px: the list uses the width, with readable lines`, at.list >= least && at.day >= 44 && at.line <= 720 && at.over <= 0, JSON.stringify(at));
+      }),
+    ),
+
     open({}, Array.from({ length: 8 }, (_, i) => ({ title: `Busy ${i}`, due: 1 })), async (page) => {
       check("nightwire: a day with more tasks than blocks says how many more", (await page.getByRole("group", { name: "Next seven days" }).getByRole("button").nth(1).innerText()).startsWith("+4"));
     }),
