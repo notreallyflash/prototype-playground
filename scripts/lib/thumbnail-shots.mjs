@@ -15,7 +15,7 @@ const SHOTS = {
   "motion-tuner": {
     width: 1024,
     async prepare(page) {
-      await page.getByRole("button", { name: "In-out cubic", exact: true }).filter({ visible: true }).click();
+      await page.getByRole("button", { name: /^Glide/ }).filter({ visible: true }).click();
       await settle(page);
       await page.evaluate(() => {
         for (const animation of document.getAnimations()) {

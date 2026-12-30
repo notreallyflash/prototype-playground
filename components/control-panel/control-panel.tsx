@@ -6,6 +6,7 @@ import {
   RotateCcwIcon,
   ShuffleIcon,
   SlidersHorizontalIcon,
+  Undo2Icon,
   XIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,11 @@ type ControlPanelLayoutProps = {
   controls: ReactNode;
   onReset: () => void;
   onRandomize: () => void;
+  /** With it, Undo stands beside Reset and Randomize, which can both lose work. */
+  onUndo?: () => void;
+  canUndo?: boolean;
+  /** Below `sm:`, the bar shows a word under each icon instead of the icon alone. */
+  barLabels?: boolean;
   /**
    * How controls appear below `lg:`.
    * - "sheet" (default, the brief's rule): an overlay bottom sheet.
@@ -45,8 +51,12 @@ export function ControlPanelLayout({
   controls,
   onReset,
   onRandomize,
+  onUndo,
+  canUndo = false,
+  barLabels = false,
   mobile = "sheet",
 }: ControlPanelLayoutProps) {
+  const bar = { onReset, onRandomize, onUndo, canUndo, barLabels };
   return (
     <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -58,8 +68,14 @@ export function ControlPanelLayout({
         className="hidden w-80 shrink-0 flex-col border-l lg:flex"
       >
         <div className="flex-1 overflow-y-auto p-4">{controls}</div>
-        <div className="grid grid-cols-2 gap-2 border-t p-4">
-          <Button className="h-11" onClick={onReset}>
+        <div className={cn("grid gap-2 border-t p-4", onUndo ? "grid-cols-[auto_auto_1fr]" : "grid-cols-2")}>
+          {onUndo && (
+            <Button variant="outline" className="h-11 px-2" disabled={!canUndo} focusableWhenDisabled onClick={onUndo}>
+              <Undo2Icon />
+              Undo
+            </Button>
+          )}
+          <Button className={cn("h-11", onUndo && "px-2")} onClick={onReset}>
             <RotateCcwIcon />
             Reset
           </Button>
@@ -71,17 +87,9 @@ export function ControlPanelLayout({
       </aside>
 
       {mobile === "drawer" ? (
-        <MobileDrawer
-          controls={controls}
-          onReset={onReset}
-          onRandomize={onRandomize}
-        />
+        <MobileDrawer controls={controls} {...bar} />
       ) : (
-        <MobileSheet
-          controls={controls}
-          onReset={onReset}
-          onRandomize={onRandomize}
-        />
+        <MobileSheet controls={controls} {...bar} />
       )}
     </div>
   );
@@ -89,18 +97,21 @@ export function ControlPanelLayout({
 
 type MobileProps = Pick<
   ControlPanelLayoutProps,
-  "controls" | "onReset" | "onRandomize"
+  "controls" | "onReset" | "onRandomize" | "onUndo" | "canUndo" | "barLabels"
 >;
 
 const triggerClass =
   "flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2.5 text-sm font-medium transition-colors hover:bg-muted active:bg-muted sm:justify-start";
 
-/** Icon-only below `sm:`, labelled from `sm:` up; always has an accessible name. */
-function ControlsLabel() {
+/** With `barLabels`, below `sm:`: the word under its icon, as in the header's way back. */
+const stackedClass = "h-11 w-auto min-w-11 flex-col gap-1 px-1 text-[0.6875rem] leading-none sm:flex-row sm:gap-2 sm:px-2.5 sm:text-sm";
+
+/** Icon-only below `sm:` unless `barLabels`, labelled from `sm:` up; always has an accessible name. */
+function ControlsLabel({ barLabels }: { barLabels?: boolean }) {
   return (
     <>
       <SlidersHorizontalIcon className="size-4" />
-      <span className="sr-only sm:not-sr-only">Controls</span>
+      <span className={cn(!barLabels && "sr-only sm:not-sr-only")}>Controls</span>
     </>
   );
 }
@@ -109,43 +120,62 @@ function MobileBar({
   trigger,
   onReset,
   onRandomize,
+  onUndo,
+  canUndo,
+  barLabels,
 }: Omit<MobileProps, "controls"> & { trigger: ReactNode }) {
   return (
     <div className="flex items-center gap-1 px-2 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]">
       {trigger}
       <div className="flex-1" />
+      {onUndo && (
+        <Button
+          variant="ghost"
+          size="icon"
+          className={cn("size-11", barLabels && stackedClass)}
+          aria-label="Undo"
+          disabled={!canUndo}
+          focusableWhenDisabled
+          onClick={onUndo}
+        >
+          <Undo2Icon />
+          {barLabels && "Undo"}
+        </Button>
+      )}
       <Button
         variant="ghost"
         size="icon"
-        className="size-11"
+        className={cn("size-11", barLabels && stackedClass)}
         aria-label="Reset"
         onClick={onReset}
       >
         <RotateCcwIcon />
+        {barLabels && "Reset"}
       </Button>
       <Button
         variant="ghost"
         size="icon"
-        className="size-11"
+        className={cn("size-11", barLabels && stackedClass)}
         aria-label="Randomize"
         onClick={onRandomize}
       >
         <ShuffleIcon />
+        {barLabels && "Randomize"}
       </Button>
     </div>
   );
 }
 
-function MobileSheet({ controls, onReset, onRandomize }: MobileProps) {
+function MobileSheet({ controls, ...bar }: MobileProps) {
+  const { onReset, onRandomize, barLabels } = bar;
   return (
     <div data-thumbnail-hide className="shrink-0 border-t lg:hidden">
       <MobileBar
-        onReset={onReset}
-        onRandomize={onRandomize}
+        {...bar}
         trigger={
           <Sheet>
-            <SheetTrigger className={triggerClass}>
-              <ControlsLabel />
+            <SheetTrigger className={cn(triggerClass, barLabels && stackedClass)}>
+              <ControlsLabel barLabels={barLabels} />
             </SheetTrigger>
             <SheetContent
               side="bottom"
@@ -186,24 +216,24 @@ function MobileSheet({ controls, onReset, onRandomize }: MobileProps) {
   );
 }
 
-function MobileDrawer({ controls, onReset, onRandomize }: MobileProps) {
+function MobileDrawer({ controls, ...bar }: MobileProps) {
+  const { barLabels } = bar;
   const [open, setOpen] = useState(false);
   const drawerId = useId();
 
   return (
     <div data-thumbnail-hide className="shrink-0 border-t lg:hidden">
       <MobileBar
-        onReset={onReset}
-        onRandomize={onRandomize}
+        {...bar}
         trigger={
           <button
             type="button"
             aria-expanded={open}
             aria-controls={drawerId}
             onClick={() => setOpen((o) => !o)}
-            className={triggerClass}
+            className={cn(triggerClass, barLabels && stackedClass)}
           >
-            <ControlsLabel />
+            <ControlsLabel barLabels={barLabels} />
             <ChevronUpIcon
               className={cn(
                 "hidden size-4 text-muted-foreground transition-transform duration-300 ease-out motion-reduce:transition-none sm:block",

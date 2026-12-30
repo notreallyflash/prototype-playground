@@ -224,7 +224,7 @@ The in-app reader (`lib/markdown.mjs`) shows headings, paragraphs, nested lists,
 
 ### Light and dark mode
 
-- Design dark-first; dark is the default. Light mode, and System (follows the OS), must work too, via tokens.
+- Design dark-first; dark is the default. Light mode, and Match device (follows the OS), must work too, via tokens.
 - Never hardcode a `dark` class on a page; the theme is global.
 - Use `useTheme()` / `resolvedTheme` only when behaviour, not just colour, depends on the theme (e.g. canvas or WebGL colours).
 - To switch content by theme without a flash, use CSS (`dark:hidden` / `hidden dark:block`), not JS.
@@ -406,3 +406,4 @@ Add these only when a prototype needs them, installed at the repo root:
 - When every mutant is caught, check that the unchanged code passes too. A failing control makes every mutant look caught.
 - Next turns certain file names anywhere under `app/` into routes: a component in a prototype called `icon.tsx` became a favicon route and failed the build, though types, lint and `next dev` were fine. The same goes for `apple-icon`, `opengraph-image`, `twitter-image`, `sitemap`, `robots`, `manifest`, `loading`, `error`, `template`, `layout` and `route`. Name the component something else (`icons.tsx`).
 - A `<meta>` rendered by a client component must have the server's value while hydrating. With any other, React leaves the server's tag and adds a second one, and the browser may use the wrong one. Change it after mount, and test after a reload, not only after a press.
+- A check that takes the first `[aria-expanded]` on the page breaks when the header gains a menu: Motion Tuner's measured its drawer against the theme button. Look inside `main`, or by the control's name.

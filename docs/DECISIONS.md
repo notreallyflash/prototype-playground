@@ -482,7 +482,14 @@ The theme decision was accepted with a System option; see D-13.
 - **Time zone (2026-12-30):** Stockroom keeps `Asia/Kuwait` time for what it shows and for where a day starts, instead of UTC. The demo data is dated from midnight in Kuwait, so its working hours still read as before.
 - **Width (2026-12-30):** The page is up to 1280px wide (`max-w-7xl`) instead of the 1024px approved in D-20.3, for the wide-screen fix the owner asked for. Each column has a share of the table, because extra width alone went to the name. The headings stay in view, because "6" far down the list didn't say whether it was the level or the reorder.
 - **Alternatives:** Keeping an earlier search when Review is pressed, as before: the list would show fewer products than the card promised. A list of urgent products on the dashboard: it would repeat the table right below it.
-- **Trade-offs:** Review replaces the sort and search in use. The API, stock rules and demo quantities are unchanged. C-29 is used on an unmerged Nightwire branch.
+- **Trade-offs:** Review replaces the sort and search in use. The API, stock rules and demo quantities are unchanged.
+
+### C-31: Motion Tuner has Undo and saved curves, and words on its phone buttons
+- **Who:** Claude, 2026-12-30, for the Motion Tuner improvements the owner asked for.
+- **Context:** Reset, Randomize, a preset or Swap replaced a curve made by hand, with no way back. "Keep this one" only filled the comparison, so the next one replaced it. On a phone, most actions were icons without a word.
+- **Decision:** One Undo for every change, for this visit; saved curves with their duration in this browser, which Reset leaves alone. `ControlPanelLayout` gets optional `onUndo`, `canUndo` and `barLabels`, so Nightwire Tuner stays as it is. Motion Tuner's phone buttons show their word under the icon, as the way back to the gallery does (C-27): another exception to icon-only buttons.
+- **Alternatives:** Asking before Reset and Randomize: it interrupts the many presses that lose nothing. An Undo that disappears after a few seconds: it is gone when the loss is noticed.
+- **Trade-offs:** No redo, and the steps end with the page. Saved curves are numbered, not named, and don't follow you to another browser.
 
 ### C-32: Trail's frame around a prototype is 52px of header
 - **Who:** Claude, 2026-12-30, for the frame review the owner asked for.

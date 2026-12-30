@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { CurveHandle } from "./curve-handle";
-import { curveName, curvePath } from "./easing.mjs";
+import { curvePath, describeDifference, findPreset } from "./easing.mjs";
 import type { PreviewPlayer } from "./preview-player";
 import type { Bezier } from "./types";
 
@@ -11,6 +11,8 @@ const QUARTERS = [0.25, 0.5, 0.75];
 type CurveGraphProps = {
   curve: Bezier;
   compared: Bezier | null;
+  name: string;
+  comparedName: string | null;
   player: PreviewPlayer;
   onChange: (curve: Bezier) => void;
 };
@@ -20,7 +22,7 @@ type CurveGraphProps = {
  * never changes, so a handle stays under the pointer. The SVG stretches to
  * the box; strokes don't.
  */
-export function CurveGraph({ curve, compared, player, onChange }: CurveGraphProps) {
+export function CurveGraph({ curve, compared, name, comparedName, player, onChange }: CurveGraphProps) {
   const plotRef = useRef<HTMLDivElement>(null);
   const [x1, y1, x2, y2] = curve;
   const { attachDotX, attachDotY } = player;
@@ -32,7 +34,7 @@ export function CurveGraph({ curve, compared, player, onChange }: CurveGraphProp
           viewBox="0 -0.5 1 2"
           preserveAspectRatio="none"
           role="img"
-          aria-label={`Easing curve: ${curveName(curve)}${compared ? `, compared with ${curveName(compared)}` : ""}`}
+          aria-label={`Easing curve: ${name}${comparedName ? `, compared with ${comparedName}` : ""}`}
           className="absolute inset-0 size-full overflow-visible fill-none [&_*]:[vector-effect:non-scaling-stroke]"
         >
           <g className="stroke-border">
@@ -63,11 +65,16 @@ export function CurveGraph({ curve, compared, player, onChange }: CurveGraphProp
       </div>
 
       <div aria-hidden className="annotation pointer-events-none text-muted-foreground">
-        <span className="absolute top-[calc(25%+8px)] left-3 -translate-y-1/2">1</span>
-        <span className="absolute top-[calc(75%-8px)] left-3 -translate-y-1/2">0</span>
+        <span className="absolute top-[calc(25%+4px)] left-8 -translate-y-full">end</span>
+        <span className="absolute top-[calc(75%-4px)] left-8 [@container_stage_(height<26rem)]:hidden">start</span>
         <span className="absolute top-2 left-3">↑ how far</span>
         <span className="absolute right-3 bottom-2">time →</span>
       </div>
+      {/* All there is to know about a curve, or how two of them differ. How to shape it goes once it has been shaped. */}
+      <p className="pointer-events-none absolute bottom-2 left-3 max-w-[70%] text-xs text-pretty sm:text-sm [@container_stage_(height<26rem)]:hidden">
+        {compared ? describeDifference(curve, compared) : "Steep is fast, flat is slow."}
+        {!compared && findPreset(curve) && " Drag 1 to shape the start, 2 the end."}
+      </p>
     </div>
   );
 }

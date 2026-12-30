@@ -84,11 +84,19 @@ function clickTagAndWatchTransition(page) {
   });
 }
 
-/** Visible width of the button and of its widest text span (sr-only ≈ 1px). */
+/** Visible width of the button and of its widest text: a span's (sr-only ≈ 1px), or a word written straight into the button. */
 function labelWidths(locator) {
   return locator.evaluate((el) => ({
     button: Math.round(el.getBoundingClientRect().width),
-    text: Math.max(0, ...[...el.querySelectorAll("span")].map((s) => s.getBoundingClientRect().width)),
+    text: Math.max(
+      0,
+      ...[...el.querySelectorAll("span")].map((s) => s.getBoundingClientRect().width),
+      ...[...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.data.trim()).map((n) => {
+        const words = document.createRange();
+        words.selectNodeContents(n);
+        return words.getBoundingClientRect().width;
+      }),
+    ),
   }));
 }
 
@@ -96,7 +104,9 @@ function labelWidths(locator) {
  * Does the button's text label actually show up on screen? Screenshots the
  * button, hides its text with `visibility: hidden` (layout unchanged), then
  * screenshots it again. Identical pixels mean no visible text. This catches
- * clipping or sizing bugs that DOM text or width checks miss.
+ * clipping or sizing bugs that DOM text or width checks miss. A word written
+ * straight into the button is held in a span meanwhile, so that it alone is
+ * hidden, and not the icon.
  */
 async function labelIsRendered(page, locator) {
   await page.mouse.move(0, 0); // no hover styles
@@ -105,13 +115,20 @@ async function labelIsRendered(page, locator) {
   const button = await locator.elementHandle();
   await button.evaluate((el) => el.blur());
   const before = await button.screenshot();
-  await button.evaluate((el) =>
-    el.querySelectorAll("span").forEach((s) => s.style.setProperty("visibility", "hidden")),
-  );
+  await button.evaluate((el) => {
+    for (const n of [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.data.trim())) {
+      const holder = document.createElement("span");
+      holder.dataset.holder = "";
+      n.replaceWith(holder);
+      holder.append(n);
+    }
+    el.querySelectorAll("span").forEach((s) => s.style.setProperty("visibility", "hidden"));
+  });
   const after = await button.screenshot();
-  await button.evaluate((el) =>
-    el.querySelectorAll("span").forEach((s) => s.style.removeProperty("visibility")),
-  );
+  await button.evaluate((el) => {
+    el.querySelectorAll("span").forEach((s) => s.style.removeProperty("visibility"));
+    el.querySelectorAll("[data-holder]").forEach((h) => h.replaceWith(...h.childNodes));
+  });
   await button.dispose();
   return !before.equals(after);
 }
@@ -296,7 +313,8 @@ async function motionTunerChecks(browser, url) {
       await page.goto(path, { waitUntil: "networkidle" });
       const replay = page.getByRole("button", { name: "Replay" });
       check(`motion-tuner ${label}: Replay has the accessible name "Replay"`, (await replay.count()) === 1);
-      await checkIconOnly(page, replay, `motion-tuner ${label}: Replay`, label === "mobile");
+      // Its phone buttons keep their words, under the icons.
+      await checkIconOnly(page, replay, `motion-tuner ${label}: Replay`, false);
 
       await replay.click();
       const t1 = await objectTransform(page);
@@ -306,13 +324,13 @@ async function motionTunerChecks(browser, url) {
       if (label === "mobile") {
         const toggle = page.getByRole("button", { name: "Controls" });
         check('motion-tuner mobile: Controls has the accessible name "Controls"', (await toggle.count()) === 1);
-        await checkIconOnly(page, toggle, "motion-tuner mobile: Controls", true);
+        await checkIconOnly(page, toggle, "motion-tuner mobile: Controls", false);
         await toggle.click();
         await page.waitForTimeout(400);
         check("motion-tuner mobile: drawer opens (in flow)", (await toggle.getAttribute("aria-expanded")) === "true");
         const layout = await page.evaluate(() => {
           const o = document.querySelector(".bg-primary.size-12").getBoundingClientRect();
-          const bar = document.querySelector("[aria-expanded]").getBoundingClientRect();
+          const bar = document.querySelector("main button[aria-expanded]").getBoundingClientRect();
           return { below: o.bottom <= bar.top, fits: document.documentElement.scrollHeight <= innerHeight };
         });
         check("motion-tuner mobile: object stays visible with drawer open", layout.below && layout.fits);

@@ -1,4 +1,4 @@
-import type { Bezier, EasingPreset, MotionSettings, Range } from "./types";
+import type { Bezier, EasingPreset, MotionSettings, Range, SavedCurve } from "./types";
 
 export function clamp(value: number, range: Pick<Range, "min" | "max">): number;
 export function snap(value: number, range: Range): number;
@@ -10,12 +10,17 @@ export function setCurvePoint(curve: Bezier, index: number, value: number): Bezi
 export function setHandle(curve: Bezier, handle: 0 | 1, x: number, y: number): Bezier;
 export function sameCurve(a: Bezier, b: Bezier): boolean;
 export function toCssEasing(curve: Bezier): string;
+export const FEELS: Required<EasingPreset>[];
+export const BROWSER_DEFAULT: Bezier;
 export function findPreset(curve: Bezier): EasingPreset | undefined;
-export function curveName(curve: Bezier): string;
+export function savedName(saved: Pick<SavedCurve, "id">): string;
+export function curveName(curve: Bezier, saved?: SavedCurve[]): string;
 export function progressAt(curve: Bezier, time: number): number;
 export function describeCurve(curve: Bezier): string;
+export function describeDifference(curve: Bezier, compared: Bezier): string;
 export function describeDuration(ms: number): string;
 export function randomSettings(random?: () => number): MotionSettings;
 export function sanitizeCurve(stored: unknown): Bezier | null;
 export function sanitizeSettings(stored: unknown): MotionSettings;
+export function sanitizeSaved(stored: unknown): SavedCurve[];
 export function curvePath(curve: Bezier): string;
