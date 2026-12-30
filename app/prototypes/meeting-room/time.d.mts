@@ -6,17 +6,6 @@
  * - a calendar day, as a 'YYYY-MM-DD' string in the office time zone;
  * - an instant, as an ISO string with an offset (what the API sends and accepts).
  */
-/** Must match OFFICE_TIMEZONE in the backend configuration. */
-export declare const OFFICE_TIME_ZONE = "Asia/Kuwait";
-/**
- * The office time zone's UTC offset, for the calendar grid's arithmetic (where midnight and
- * the whole hours fall). Asia/Kuwait is UTC+03:00 all year: it has had no daylight saving
- * since 2007. Display and day boundaries elsewhere use Intl with OFFICE_TIME_ZONE; only the
- * grid uses this fixed offset, and time.test.ts checks that the two agree. If
- * OFFICE_TIME_ZONE ever becomes a zone with daylight saving, the grid needs per-day offsets.
- */
-export declare const OFFICE_UTC_OFFSET = "+03:00";
-export declare const OFFICE_UTC_OFFSET_MS: number;
 /** The instant the office day `day` (YYYY-MM-DD) begins: its midnight, as epoch ms. */
 export declare function officeMidnight(day: string): number;
 /** The office calendar day containing an instant, as YYYY-MM-DD. */
@@ -40,6 +29,8 @@ export declare function describeBooking(prefix: string, booking: {
 }): string;
 /** 'Sunday 6 December 2026' */
 export declare function formatDay(day: string): string;
+/** 'Dec', as on a calendar's page */
+export declare function formatMonth(day: string): string;
 /** 'Sun 6 Dec 2026' */
 export declare function formatDayShort(day: string): string;
 export declare function isValidDay(value: string | null | undefined): value is string;

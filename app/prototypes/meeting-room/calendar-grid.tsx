@@ -3,7 +3,7 @@ import { BookingBlock } from "./booking-block";
 import type { Availability, Room, ScheduledBooking } from "./types";
 import { minutesFromTop, ROW_PX, type GridSpan } from "./calendar";
 import { bookableRanges, startOptions } from "./ranges.mjs";
-import { formatDay, formatTime, officeDay, OFFICE_UTC_OFFSET_MS } from "./time.mjs";
+import { formatDay, formatTime, officeDay, officeMidnight } from "./time.mjs";
 import { Icon } from "./icons";
 import theme from "./theme.module.css";
 import { useFitContent } from "./use-fit-content";
@@ -171,7 +171,8 @@ export function CalendarGrid({
 
   // Hour labels on the axis, at each whole hour inside the span (Kuwait time).
   const hours: { minutes: number; label: string }[] = [];
-  const firstHour = Math.ceil((span.start + OFFICE_UTC_OFFSET_MS) / (60 * MINUTE)) * 60 * MINUTE - OFFICE_UTC_OFFSET_MS;
+  const midnight = officeMidnight(officeDay(span.start));
+  const firstHour = midnight + Math.ceil((span.start - midnight) / (60 * MINUTE)) * 60 * MINUTE;
   for (let at = firstHour; at < span.end; at += 60 * MINUTE) {
     const minutes = (at - span.start) / MINUTE;
     if (showNow && Math.abs(minutes - nowMinutes) < 15) continue; // the now tag sits there

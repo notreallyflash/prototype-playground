@@ -6,61 +6,26 @@
  * - a calendar day, as a 'YYYY-MM-DD' string in the office time zone;
  * - an instant, as an ISO string with an offset (what the API sends and accepts).
  */
-/** Must match OFFICE_TIMEZONE in the backend configuration. */
-export const OFFICE_TIME_ZONE = "Asia/Kuwait";
+import { region } from "../../../lib/region.mjs";
+
 const MINUTE = 60_000;
-/**
- * The office time zone's UTC offset, for the calendar grid's arithmetic (where midnight and
- * the whole hours fall). Asia/Kuwait is UTC+03:00 all year: it has had no daylight saving
- * since 2007. Display and day boundaries elsewhere use Intl with OFFICE_TIME_ZONE; only the
- * grid uses this fixed offset, and time.test.ts checks that the two agree. If
- * OFFICE_TIME_ZONE ever becomes a zone with daylight saving, the grid needs per-day offsets.
- */
-export const OFFICE_UTC_OFFSET = "+03:00";
-export const OFFICE_UTC_OFFSET_MS = 3 * 60 * MINUTE;
 /** The instant the office day `day` (YYYY-MM-DD) begins: its midnight, as epoch ms. */
 export function officeMidnight(day) {
-  return Date.parse(`${day}T00:00:00${OFFICE_UTC_OFFSET}`);
+  return region.startOfDay(day);
 }
-const dayFormat = new Intl.DateTimeFormat("en-CA", {
-  timeZone: OFFICE_TIME_ZONE,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-const timeFormat = new Intl.DateTimeFormat("en-GB", {
-  timeZone: OFFICE_TIME_ZONE,
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
-const longDayFormat = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "UTC", // applied to a day string parsed as UTC midnight, so no shifting
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-});
-const shortDayFormat = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "UTC",
-  weekday: "short",
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
 function toDate(instant) {
   return instant instanceof Date ? instant : new Date(instant);
 }
 /** The office calendar day containing an instant, as YYYY-MM-DD. */
 export function officeDay(instant) {
-  return dayFormat.format(toDate(instant));
+  return region.dayOf(instant);
 }
 export function today() {
   return officeDay(Date.now());
 }
 /** Office wall-clock time of an instant, as 24-hour HH:MM. */
 export function formatTime(instant) {
-  return timeFormat.format(toDate(instant));
+  return region.formatTime(instant);
 }
 /**
  * An end time for display. An end exactly at 00:00 is the close of the day, so it
@@ -82,11 +47,15 @@ export function describeBooking(prefix, booking) {
 }
 /** 'Sunday 6 December 2026' */
 export function formatDay(day) {
-  return longDayFormat.format(new Date(`${day}T00:00:00Z`)).replace(",", "");
+  return region.formatDay(day, { weekday: "long", day: "numeric", month: "long", year: "numeric" }).replace(",", "");
+}
+/** 'Dec', as on a calendar's page */
+export function formatMonth(day) {
+  return region.formatDay(day, { month: "short" });
 }
 /** 'Sun 6 Dec 2026' */
 export function formatDayShort(day) {
-  return shortDayFormat.format(new Date(`${day}T00:00:00Z`)).replace(",", "");
+  return region.formatDay(day, { weekday: "short", day: "numeric", month: "short", year: "numeric" }).replace(",", "");
 }
 export function isValidDay(value) {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value))
