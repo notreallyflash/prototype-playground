@@ -26,6 +26,8 @@ const SHOTS = {
       });
     },
   },
+  // Just wide enough for its two quieter figures to stand on whole lines.
+  stockroom: { width: 704 },
   // Another look with an element selected, beside its properties: on its own it is Nightwire's own picture.
   "nightwire-tuner": {
     width: 1024,

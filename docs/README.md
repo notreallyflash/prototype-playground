@@ -9,6 +9,7 @@ Each document has one job. Start with the [README](../README.md) for what Trail 
 | [../CLAUDE.md](../CLAUDE.md) | The rules for building a prototype: structure, design system, mobile, motion, access, workflow, and the lessons learned. Written for coding agents; the reference for people too |
 | [ACCESS_ARCHITECTURE.md](ACCESS_ARCHITECTURE.md) | Why the sign-in gate is built the way it is: the experiments, what leaked in the usual setup, and the design that didn't |
 | [DECISIONS.md](DECISIONS.md) | Every decision and its reasoning. `D-` entries are accepted by the owner, `C-` entries were made during implementation and await review, `P-` entries are open |
+| [STOCKROOM-TECHNICAL.md](STOCKROOM-TECHNICAL.md) | How Stockroom is built: its rules for lost answers and repeated presses, its API, and where everything is. Its guide in the app is for visitors |
 | [SCOPE.md](SCOPE.md) | What is in scope, what is proposed, and what is deliberately outside the assignment |
 | [../ROADMAP.md](../ROADMAP.md) | Milestones, the requirements register (R01–R45) with the status of each, and the verification evidence |
 | [SUPERVISOR-DEMO-GUIDE.md](SUPERVISOR-DEMO-GUIDE.md) | The 31 December demonstration: what to show, in what order, and what to say |

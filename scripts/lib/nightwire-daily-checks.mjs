@@ -363,6 +363,33 @@ export async function nightwireDailyChecks(browser, url, { check, withPage }) {
       }),
     ),
 
+    // Kuwait's week starts on Sunday. On the first of these moments it is still Thursday in New York, and on the last already Sunday in Tokyo.
+    ...[
+      ["Thursday", "Asia/Kuwait", "2026-12-31T09:00:00Z", "Sun 3", "2027-01-03"],
+      ["Friday", "America/New_York", "2026-12-31T21:30:00Z", "Sun 3", "2027-01-03"],
+      ["Saturday", "Asia/Tokyo", "2027-01-02T16:00:00Z", null, "2027-01-03"],
+      ["Sunday", "Asia/Kuwait", "2027-01-03T09:00:00Z", "Sun 10", "2027-01-10"],
+    ].map(([weekday, timezoneId, at, label, sunday]) =>
+      open({ timezoneId, clock: (page) => page.clock.setFixedTime(new Date(at)) }, [{ title: "Late", due: -1 }, { title: "Kept", due: 2 }], async (page) => {
+        const name = `nightwire on a ${weekday} in Kuwait`;
+        const kept = (await named(page, "Kept")).due;
+        await page.getByLabel("New task").fill("Call Sam next week");
+        await page.keyboard.press("Enter");
+        await row(page, "Call Sam").waitFor();
+        const added = (await named(page, "Call Sam"))?.due;
+        await button(page, "Move to another day: Late").click();
+        const item = page.getByRole("menuitem", { name: /^Next week/ });
+        await page.getByRole("menuitem", { name: /^Today/ }).waitFor();
+        const shown = (await item.count()) ? (await item.innerText()).replace(/\s+/g, " ") : null;
+        check(`${name}: "next week" is the coming Sunday, typed and in the menu`, added === sunday && shown === (label && `Next week ${label}`), `${added}, ${shown}`);
+        // On a Saturday, that Sunday is Tomorrow.
+        await (label ? item : page.getByRole("menuitem", { name: /^Tomorrow/ })).click();
+        await page.waitForFunction(([key, day]) => JSON.parse(localStorage.getItem(key)).find((t) => t.title === "Late").due === day, [TASKS, sunday], { timeout: 5000 }).catch(() => {});
+        const [moved, days] = [(await named(page, "Late")).due, await page.locator("[data-day]").evaluateAll((all) => all.map((day) => day.dataset.day))];
+        check(`${name}: the task moves there, onto that day of the week strip, and others stay`, moved === sunday && days.includes(sunday) === (weekday !== "Sunday") && (await named(page, "Kept")).due === kept, `${moved}, ${days}`);
+      }),
+    ),
+
     // Stopped a second before midnight, so neither the 30-second check nor a return to the tab can be what moves the day on.
     open({ timezoneId: "America/New_York", clock: (page) => page.clock.install({ time: new Date("2026-12-31T20:59:35Z") }) }, [{ title: "Now", due: 0 }, { title: "Soon", due: 1 }], async (page) => {
       const saved = await tasks(page);

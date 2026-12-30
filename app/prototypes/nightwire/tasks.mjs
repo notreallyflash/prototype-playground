@@ -2,7 +2,7 @@
 // Task rules: sorting, grouping, filtering, the week's load, and cleaning up
 // whatever was stored. Pure: today and randomness are passed in.
 import { addDays, dueLabel, isDay, isOverdue, shortDay } from "../../../components/nightwire/dates.mjs";
-import { nextMonday } from "./day-phrase.mjs";
+import { nextSunday } from "./day-phrase.mjs";
 import { normalizeProject } from "./parse.mjs";
 /** @import { DayLoad, Filter, Priority, Status, Task } from "../../../components/nightwire/types.mjs" */
 /** @import { Group, When } from "./tasks.mjs" */
@@ -57,16 +57,16 @@ export function splitByDay(open, today) {
 }
 
 /**
- * Where a task can go in one press, its own day left out. On a Sunday, tomorrow is next week.
+ * Where a task can go in one press, its own day left out. On a Saturday, tomorrow is next week.
  * @param {string} today @param {string | null} [due]
  */
 export function rescheduleDays(today, due = null) {
   const tomorrow = addDays(today, 1);
-  const monday = nextMonday(today);
+  const sunday = nextSunday(today);
   return [
     { day: today, label: "Today" },
     { day: tomorrow, label: "Tomorrow" },
-    ...(monday === tomorrow ? [] : [{ day: monday, label: "Next week" }]),
+    ...(sunday === tomorrow ? [] : [{ day: sunday, label: "Next week" }]),
   ].filter(({ day }) => day !== due);
 }
 

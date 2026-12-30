@@ -1,8 +1,9 @@
 "use client";
 
-import { ChevronDownIcon, SearchIcon } from "lucide-react";
+import { SearchIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
 import { SORT_LABELS } from "./data.mjs";
 import { DEFAULT_DIR, SORT_KEYS } from "./query.mjs";
@@ -22,21 +23,6 @@ type ToolbarProps = {
   /** Opens the categories sheet, from the foot of the category select (plan §7). */
   onManageCategories?: () => void;
 };
-
-const selectClass =
-  "h-11 w-full appearance-none rounded-xl border border-input bg-card pr-9 pl-3 text-base transition-colors hover:border-[color-mix(in_oklch,var(--foreground)_35%,var(--border))] sm:text-sm";
-
-/** A native select (Base UI's Select needs tw-animate-css, which isn't installed). */
-export function NativeSelect({ label, className, children, ...props }: React.ComponentProps<"select"> & { label: string }) {
-  return (
-    <div className={cn("relative min-w-0", className)}>
-      <select aria-label={label} className={selectClass} {...props}>
-        {children}
-      </select>
-      <ChevronDownIcon aria-hidden className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" />
-    </div>
-  );
-}
 
 const CHIPS: { label: string; status: StatusFilter[] }[] = [
   { label: "All", status: [] },

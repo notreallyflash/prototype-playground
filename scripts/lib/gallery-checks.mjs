@@ -83,5 +83,12 @@ export async function galleryChecks(browser, url, { check, withPage, prototypes 
     await search(page).fill("LaunchPad");
     await page.waitForTimeout(200);
     check("more projects: left out of the count and the search", all === `${shown.length} prototypes` && (await count()) === `0 of ${all}` && (await more.isVisible()), `${all}; ${await count()}`);
+    const note = page.getByText("Pebble is a separate project, listed below under More projects.");
+    await search(page).fill("pebble");
+    await note.waitFor();
+    check("more projects: searching for one by name says where it is, and still counts no prototype", (await count()) === `0 of ${all}` && (await more.getByRole("heading", { name: "Pebble" }).isVisible()), await count());
+    await search(page).fill("zzzq");
+    await note.waitFor({ state: "detached" });
+    check("more projects: a search that finds nothing at all names none", (await page.getByText("No prototypes match your search.").isVisible()) && (await page.getByText(/separate project/).count()) === 0);
   });
 }

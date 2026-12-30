@@ -24,7 +24,12 @@ export type Scope = "all" | "variant" | "one";
 export type Design = { all: Partial<Record<PartId, Style>>; variant: Record<string, Style>; one: Record<string, Style> };
 
 /** Everything the workbench edits, and what one undo step restores. */
-export type Doc = { look: Look; design: Design };
+export type Doc = {
+  look: Look;
+  design: Design;
+  /** The look last chosen whole: a preset, a saved look or a random one. Resetting a component goes back to it. */
+  start: Look;
+};
 
 export type Variant = { id: string; label: string; selector: string; base: Style };
 /** `variant` is set for week blocks, which stand for a kind of task and not for one element. */

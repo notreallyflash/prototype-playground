@@ -19,7 +19,8 @@ const noop = () => () => {};
 /**
  * One button that shows the choice in use, and a menu that names all three.
  * Dark is the default (see ThemeProvider). The choice is only known on the
- * client, so until hydration the button is the same size but empty.
+ * client, so until hydration the button is empty, at the size of Dark and Light. It ends
+ * at Sign out, so a longer choice only grows into the empty bar.
  */
 export function ThemeSelector() {
   const { theme, setTheme } = useTheme();
@@ -29,14 +30,14 @@ export function ThemeSelector() {
   return (
     <Menu.Root modal={false}>
       <Menu.Trigger
-        render={<Button variant="ghost" className="h-11 min-w-11 gap-2 px-3 sm:w-42 sm:justify-start" />}
+        render={<Button variant="ghost" className="h-11 min-w-11 gap-2 px-3 sm:min-w-27 sm:justify-start" />}
         aria-label={current ? `Theme: ${current.label}` : "Theme"}
       >
         {current && (
           <>
             <current.Icon aria-hidden />
             <span className="hidden sm:inline">{current.label}</span>
-            <ChevronDownIcon aria-hidden className="hidden text-muted-foreground sm:ml-auto sm:block" />
+            <ChevronDownIcon aria-hidden className="hidden text-muted-foreground sm:block" />
           </>
         )}
       </Menu.Trigger>

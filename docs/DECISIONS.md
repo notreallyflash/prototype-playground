@@ -504,6 +504,7 @@ The theme decision was accepted with a System option; see D-13.
 - **Decision:** The introduction leads with the purpose. Two sections, worked out from the tags, each newest first (R09). "Prototype" is the only word for a prototype. The sign-in page says that the gallery is private and how to get access. `app/error.tsx` offers a reload and a way back, and like the 404 names nothing, as signed-out visitors can see it.
 - **Atrium's name (Owner, 2026-12-30):** The Meeting Room prototype is shown as "Atrium", the name of the real product it copies. Its description says it isn't connected to that product. The slug, route, storage key and entry number stay `meeting-room`'s.
 - **More projects (2026-12-30):** Below the two sections, a hand-written list shows work outside Trail at its real stage (`components/gallery/more-projects/projects.ts`). It isn't counted, searched or given entry numbers, because nothing in it runs here. A picture says whether it is a screenshot or a mock-up, and is imported, so the gate covers it.
+- **Searching for one (2026-12-30):** "No prototypes match" beside a visible Pebble card read as a mistake. When a search finds no prototype but does find one of these, the message adds that it is a separate project, listed under More projects. The count and the results stay about prototypes.
 - **Alternatives:** A `group` key in `metadata.json`: its keys are fixed by the brief (D-08). A list of slugs per section: a registry to forget (D-09). A "Start here" button: it would pick one prototype for everyone, and the first card already says Open.
 - **Trade-offs:** The newest prototype overall is no longer always the first card. A design tool without one of the four tags lands under Apps.
 
@@ -517,8 +518,16 @@ The theme decision was accepted with a System option; see D-13.
   - **Nightwire's today** is Kuwait's day, and an open page moves on at midnight there. Saved due dates are plain days and weren't changed: one saved from a word like "tomorrow" on a device in another time zone may be a day off, and can't be told apart.
   - **Motion Tuner's duration** reads commas the same way. Its curve values keep the comma as a decimal, and the code it copies is never localised.
 - **Prices:** This replaces "GBP only" in D-20. Stockroom's 60 costs are illustrative: chosen to be believable in Kuwait, a few with local listings as a guide, and not quotations. As a reference only, a pound was about 0.395 dinars on 30 December 2026; at that rate, 47 of the new costs are below the old ones, one is the same and 12 are above. The most a unit can cost keeps its stored number (10,000,000), which now means KWD 10,000 instead of £100,000.
-- **After the 31 December submission:** a week that starts on Sunday, with Friday and Saturday as its weekend, in Nightwire (its week and its phrases such as "next week" still start on Monday; Atrium already uses Kuwait's working week); Arabic digits in Motion Tuner's fields; Undo with an Arabic keyboard; an Arabic interface.
+- **Nightwire's week starts on Sunday** (Owner, 2026-12-30, after the final review), as Atrium's does: "next week" is the coming Sunday, in the reschedule menu and in what is typed, and "next friday" is the Friday of that week. "This sunday" is never one that has passed, and "this weekend" is that week's Saturday, so on a Sunday it is the one ahead. Saved due dates don't change.
+- **After the 31 December submission:** Arabic digits in Motion Tuner's fields; Undo with an Arabic keyboard; an Arabic interface.
 - **Trade-offs:** Someone travelling sees Kuwait's day, not their own. Another region means another configuration in that file, and costs written for it.
+
+### C-35: Nightwire Tuner remembers the look a design started from
+- **Who:** the owner asked for the fix on 2026-12-30; Claude chose how.
+- **Context:** A component's changes were counted against Nightwire's own look, whatever look was in use. With the Ice preset chosen, its round buttons already read as "1 change", and resetting it made them square.
+- **Decision:** The design keeps the look last chosen whole (a preset, a saved look or a random one), under `trail:nightwire-tuner:start`. Changes are counted from it and reset to it. The Reset in the bar still goes back to Nightwire as shipped. Undo restores it with the rest.
+- **Alternatives:** Storing only which preset it was: a saved or random look has none. Always guessing the preset from the current values: any change to a token would lose it.
+- **Trade-offs:** A design saved before this release has no start stored. Its preset is recognised by its colours, effects and font. If one of those had been changed, its components still reset to Nightwire's own shapes until a look is chosen again.
 
 ### C-17: accepted as D-22
 The gallery card naming was accepted by the owner; see D-22.

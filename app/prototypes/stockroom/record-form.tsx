@@ -4,6 +4,7 @@ import { useEffect, useId, useRef } from "react";
 import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { api, type Recorded } from "./api-client";
@@ -16,7 +17,6 @@ import { unansweredIn } from "./operations.mjs";
 import { amountOf, asSent, buildRequest, confirmationOf, contentOf, emptyForm, isStaleCount, KIND_LABELS, nextForm, previewOf, reasonsFor, rebaseCount, RECORD_KINDS, staleCountText, withBasis, type RecordForm as Form, type RecordKind } from "./record.mjs";
 import { SETTLE_MS } from "./press-guard.mjs";
 import { submitDraft } from "./submit";
-import { NativeSelect } from "./toolbar";
 import { useToast } from "./toast";
 import type { ProductView, Reason } from "./types.mjs";
 

@@ -81,7 +81,7 @@ export function Overview({ overview, products, showingAttention, onAttention, on
           Across {formatNumber(products.length)} products
         </Figure>
         <Figure value={overview ? formatNumber(overview.movementsThisWeek) : "–"} label="movements this week" hint="Sort by recent activity" busy={!overview} onClick={onRecent}>
-          {latest?.lastMovementAt ? `Latest ${formatDayTime(latest.lastMovementAt)}` : "None yet"}
+          {latest?.lastMovementAt ? <>Latest <span className="whitespace-nowrap">{formatDayTime(latest.lastMovementAt)}</span></> : "None yet"}
         </Figure>
       </ul>
     </section>
@@ -120,7 +120,7 @@ function Figure({ value, label, hint, busy, onClick, children }: FigureProps) {
           {label}
           <ArrowDownWideNarrowIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         </span>{" "}
-        <span className="mt-auto w-full truncate text-xs text-muted-foreground tabular-nums">{busy ? " " : children}</span>
+        <span className="mt-auto w-full text-xs text-pretty text-muted-foreground tabular-nums">{busy ? " " : children}</span>
       </button>
     </li>
   );

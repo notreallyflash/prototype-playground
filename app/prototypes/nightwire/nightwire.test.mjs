@@ -80,11 +80,11 @@ describe("tasks", () => {
     assert.deepEqual([ids(today.overdue), ids(today.todo), ids(today.done)], [["late"], ["high", "low"], []]);
     assert.deepEqual(ids(grouped({ day: TODAY, project: "infra" }).todo), ["high"]);
   });
-  test("reschedule days; on a Sunday, tomorrow already is next week", () => {
-    assert.deepEqual(rescheduleDays(TODAY).map((d) => d.day), [TODAY, "2026-12-25", "2026-12-28"]);
-    assert.deepEqual(rescheduleDays("2026-12-27").map((d) => d.day), ["2026-12-27", "2026-12-28"]);
-    assert.equal(rescheduleDays("2026-12-28")[2].day, "2027-01-04");
-    assert.deepEqual(rescheduleDays(TODAY, "2026-12-25").map((d) => d.day), [TODAY, "2026-12-28"], "not its own day");
+  test("reschedule days; on a Saturday, tomorrow already is next week", () => {
+    assert.deepEqual(rescheduleDays(TODAY).map((d) => d.day), [TODAY, "2026-12-25", "2026-12-27"]);
+    assert.deepEqual(rescheduleDays("2026-12-26").map((d) => d.day), ["2026-12-26", "2026-12-27"]);
+    assert.equal(rescheduleDays("2026-12-27")[2].day, "2027-01-03", "on a Sunday, a week ahead");
+    assert.deepEqual(rescheduleDays(TODAY, "2026-12-25").map((d) => d.day), [TODAY, "2026-12-27"], "not its own day");
   });
   test("a stored guide is cleaned up", () => {
     assert.deepEqual(sanitizeGuide(null), { tried: [], closed: false });

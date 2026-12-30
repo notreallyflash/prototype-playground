@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Label } from "@/components/ui/label";
 import { api, type ApiError, type ProductFields } from "./api-client";
 import { LIMITS, SKU_PATTERN, UNITS } from "./data.mjs";
@@ -14,7 +15,6 @@ import { MissedEntries } from "./missed";
 import { unansweredIn } from "./operations.mjs";
 import { submitDraft, type Told } from "./submit";
 import { useToast } from "./toast";
-import { NativeSelect } from "./toolbar";
 import type { CategoryView, ProductView, Unit } from "./types.mjs";
 
 type Field = keyof ProductValues;

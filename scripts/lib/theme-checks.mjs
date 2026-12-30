@@ -20,7 +20,14 @@ export async function themeChecks(browser, url, { check, withPage }) {
   await withPage(browser, { viewport: { width: 1280, height: 800 }, colorScheme: "light" }, async (page) => {
     await page.goto(url, { waitUntil: "networkidle" });
     check("theme: Dark by default, and the button says so", (await isDark(page)) && (await trigger(page).innerText()).trim() === "Dark" && (await shown(page)) === "Theme: Dark", await shown(page));
+    const gaps = {};
+    for (const name of [...NAMES, "Dark"]) {
+      await chooseTheme(page, name);
+      gaps[name] = await trigger(page).evaluate((b) => Math.round([...b.querySelectorAll("svg")].at(-1).getBoundingClientRect().left - b.querySelector("span").getBoundingClientRect().right));
+    }
+    check("theme: the arrow stays beside the word, whichever it is", Object.values(gaps).every((gap) => gap >= 6 && gap <= 12), JSON.stringify(gaps));
     await trigger(page).click();
+    await page.getByRole("menuitemradio").first().waitFor();
     const items = await page.getByRole("menuitemradio").evaluateAll((all) => all.map((i) => ({ name: i.textContent.trim(), checked: i.getAttribute("aria-checked"), height: Math.round(i.getBoundingClientRect().height) })));
     check("theme: the menu names Light, Dark and Match device, each 44px tall", items.map((i) => i.name).join() === NAMES.join() && items.every((i) => i.height >= 44), JSON.stringify(items));
     check("theme: only the choice in use is checked", items.filter((i) => i.checked === "true").map((i) => i.name).join() === "Dark", JSON.stringify(items));

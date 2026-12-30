@@ -184,6 +184,25 @@ export async function reviewChecks(page, label, check) {
   check(`stockroom ${label}: W1 Review puts what is out first, then the fewest days left`, rows.length === 10 && rows[0].status === "out" && rows.every((r, i) => i === 0 || rank(rows[i - 1]) <= rank(r)), JSON.stringify(rows));
 }
 
+/** The overview says everything at every width, the thumbnail's included, and money is only ever dinars with three decimals. */
+export async function overviewChecks(browser, url, { check, withPage }) {
+  await withPage(browser, { viewport: { width: 640, height: 700 }, reducedMotion: "reduce" }, async (page) => {
+    await page.goto(`${url}/prototypes/stockroom`);
+    await page.getByText("60 products", { exact: true }).waitFor();
+    for (const width of [320, 375, 640, 704, 768, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 700 });
+      const seen = await page.evaluate(() => {
+        // Words for screen readers only are 1px wide.
+        const texts = [...document.querySelectorAll("section[aria-labelledby=overview-heading] button span")];
+        const money = texts.find((el) => /^[\d,]+\.\d+$/.test(el.textContent))?.textContent ?? "";
+        return { cut: texts.filter((el) => el.clientWidth > 1 && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== "visible").map((el) => el.textContent), money, page: document.querySelector("main").innerText };
+      });
+      check(`stockroom overview at ${width}: nothing is cut off`, seen.cut.length === 0, seen.cut.join(" | "));
+      check(`stockroom overview at ${width}: the stock's value has three decimals, in KWD`, /^\d{1,3}(,\d{3})*\.\d{3}$/.test(seen.money) && seen.page.includes("KWD") && !/£|GBP|pence/.test(seen.page), seen.money);
+    }
+  });
+}
+
 /** W1–W9 in one layout and theme. */
 async function workflowChecks(browser, url, { check, withPage, reset }, label, viewport, theme) {
   await reset();
@@ -475,6 +494,7 @@ export async function stockroomChecks(browser, url, { check, withPage, session }
   await stateChecks(browser, url, { check, withPage });
   await transitionChecks(browser, url, { check, withPage });
   await tableChecks(browser, url, { check, withPage });
+  await overviewChecks(browser, url, { check, withPage });
   await stockroomReliabilityChecks(browser, url, { check, withPage, call });
   await reset();
 }

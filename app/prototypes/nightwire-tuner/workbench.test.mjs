@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { DEFAULT_LOOK } from "../../../components/nightwire/look.mjs";
 import { toCss } from "./css.mjs";
-import { DEFAULT_DOC, EMPTY_DESIGN, clearLevel, countAt, read, sameDoc, sanitizeDesign, sanitizeSaved, shareOverrides, write } from "./design.mjs";
+import { DEFAULT_DOC, EMPTY_DESIGN, clearLevel, countAt, guessStart, read, sameDoc, sanitizeDesign, sanitizeSaved, shareOverrides, startFrom, write } from "./design.mjs";
 import { ELEMENTS } from "./elements.mjs";
 import { MERGE_MS, NO_HISTORY, record, redo, undo } from "./history.mjs";
 
@@ -41,6 +41,23 @@ describe("levels", () => {
     const shared = write(DEFAULT_DOC, save, "all", { shape: "round", padX: 9 });
     assert.equal(countAt(shared, save, "all"), 2);
     assert.ok(sameDoc(clearLevel(shared, save, "all"), DEFAULT_DOC));
+  });
+  test("resetting a component goes back to the look it started from, not to Nightwire's own", () => {
+    const round = { ...DEFAULT_LOOK, parts: { ...DEFAULT_LOOK.parts, button: { shape: "round", corner: 10, size: 52 } } };
+    const preset = startFrom(round);
+    assert.equal(countAt(preset, save, "all"), 0, "a preset alone is not a change");
+    const changed = write(preset, save, "all", { shape: "arrow", size: 60 });
+    assert.equal(countAt(changed, save, "all"), 2);
+    assert.deepEqual(clearLevel(changed, save, "all").look, round);
+    assert.equal(write(changed, save, "all", { shape: undefined }).look.parts.button.shape, "round");
+    assert.equal(countAt(clearLevel(changed, save, "all"), save, "all"), 0);
+  });
+  test("a look stored without its start is recognised by everything but its components", () => {
+    const ice = { ...DEFAULT_LOOK, accent: 205, font: "sans", parts: { ...DEFAULT_LOOK.parts, button: { shape: "round", corner: 10, size: 52 } } };
+    const presets = [{ look: DEFAULT_LOOK }, { look: ice }];
+    assert.equal(guessStart(ice, presets), ice);
+    assert.equal(guessStart({ ...ice, parts: DEFAULT_LOOK.parts }, presets), ice, "a component was changed");
+    assert.equal(guessStart({ ...ice, accent: 20 }, presets), DEFAULT_LOOK, "one of its colours was");
   });
   test("sharing an override gives it to the component and removes it from the element", () => {
     let doc = write(DEFAULT_DOC, save, "variant", { padX: 40 });

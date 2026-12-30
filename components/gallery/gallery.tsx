@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import type { GalleryPrototype } from "@/lib/prototypes";
 import { collectTags, filterPrototypes, type GalleryFilter } from "./filter";
 import { groupPrototypes } from "./groups";
+import { PROJECTS } from "./more-projects/projects";
 import { PrototypeCard } from "./prototype-card";
 import { TagFilter } from "./tag-filter";
 import { useGalleryFilter } from "./use-gallery-filter";
@@ -56,6 +57,8 @@ export function Gallery({ prototypes, now }: { prototypes: GalleryPrototype[]; n
   const tag = filter.tag !== null && tags.includes(filter.tag) ? filter.tag : null;
   const query = filter.query;
   const results = filterPrototypes(prototypes, { query, tag, showHidden });
+  // More projects aren't searched, as nothing there runs here. But someone looking for one by name is told where it is.
+  const elsewhere = results.length === 0 && query.trim() ? PROJECTS.filter((p) => p.name.toLowerCase().includes(query.trim().toLowerCase())) : [];
   const change = (next: Partial<GalleryFilter>) => withViewTransition(() => setFilter({ query: input, tag, showHidden, ...next }));
 
   const filtered = Boolean(query.trim() || tag);
@@ -127,8 +130,13 @@ export function Gallery({ prototypes, now }: { prototypes: GalleryPrototype[]; n
         </div>
       ) : (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed px-4 py-14 text-center">
-          <p className="text-muted-foreground">
+          <p className="text-pretty text-muted-foreground">
             {prototypes.length === 0 ? "No prototypes yet." : "No prototypes match your search."}
+            {elsewhere.length > 0 && (
+              <span className="mt-1 block text-foreground">
+                {elsewhere.map((p) => p.name).join(", ")} {elsewhere.length === 1 ? "is a separate project" : "are separate projects"}, listed below under More projects.
+              </span>
+            )}
           </p>
           {filtered && (
             <Button variant="outline" className="h-11 px-4" onClick={clear}>

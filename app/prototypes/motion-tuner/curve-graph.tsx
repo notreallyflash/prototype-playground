@@ -29,6 +29,11 @@ export function CurveGraph({ curve, compared, name, comparedName, player, onChan
 
   return (
     <div className="relative size-full rounded-2xl border bg-card">
+      {/* In the margin, each reading up beside its own line: a handle can be anywhere on the plot, but never here. */}
+      <div aria-hidden className="annotation pointer-events-none text-muted-foreground">
+        <span className="absolute top-[calc(25%+8px)] left-1 leading-3 rotate-180 [writing-mode:vertical-rl]">end</span>
+        <span className="absolute bottom-[calc(25%+8px)] left-1 leading-3 rotate-180 [writing-mode:vertical-rl] [@container_stage_(height<26rem)]:hidden">start</span>
+      </div>
       <div ref={plotRef} className="absolute inset-x-8 inset-y-4 [container-type:size]">
         <svg
           viewBox="0 -0.5 1 2"
@@ -65,8 +70,6 @@ export function CurveGraph({ curve, compared, name, comparedName, player, onChan
       </div>
 
       <div aria-hidden className="annotation pointer-events-none text-muted-foreground">
-        <span className="absolute top-[calc(25%+4px)] left-8 -translate-y-full">end</span>
-        <span className="absolute top-[calc(75%-4px)] left-8 [@container_stage_(height<26rem)]:hidden">start</span>
         <span className="absolute top-2 left-3">↑ how far</span>
         <span className="absolute right-3 bottom-2">time →</span>
       </div>

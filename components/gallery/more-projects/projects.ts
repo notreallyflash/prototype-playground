@@ -17,8 +17,9 @@ export type Project = {
 
 /**
  * Work outside Trail, listed by hand. These are not prototypes: they have no
- * folder, entry number or page here, and the gallery's count and search leave
- * them out. Those with a picture come first.
+ * folder, entry number or page here, and the gallery's count and results leave
+ * them out; a search that finds only their names says where they are. Those with
+ * a picture come first.
  */
 export const PROJECTS: Project[] = [
   {

@@ -117,7 +117,7 @@ This applies once the version you will present is running.
 
 On 30 December, on the release's own production builds (branch `feat/trail-kuwait-localization`):
 
-- **Every group of browser checks passed, 1,646 checks in all, but in separate runs and not in one.** A single run was ended by low memory on this computer after 313 checks, none failed. The groups for the gallery links, Motion Tuner, Nightwire, Nightwire Tuner and Atrium ran on the build before the last one; only the widths of Stockroom's table columns changed after it.
+- **Every group of browser checks passed, 1,685 checks in all, but one group at a time and not in one run**, to spare this computer's memory. Seven failed at first because of a mistake in a new check, not in the page: it took words meant for screen readers for cut-off text. They passed once the check was corrected.
 - **The unit, metadata, public route and access tests passed** as well.
 - **Known and intermittent:** if signing out of Stockroom fails while a delivery is still being saved, the page can come back without saying that it was recorded. The delivery is counted once and the level is right. It didn't happen in the last run, but nothing was changed to fix it. The version before this release does the same. To avoid it, wait for the "Received" message before signing out, reloading or leaving.
 - **On GitHub:** see the checks on the release's pull request.

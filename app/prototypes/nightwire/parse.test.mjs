@@ -20,7 +20,7 @@ describe("days that are applied", () => {
     "Call Sam by sun": ["Call Sam", "2026-12-27"],
     "Call Sam due by monday": ["Call Sam", "2026-12-28"],
     "Call Sam this weekend": ["Call Sam", "2026-12-26"],
-    "Call Sam next week": ["Call Sam", "2026-12-28"],
+    "Call Sam next week": ["Call Sam", "2026-12-27"],
     "Call Sam next friday": ["Call Sam", "2027-01-01"],
     "Call Sam next monday": ["Call Sam", "2026-12-28"],
     "Call Sam this friday": ["Call Sam", "2026-12-25"],
@@ -80,7 +80,7 @@ describe("choices", () => {
   test("an accepted offer applies; words the title needs stay", () => {
     assert.deepEqual([parse("Call sat", { "due:sat": true }).title, parse("Call sat", { "due:sat": true }).due], ["Call", "2026-12-26"]);
     const plan = parse("Plan next week", { "due:next week": true });
-    assert.deepEqual([plan.title, plan.due], ["Plan next week", "2026-12-28"]);
+    assert.deepEqual([plan.title, plan.due], ["Plan next week", "2026-12-27"]);
   });
   test("project and priority can be rejected too", () => {
     const line = parse("Learn c #sharp !low", { "project:#sharp": false, "priority:!low": false });
@@ -114,15 +114,26 @@ describe("marks", () => {
   });
 });
 
+test("a week starts on Sunday", () => {
+  const due = (text, today) => findDay(["x", ...text.split(" ")], today)?.due ?? null;
+  const [thursday, saturday, sunday, monday] = ["2026-12-31", "2027-01-02", "2027-01-03", "2027-01-04"];
+  assert.deepEqual([thursday, saturday, sunday, monday].map((day) => due("next week", day)), ["2027-01-03", "2027-01-03", "2027-01-10", "2027-01-10"]);
+  assert.deepEqual([thursday, sunday].map((day) => due("next sunday", day)), ["2027-01-03", "2027-01-10"]);
+  assert.deepEqual([thursday, sunday].map((day) => due("next saturday", day)), ["2027-01-09", "2027-01-16"]);
+  assert.deepEqual([thursday, sunday, monday].map((day) => due("this sunday", day)), ["2027-01-03", "2027-01-03", "2027-01-10"], "never one that has passed");
+  assert.deepEqual([sunday, monday, thursday].map((day) => due("this monday", day)), ["2027-01-04", "2027-01-04", null]);
+  assert.deepEqual([thursday, saturday, sunday, monday].map((day) => due("this weekend", day)), [saturday, saturday, "2027-01-09", "2027-01-09"]);
+});
+
 test("every day of a year: weekdays are 1 to 7 days ahead, 'next' is in next week", () => {
   for (let i = 0; i < 366; i++) {
     const day = new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10);
     const ahead = (due) => (Date.parse(due) - Date.parse(day)) / 86_400_000;
-    const monday = ahead(findDay(["x", "next", "week"], day).due);
+    const sunday = ahead(findDay(["x", "next", "week"], day).due);
     for (const name of ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]) {
       const plain = ahead(findDay(["x", name], day).due);
       const next = ahead(findDay(["x", "next", name], day).due);
-      assert.ok(plain >= 1 && plain <= 7 && next >= monday && next < monday + 7, `${day} ${name} ${plain} ${next}`);
+      assert.ok(plain >= 1 && plain <= 7 && sunday >= 1 && sunday <= 7 && next >= sunday && next < sunday + 7, `${day} ${name} ${plain} ${next}`);
     }
   }
 });

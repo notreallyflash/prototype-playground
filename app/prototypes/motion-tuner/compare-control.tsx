@@ -2,6 +2,7 @@
 
 import { ArrowUpDownIcon, PinIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
 import { PRESET_GROUPS } from "./data.mjs";
 import { curveName, describeDifference, findPreset, sameCurve, savedName } from "./easing.mjs";
@@ -30,11 +31,10 @@ export function CompareControl({ curve, compared, saved, onCompare, onSwap }: Co
 
   return (
     <div className="flex flex-col gap-2">
-      <select
-        aria-label="Compare with"
+      <NativeSelect
+        label="Compare with"
         value={value}
         onChange={(event) => onCompare(curveOf(event.target.value))}
-        className="h-11 w-full rounded-lg border bg-card px-3 text-base transition-colors hover:bg-muted active:bg-muted lg:text-sm"
       >
         <option value={NONE}>Nothing</option>
         {value === PINNED && <option value={PINNED}>Pinned curve</option>}
@@ -56,7 +56,7 @@ export function CompareControl({ curve, compared, saved, onCompare, onSwap }: Co
             ))}
           </optgroup>
         ))}
-      </select>
+      </NativeSelect>
       <div className="grid grid-cols-2 gap-2">
         <Button variant="outline" className="h-11" onClick={() => onCompare(curve)}>
           <PinIcon />

@@ -1,3 +1,4 @@
+import { Icon } from "./icons";
 import {
   useId,
   type InputHTMLAttributes,
@@ -116,15 +117,18 @@ export function SelectField({
   const id = useId();
   return (
     <Frame id={id} label={label} note={note} error={error} hint={hint}>
-      <select
-        id={id}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy(id, error, hint)}
-        className={`${CONTROL} h-11 ${borderFor(error)} ${className}`}
-        {...rest}
-      >
-        {children}
-      </select>
+      <div className="relative">
+        <select
+          id={id}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy(id, error, hint)}
+          className={`${CONTROL} h-11 appearance-none pr-9 ${borderFor(error)} ${className}`}
+          {...rest}
+        >
+          {children}
+        </select>
+        <Icon name="chevron-down" className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" />
+      </div>
     </Frame>
   );
 }

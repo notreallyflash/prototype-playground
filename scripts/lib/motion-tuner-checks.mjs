@@ -444,6 +444,28 @@ export async function motionTunerWorkbenchChecks(browser, url, { check, withPage
       });
       check(`${name}: the graph is large`, graph.width >= (label === "mobile" ? 340 : 600) && graph.height >= 350, JSON.stringify(graph));
 
+      // Down the left edge a handle comes closest to them; held, it is at its largest.
+      const covered = [];
+      let tried = 0;
+      for (const n of [1, 2]) {
+        for (const y of [-0.1, 0, 0.15, 0.9, 1, 1.1]) {
+          await drag(page, n, [0, y]);
+          await handle(page, n).hover();
+          await page.mouse.down();
+          await page.waitForTimeout(200);
+          const dot = await handle(page, n).locator("span").first().boundingBox();
+          await page.mouse.up();
+          for (const word of ["start", "end"]) {
+            const box = await page.getByText(word, { exact: true }).filter({ visible: true }).boundingBox();
+            tried++;
+            if (dot.x < box.x + box.width && box.x < dot.x + dot.width && dot.y < box.y + box.height && box.y < dot.y + dot.height) covered.push(`${n} at ${y} on ${word}`);
+          }
+        }
+        // Apart again, so that the next drag takes the handle it means.
+        await drag(page, n, [0.6, n === 1 ? 0.2 : 0.8]);
+      }
+      check(`${name}: no handle covers "start" or "end"`, tried === 24 && covered.length === 0, covered.join("; "));
+
       // Values, each changed from a different place.
       const agrees = async (what) => {
         const all = await readings(page);
