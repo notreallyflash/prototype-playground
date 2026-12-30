@@ -1,11 +1,12 @@
-// The gallery as a visitor uses it: order, filters, coming back, themes, keyboard. Called by check-ui.mjs.
+// The gallery as a visitor uses it: order, filters, coming back, themes, keyboard, and the other projects below it. Called by check-ui.mjs.
+import { chooseTheme } from "./theme-checks.mjs";
 
 /** @param {{ check: Function, withPage: Function, prototypes: { slug: string, metadata: { updatedAt: string, hidden: boolean, tags: string[] } }[] }} tools */
 export async function galleryChecks(browser, url, { check, withPage, prototypes }) {
   const shown = prototypes.filter((p) => !p.metadata.hidden);
   const updated = new Map(shown.map((p) => [p.slug, Date.parse(p.metadata.updatedAt)]));
   const sections = (page) =>
-    page.locator("main section").evaluateAll((all) => all.map((s) => ({ title: s.querySelector("h2")?.textContent, slugs: [...s.querySelectorAll("li a")].map((a) => a.getAttribute("href").split("/").pop()) })));
+    page.locator("main section:has(li a)").evaluateAll((all) => all.map((s) => ({ title: s.querySelector("h2")?.textContent, slugs: [...s.querySelectorAll("li a")].map((a) => a.getAttribute("href").split("/").pop()) })));
   const slugs = (page) => page.locator("main li a").evaluateAll((links) => links.map((a) => a.getAttribute("href").split("/").pop()));
   const search = (page) => page.getByRole("searchbox", { name: "Search prototypes" });
   const tag = (page, name) => page.getByRole("group", { name: "Filter by tag" }).getByRole("button", { name });
@@ -53,7 +54,7 @@ export async function galleryChecks(browser, url, { check, withPage, prototypes 
       );
     const themes = {};
     for (const [name, theme] of [["Light", "light"], ["Dark", "dark"]]) {
-      await page.getByRole("button", { name, exact: true }).click();
+      await chooseTheme(page, name);
       themes[theme] = await showing();
     }
     check("gallery: each theme shows its own thumbnails, at once", Object.entries(themes).every(([theme, all]) => all.length === shown.length && all.every((t) => t === theme)), JSON.stringify(themes));
@@ -63,5 +64,24 @@ export async function galleryChecks(browser, url, { check, withPage, prototypes 
     await page.goto(url, { waitUntil: "networkidle" });
     const rows = await page.getByRole("group", { name: "Filter by tag" }).getByRole("button").evaluateAll((all) => new Set(all.map((b) => Math.round(b.getBoundingClientRect().top))).size);
     check("gallery: the tags take one row on a phone", rows === 1, String(rows));
+  });
+
+  await withPage(browser, { viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" }, async (page) => {
+    await page.goto(url, { waitUntil: "networkidle" });
+    const more = page.getByRole("region", { name: "More projects" });
+    const layout = await more.evaluate((section) => ({
+      below: section.getBoundingClientRect().top - Math.max(...[...document.querySelectorAll("main li a")].map((a) => a.getBoundingClientRect().bottom)),
+      cards: section.querySelectorAll("article").length,
+      stated: [...section.querySelectorAll("article")].every((a) => a.querySelector("h3") && /Status: \S/.test(a.textContent)),
+      numbered: section.querySelectorAll("[data-entry-number]").length,
+      links: [...section.querySelectorAll("a")].map((a) => a.href),
+    }));
+    check("more projects: below every prototype, each with a status, none with an entry number", layout.below > 0 && layout.cards > 0 && layout.stated && layout.numbered === 0, JSON.stringify(layout));
+    check("more projects: links leave Trail over HTTPS, never to a page of its own", layout.links.every((href) => href.startsWith("https://") && !href.startsWith(url)), layout.links.join(", "));
+    const count = () => page.locator("[data-entry-count]").textContent();
+    const all = await count();
+    await search(page).fill("LaunchPad");
+    await page.waitForTimeout(200);
+    check("more projects: left out of the count and the search", all === `${shown.length} prototypes` && (await count()) === `0 of ${all}` && (await more.isVisible()), `${all}; ${await count()}`);
   });
 }

@@ -11,7 +11,7 @@ Trail was built to a brief titled "Designers, you need a prototype playground". 
 ## How it works
 
 - **A prototype is a folder.** `app/prototypes/<slug>/` holds a `metadata.json`, an entry component, a thin page and a `HOW_IT_WORKS.md`. There is no registry to edit and no "new prototype" button. Invalid metadata fails the build.
-- **The gallery finds it.** Cards show the title, tags, a permanent entry number and a thumbnail for each theme, in two sections worked out from the tags: apps and design tools. Search and tag filters animate with view transitions, and update instantly when reduced motion is on.
+- **The gallery finds it.** Cards show the title, tags, a permanent entry number and a thumbnail for each theme, in two sections worked out from the tags: apps and design tools. Search and tag filters animate with view transitions, and update instantly when reduced motion is on. Below them, **More projects** lists work outside Trail at its real stage; it is written by hand (`components/gallery/more-projects/projects.ts`) and isn't part of the count or the search.
 - **Each prototype explains itself.** The title in a prototype's header opens its `HOW_IT_WORKS.md` as a page in the app, at `/how-it-works/<slug>`, so a colleague can read what it does and how it is built without opening GitHub. Signed in only, like everything else.
 - **Thumbnails are captured, not drawn.** `npm run thumbnails` runs a production build in headless Chromium and screenshots each prototype in light and dark.
 - **Private by default.** A production build is always behind a shared-password sign-in. A prototype marked `"public": true` gets its own page at `/p/<slug>`. Nothing is public today.

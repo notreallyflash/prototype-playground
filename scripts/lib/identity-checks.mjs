@@ -209,7 +209,7 @@ export async function identityChecks(browser, url, { check, withPage, slugs = []
         const seen = await focusWalk(page, 30);
         const bad = badFocus(seen);
         const names = seen.map((s) => s.name).join(" → ");
-        const reaches = ["Trail", "Light", "Dark", "System", "Search prototypes", "Motion Tuner"].every((n) => names.includes(n));
+        const reaches = ["Trail", "Theme: ", "Search prototypes", "Motion Tuner"].every((n) => names.includes(n));
         check(`${label}: Tab reaches the header, theme, search, tags and cards`, reaches && seen.length >= 7, names);
         check(`${label}: every focused control shows a 2px outline at 3:1 or more`, seen.length > 0 && bad.length === 0, JSON.stringify(bad));
         const minFocus = Math.min(...seen.map((s) => s.contrast));

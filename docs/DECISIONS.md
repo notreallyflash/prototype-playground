@@ -121,6 +121,7 @@ Each entry covers: context, the decision, alternatives considered, reasoning, an
 - **Decision:** next-themes with `defaultTheme="dark"` and `enableSystem`. The header has a three-button selector (Light, Dark, System), with `aria-pressed`, 44px targets and the choice stored by next-themes. The selection is shown only after hydration, to avoid a mismatch.
 - **Alternatives:** A dropdown menu (needs `tw-animate-css` for its animations, or edits to the shadcn source); a cycle button (hides the System option).
 - **Trade-offs:** The selector takes about 140px of header width; long prototype titles truncate first.
+- **Amended (Owner, 2026-12-30):** the System button's monitor icon was taken for a desktop layout switch. The selector is now one button that shows the choice in use and opens a menu naming all three: Light, Dark, Match device. It uses Base UI's Menu with a CSS transition, so `tw-animate-css` is still not needed. The default and the stored values (`light`, `dark`, `system`) are unchanged. It costs one more press, and on a phone it takes 44px of the header instead of about 140px.
 
 ### D-14: Icon-only buttons below `sm:`
 - **Status:** Accepted (Owner, 2026-12-17). Implemented.
