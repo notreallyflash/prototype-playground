@@ -2,7 +2,7 @@
 
 Try ideas before they're built for real. Trail is a private gallery of working prototypes: one Next.js app that holds many small, self-contained ones, so an idea can be used and judged before anyone commits to building it.
 
-![The Trail gallery in dark mode, with an introduction above its apps, Atrium first](docs/readme/gallery-dark.webp)
+![The Trail gallery in dark mode, with an introduction above its apps, Stockroom first](docs/readme/gallery-dark.webp)
 
 Trail was built to a brief titled "Designers, you need a prototype playground". Its aim is that a new prototype is fast to build, consistent with the others and hard to break, and that it can still be found and shown later. A coding agent builds each prototype as a folder in this repository, following the rules in [CLAUDE.md](CLAUDE.md). Trail finds the folder, adds it to the gallery, and keeps it private unless its owner says otherwise.
 
@@ -22,19 +22,19 @@ Trail was built to a brief titled "Designers, you need a prototype playground". 
 
 | № | Prototype | What it is |
 |---|---|---|
-| 001 | [Motion Tuner](app/prototypes/motion-tuner/HOW_IT_WORKS.md) | Tune a cubic-bezier easing and a duration, and watch one object replay it. Client-only; settings are kept in the browser. |
+| 001 | [Motion Tuner](app/prototypes/motion-tuner/HOW_IT_WORKS.md) | Pick how a movement should feel, shape its curve while a card moves with it, compare two side by side, save versions, undo, and copy the code. Client-only; settings are kept in the browser. |
 | 002 | [Stockroom](app/prototypes/stockroom/HOW_IT_WORKS.md) | Inventory for a small team: what needs reordering, deliveries, shipments, stocktakes and the catalogue, behind its own API. |
-| 003 | [Nightwire](app/prototypes/nightwire/HOW_IT_WORKS.md) | A task manager with a cyber look: one-line entry that reads dates, late tasks first and quick to move, search, and the week's load as signal blocks. |
+| 003 | [Nightwire](app/prototypes/nightwire/HOW_IT_WORKS.md) | A task manager with a cyber look: one-line entry that reads dates, overdue tasks first, then Today, Coming up and No date, undo, search, and the week's load as signal blocks. |
 | 004 | [Nightwire Tuner](app/prototypes/nightwire-tuner/HOW_IT_WORKS.md) | Edits Nightwire's design system on its real components: colours, glow, typeface, and each component's shape and size. Nightwire follows live. |
 | 005 | [Atrium](app/prototypes/meeting-room/HOW_IT_WORKS.md) | Meeting-room booking for teams: every room's day side by side, free times to pick, a confirmation, and your own bookings. The live product's screens on demo data, not connected to it. |
 
-![Motion Tuner: an easing curve, the object on its track, and the control panel](docs/readme/motion-tuner-dark.webp)
+![Motion Tuner: an easing curve beside the room card it moves, and the control panel](docs/readme/motion-tuner-dark.webp)
 
 The two are different on purpose. Motion Tuner is a single screen with a control panel. Stockroom has records, an API, validation and every request state, so it tested whether a second, unrelated prototype fits the same platform.
 
 <p>
-  <img src="docs/handover/stockroom-list-1280-dark.webp" alt="Stockroom on desktop: the products that need attention, filtered to Low and Out" width="68%">
-  <img src="docs/handover/stockroom-sheet-375-dark.webp" alt="Stockroom on a phone: a product's bottom sheet with its level, a 30-day sparkline and the record form" width="28%">
+  <img src="docs/readme/stockroom-dark.webp" alt="Stockroom on desktop: ten products need attention, listed with the most urgent first" width="68%">
+  <img src="docs/readme/stockroom-phone-dark.webp" alt="Stockroom on a phone: a product's bottom sheet with its level, a 30-day sparkline and the record form" width="28%">
 </p>
 
 Stockroom's data is a shared demo held in the server's memory: everyone signed in sees the same 60 products, and it resets when the server restarts. It demonstrates the patterns; it is not an inventory system.

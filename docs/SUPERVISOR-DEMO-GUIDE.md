@@ -1,8 +1,8 @@
 # Supervisor demonstration guide
 
-**Draft for Thursday 31 December 2026.** Written against `main` at `cd75da1`. The main steps below were rehearsed on that code in Chromium at 1280 × 800, dark theme, with the browser's clock set to Thursday 10:10 Kuwait time.
+**Draft for Thursday 31 December 2026.** For the 31 December release (branch `stabilization/dec-31`). The main steps below were rehearsed on that code in Chromium at 1280 × 800, dark theme, with the browser's clock set to Thursday 10:10 Kuwait time. If you present from the earlier version (`cd75da1`) instead, use the guide from the branch `docs/supervisor-demo-guide`: names and buttons differ.
 
-**This guide covers what to show and say.** Starting, checking and recovering Trail is in `DEMO-OPERATIONS.md`: `C:\Users\HP\Projects\Trail\worktrees\demo-operations\docs\DEMO-OPERATIONS.md`. Keep it open on the day.
+**This guide covers what to show and say.** Starting, checking and recovering Trail is in [DEMO-OPERATIONS.md](DEMO-OPERATIONS.md), beside this file. Keep it open on the day.
 
 **The one sentence to land:** Trail turns an idea into something people can use and judge, in one private place, before anyone commits to building it for real.
 
@@ -21,15 +21,15 @@ Allow ten minutes, on the computer and browser you will present with. Do the pow
 2. **Open `http://localhost:3000` exactly.** Not `127.0.0.1`: Trail accepts changes only from its configured address, so Stockroom would refuse them. Sign in before the supervisor joins.
 3. **Start clean:**
    - Stockroom: **Reset demo data**, then **Reset**, on the morning itself so that its dates are current. It should say **10 need attention**.
-   - Meeting Room: **Reset demo**, then confirm. It appears only after a change.
+   - Atrium: **Reset demo**, then confirm. It appears only after a change.
    - Nightwire Tuner: **Reset**. This also returns Nightwire to its own look.
-   - Motion Tuner: **Reset**. This also clears the compared curve.
+   - Motion Tuner: **Reset**. This also clears the compared curve. Curves you saved stay: remove them one by one.
    - Nightwire: delete any task left over from rehearsing. It has no reset button.
-4. **Set the theme to dark**, browser zoom to 100% and the window to at least 1280px wide.
+4. **Set the theme to Dark** in the menu at the top right, browser zoom to 100% and the window to at least 1280px wide.
 5. **Check that reduced motion is off** in Windows (Settings > Accessibility > Visual effects > Animation effects on). Otherwise Motion Tuner's cards change instantly, by design.
 6. **Don't restart the server afterwards.** Stockroom's data lives in its memory.
 
-**Time of day matters for Meeting Room.** On Thursday, the room called Meeting Room is free from 12:30 to 15:00 and from 16:00 to 18:00.
+**Time of day matters for Atrium.** On Thursday, the room called Meeting Room is free from 12:30 to 15:00 and from 16:00 to 18:00.
 - Morning or midday: book **13:00**.
 - Afternoon: book **16:30**.
 - After 18:00: press **Go to Sun 3 January** first. Friday and Saturday are closed.
@@ -40,9 +40,9 @@ The order tells one story: two apps for everyday work, one app with its own char
 
 | Time | Where | Do | Say |
 |---|---|---|---|
-| 0:00 | Gallery | Scroll once past the cards, then open Meeting Room | "Five ideas, all running. Each is something you can use, not a picture of it." |
-| 1:00 | Meeting Room | Book a room, then find it in My Bookings | "This is a real office problem: which room is free, and is it mine?" |
-| 2:45 | Stockroom | Open what needs attention, receive a delivery | "Same place, different job. This one has a server behind it." |
+| 0:00 | Gallery | Scroll once past the cards, to More projects and back, then open Atrium | "Five ideas, all running. Each is something you can use, not a picture of it. Below them is other work, at its real stage." |
+| 1:00 | Atrium | Book a room, then find it in My Bookings | "This is a real office problem: which room is free, and is it mine?" |
+| 2:45 | Stockroom | Review what needs attention, receive a delivery | "Same place, different job. This one has a server behind it." |
 | 4:45 | Nightwire | Type a task in one line, move it to another day | "A prototype can have its own personality and still belong here." |
 | 6:00 | Nightwire Tuner | Change a shape, choose a look, open Nightwire | "Now we change the design without editing code, and the app follows." |
 | 7:30 | Motion Tuner | Compare two movements on a booking card | "And this is how we decide how it should feel." |
@@ -53,18 +53,18 @@ The order tells one story: two apps for everyday work, one app with its own char
 
 **If you are short of time,** drop Motion Tuner first, then the Stockroom history. Keep the Nightwire Tuner to Nightwire step: it is the clearest link between two prototypes.
 
-## 1. Meeting Room
+## 1. Atrium
 
 - **Problem:** finding a free room and knowing it is really yours.
 - **Most impressive feature:** the schedule won't let you make a bad booking. Taken and past times aren't offered, and an end time never runs into the next meeting.
-- **Let the supervisor:** pick the time and type the meeting's title. Tell them to move over the empty space first, or it won't look like something to press.
+- **Let the supervisor:** pick the time and type the meeting's title. Every free half hour shows a plus sign and its time.
 
 **Sequence**
 1. Point out the status under each room's name, such as "Free until 11:00", and the line showing the time now.
-2. In the **Meeting Room** column, move the pointer over the free time you chose above. Free times look like empty space until you do; then a plus sign and the time appear, such as **+ 13:00**. Press it.
+2. In the **Meeting Room** column, press the free time you chose above, such as **+ 13:00**.
 3. Type a title. Enter **11** attendees and press **Book room**: it explains that the room holds at most 10.
 4. Change it to **6** and press **Book room**, then **Done**. The booking is on the schedule.
-5. Open **My Bookings** to show it there too. Mention that cancelling takes two steps.
+5. Open **My Bookings** to show it there too. In the afternoon the schedule opens at the present time, so scroll up to reach it. Mention that cancelling takes two steps.
 
 **Be open about:** the screens come from Atrium, the company's booking app, but run here on invented data: the same made-up week of meetings and people repeats around today, and you book as an invented person, Layla Haddad. Nothing reaches Atrium, a calendar or email. Bookings are kept in this browser only, so nobody else sees them. Atrium's admin area isn't included.
 
@@ -75,11 +75,11 @@ The order tells one story: two apps for everyday work, one app with its own char
 - **Let the supervisor:** type the quantity and press **Record**.
 
 **Sequence**
-1. Press **10 need attention**. The list filters to low and out-of-stock products.
+1. On the **10 need attention** card, press **Review**. The list shows only low and out-of-stock products, the most urgent first.
 2. Open **Blue centrefeed roll**: 2 left, 1 day of stock, suggested reorder 49.
 3. Type **49**. Before anything is saved it shows **Level 2 → 51**.
 4. Press **Record**. The level, status, chart and history all change.
-5. Close the panel: **9 need attention**.
+5. Close the panel: the card now says **9 need attention**.
 
 **Be open about:** it is a demo, not an inventory system. The data is shared by everyone signed in, and resets when the server restarts. There are no separate user accounts, suppliers or purchase orders.
 
@@ -93,7 +93,7 @@ The order tells one story: two apps for everyday work, one app with its own char
 
 **Sequence**
 1. Type `Send the report sunday #work !high`. Point out the three labels that appear: the day, the priority and the project.
-2. Press **Add**. The week's blocks change: each block is a task.
+2. Press **Add**. The week's blocks change: each block is a task. The list below is in order of when things are due: anything overdue, then **Today**, **Coming up** and **No date**.
 3. Press the task's calendar button and choose **Tomorrow**.
 4. Tick the task, then press **Undo**.
 
@@ -122,23 +122,26 @@ The order tells one story: two apps for everyday work, one app with its own char
 
 **Sequence**
 1. Point at the room card, then away. It opens and closes on the chosen movement. Leave halfway to show it turning back smoothly. Read out the sentence: "Starts fast, then settles."
-2. Press **Pin current**, then **Linear**. Point at the top card: both cards move, the top one mechanical, the lower one settling. The sentence may disappear here to make room.
+2. Press **Pin this one**, then **Steady**. Point at the top card: both cards move, the top one mechanical, the lower one settling. The sentence may disappear here to make room.
 3. Set the duration to **1500**, then **200**: both cards, slow and then quick.
 4. Press **Swap**, so that the movement that settles is the current one. Then press **Copy**: this is the CSS a developer pastes in.
 
+If a change goes wrong, press **Undo**: it takes back any change, Reset and Randomize included.
+
 **Avoid** starting with the graph or the numbers. The card explains them.
 
-**Be open about:** the room, stock and task cards are stand-ins with fixed, invented content. Pressing one books, receives or completes nothing, and it goes back once you leave. They aren't the real Meeting Room, Stockroom or Nightwire. Motion Tuner changes nothing in those; its result is copied by hand. Its settings are kept in this browser only.
+**Be open about:** the room, stock and task cards are stand-ins with fixed, invented content. Pressing one books, receives or completes nothing, and it goes back once you leave. They aren't the real Atrium, Stockroom or Nightwire. Motion Tuner changes nothing in those; its result is copied by hand. Its settings are kept in this browser only.
 
 ## Closing: how Trail connects them
 
 - **One way in:** one gallery, one sign-in, one way back, light and dark throughout.
+- **More projects**, below the prototypes, is a list and not part of Trail: those projects don't run here. Each says its stage. LaunchPad's picture is a mock-up; Loop's is a screenshot.
 - **One standard:** every prototype works on a phone-sized screen and by keyboard, and has a "How it works" page. Automated checks run on every proposed change.
 - **One way to add more:** a coding agent builds a prototype as a folder from an idea, and Trail finds it. The owner reviews and approves it before it is added.
 
 Say "connected" only for what is: the prototypes share a home, a standard and a process, and Nightwire Tuner restyles Nightwire. They don't share data.
 
-**On the "How it works" page,** stay on "What It Does" at the top. The diagram below it has lines that don't join up, a known font problem.
+**On the "How it works" page,** stay on "What It Does" at the top. The diagram below it shows how the parts connect, if someone asks.
 
 ## Limits to acknowledge
 
@@ -151,7 +154,7 @@ Say "connected" only for what is: the prototypes share a home, a standard and a 
 
 - **"Is this ready for staff?"** No. It is ready to be judged. Choosing which idea deserves real development is what it is for.
 - **"Who builds the prototypes?"** Coding agents, from the owner's ideas and rules. The owner reviews every change before it is added. Employees can't create them from inside Trail.
-- **"Could Meeting Room replace Atrium?"** No. It shows Atrium's screens on demo data. Atrium keeps running separately.
+- **"Is this the real Atrium?"** No. It shows Atrium's screens on demo data. The live Atrium keeps running separately, and nothing here reaches it.
 - **"What would hosting take?"** A server with HTTPS, a fixed address, shared sign-in limits, and the privacy tests repeated there.
 
 ## If something goes wrong
@@ -165,5 +168,4 @@ Say "connected" only for what is: the prototypes share a home, a standard and a 
 | Nightwire has odd colours or shapes | Nightwire Tuner, then **Reset** |
 | Stockroom's numbers don't match this guide | **Reset demo data** |
 | Motion Tuner's card jumps instead of moving | Reduced motion is on in Windows. **Play** still animates |
-| Meeting Room's free times look empty | Move the pointer over them, or press **Book a room** |
 | The page doesn't load | Reload, and check the address. Then follow `DEMO-OPERATIONS.md`. A missing window doesn't mean the server has stopped, so check port 3000 before starting another. A restart resets Stockroom |

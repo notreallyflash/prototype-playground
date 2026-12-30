@@ -1,14 +1,14 @@
 # Demonstration operations
 
-How to keep Trail running for the supervisor demonstration on Thursday 31 December 2026, and what to do if it stops. What to show and say is in the separate supervisor demonstration guide.
+How to keep Trail running for the supervisor demonstration on Thursday 31 December 2026, and what to do if it stops. What to show and say is in [SUPERVISOR-DEMO-GUIDE.md](SUPERVISOR-DEMO-GUIDE.md).
 
 | | |
 |---|---|
 | **Open** | `http://localhost:3000` (not `127.0.0.1`) |
 | **Runs from** | `C:\Users\HP\Projects\Trail\main` |
 | **Start command** | `npm start` |
-| **Version** | `main` at `cd75da16cbc3095301ff00468778ef8e3f70d3fe` |
-| **Build ID** | `nX4r8ZdyTlG_EbQQbXCdT` (in `.next\BUILD_ID`) |
+| **Version** | The 31 December release, once it is merged into `main` and [switched to](#switch-to-the-31-december-release) |
+| **Before the switch, and to go back to** | `main` at `cd75da16cbc3095301ff00468778ef8e3f70d3fe`, build ID `nX4r8ZdyTlG_EbQQbXCdT` (in `.next\BUILD_ID`) |
 
 All commands below are for PowerShell.
 
@@ -61,16 +61,51 @@ Something is already using port 3000, almost always Trail itself. The second cop
 | Prototype | Where changes are kept | After a server restart | How to reset |
 |---|---|---|---|
 | Stockroom | The server's memory, shared by everyone signed in | **Lost**: back to the original 60 products | **Reset demo data**, then **Reset** |
-| Meeting Room | This browser | Kept | **Reset demo**, then **Reset demo** to confirm. It appears only after a change |
+| Atrium | This browser | Kept | **Reset demo**, then **Reset demo** to confirm. It appears only after a change |
 | Nightwire | This browser | Kept | No reset button: delete leftover tasks |
 | Nightwire Tuner | This browser | Kept | **Reset**. Also returns Nightwire to its own look |
-| Motion Tuner | This browser | Kept | **Reset** |
+| Motion Tuner | This browser | Kept | **Reset**. Saved curves stay: remove them one by one |
 
 - **Stockroom's dates start from the day of its last reset or restart.** Reset it on the morning of the presentation so its recent activity is current.
-- Meeting Room's reset removes only bookings made in this browser and restores ones cancelled there. It doesn't touch Atrium.
+- Atrium's reset removes only bookings made in this browser and restores ones cancelled there. It doesn't touch the live Atrium.
 - Don't clear the browser's site data to reset: it also signs you out.
 
+## Switch to the 31 December release
+
+Do this once, with time to rehearse afterwards, and only after the release is merged into `main`. It takes about five minutes, and Trail is unavailable meanwhile. Stockroom's demo data resets.
+
+1. Stop Trail: find its process with the check above, then `Stop-Process -Id <ProcessId>`.
+2. Keep the present build beside `main`, not inside it, where the new build would read it. Going back then takes a minute:
+
+   ```powershell
+   cd C:\Users\HP\Projects\Trail\main
+   Move-Item .next ..\next-cd75da1
+   ```
+
+3. Get the release, build it and start it. No packages changed, so no install is needed:
+
+   ```powershell
+   git pull --ff-only
+   npm run build
+   npm start
+   ```
+
+4. Open `http://localhost:3000`, reload, sign in, and check: an app called **Atrium** is there, **More projects** is below the prototypes, and the theme control is one button.
+
+**To go back:** stop Trail, then in the same folder:
+
+```powershell
+git switch --detach cd75da1
+Move-Item .next ..\next-release
+Move-Item ..\next-cd75da1 .next
+npm start
+```
+
+Then present with the earlier guide, from the branch `docs/supervisor-demo-guide`.
+
 ## Don't change before the presentation
+
+This applies once the version you will present is running.
 
 - **`.env.local`:** don't edit, move, replace or share it. It holds the password hash, session secret and address. Don't run `npm run password`.
 - **`Trail\main`:** don't pull, switch branch, edit files or delete `.next` or `node_modules`.
@@ -97,7 +132,7 @@ Work down the list and stop when it works.
 | "This site can't be reached" | The server isn't running | Start Trail |
 | Sign-in or a Stockroom change is refused | Wrong address, such as `127.0.0.1` | Open `http://localhost:3000` |
 | "Trail is not configured, so it is closed." | The settings weren't loaded | Check you started it in `Trail\main` and that `.env.local` is there. Don't recreate it |
-| "Could not find a production build" | Wrong folder, or `.next` is missing | Check the folder first. Only if `.next` is really gone, and Trail is stopped: `npm run build` (allow two minutes), then `npm start` |
+| "Could not find a production build" | Wrong folder, or `.next` is missing | Check the folder first. If `..\next-cd75da1` is there and `.next` isn't, a switch was left half done: finish it. Only if `.next` is really gone, and Trail is stopped: `npm run build` (allow two minutes), then `npm start` |
 | Pages load without styling, or show errors after a rebuild | The build changed under the running server | Stop Trail and start it again |
 
 **Last resort:** if it can't be recovered within a couple of minutes, present from the pictures in `thumbnails\` and `docs\readme\`, which open without the server.

@@ -2,6 +2,8 @@
 
 **Proposal, not approved work.** Written 29 December 2026 against `main` at `cd75da1`. Nothing here should start before the demonstration on 31 December. The owner decides what moves into [ROADMAP.md](../ROADMAP.md).
 
+**Since then,** the 31 December release has done these, so they are no longer proposals: diagram lines that join, Stockroom's attention card, free times shown at rest, the gallery's first screen, Motion Tuner's description and a crash page. The prototype called Meeting Room below is now shown as Atrium. The rest of this document is as it was written.
+
 ## The short version
 
 Trail has proved that good prototypes can be built quickly. It has not yet proved that they help anyone at HAAC decide something. Two things are missing:
