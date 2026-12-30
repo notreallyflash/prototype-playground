@@ -401,6 +401,68 @@ async function transitionChecks(browser, url, { check, withPage }) {
   });
 }
 
+/** The table on wide screens: every column gets some of the width, and the headings stay with the numbers. */
+export async function tableChecks(browser, url, { check, withPage }) {
+  await withPage(browser, { viewport: { width: 1440, height: 900 } }, async (page, errors) => {
+    await page.goto(`${url}/prototypes/stockroom`);
+    await page.getByText("60 products", { exact: true }).waitFor();
+    const table = () =>
+      page.evaluate(() => {
+        const heads = [...document.querySelectorAll("thead th")].filter((th) => th.checkVisibility());
+        const table = document.querySelector("table").getBoundingClientRect().width;
+        return {
+          table: Math.round(table),
+          product: heads[0].getBoundingClientRect().width / table,
+          widths: heads.map((th) => Math.round(th.getBoundingClientRect().width)),
+          cut: [...document.querySelectorAll("tbody a > span")].filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent),
+          fits: document.documentElement.scrollWidth <= innerWidth,
+        };
+      });
+    // By recent activity a time follows the SKU: the longest the first column gets.
+    await page.getByLabel("Sort by").selectOption("recent");
+    await page.waitForTimeout(500);
+    const seen = [];
+    for (const width of [1024, 1280, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      seen.push([width, await table()]);
+    }
+    const [[, small], ...wide] = seen;
+    check("stockroom table: 976px wide at 1024px, and 1232px from 1280px up, without scrolling sideways", small.table === 976 && wide.every(([, t]) => t.table === 1232) && seen.every(([, t]) => t.fits), JSON.stringify(seen));
+    check("stockroom table: the name has under a third of it, and no name or SKU is cut", seen.every(([, t]) => t.product < 1 / 3 && t.cut.length === 0), JSON.stringify(seen));
+    check("stockroom table: every column is wider on a wide screen", wide.every(([, t]) => t.widths.every((w, i) => w > small.widths[i])), JSON.stringify(seen));
+
+    for (const width of [768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.evaluate(() => scrollTo({ top: 1500, behavior: "instant" }));
+      const stuck = await page.evaluate(() => {
+        const head = document.querySelector("thead").getBoundingClientRect();
+        const level = [...document.querySelectorAll("thead button")].find((b) => b.textContent === "Level").getBoundingClientRect();
+        const said = getComputedStyle(document.documentElement).scrollPaddingTop;
+        return { scrolled: scrollY, top: head.top, bottom: head.bottom, header: document.querySelector("[data-trail-header]").getBoundingClientRect().bottom, said: parseFloat(said), onTop: document.elementFromPoint(level.x + 5, level.y + 22)?.closest("thead") !== null };
+      });
+      check(`stockroom table ${width}: the headings stay right below Trail's header`, stuck.scrolled === 1500 && stuck.top === stuck.header && stuck.onTop && stuck.said >= stuck.bottom, JSON.stringify(stuck));
+      const covered = [];
+      await page.locator("tbody a").nth(40).focus();
+      for (let i = 0; i < 25; i++) {
+        await page.keyboard.press("Shift+Tab");
+        const top = await page.evaluate(() => (document.activeElement.closest("tbody") ? document.activeElement.getBoundingClientRect().top - document.querySelector("thead").getBoundingClientRect().bottom : 0));
+        if (top < 0) covered.push(top);
+      }
+      check(`stockroom table ${width}: Shift+Tab keeps the focused product clear of them`, covered.length === 0, covered.join());
+    }
+
+    // Sorting from there, with rows sliding under the headings, and the press answered.
+    await page.evaluate(() => scrollTo({ top: 1500, behavior: "instant" }));
+    const value = page.getByRole("columnheader").getByRole("button", { name: "Value" });
+    await value.click();
+    const [clip, stuck] = await page.evaluate(() => [getComputedStyle(document.documentElement, "::view-transition").clipPath, `inset(${document.querySelector("thead").getBoundingClientRect().bottom}px 0px 0px)`]);
+    await value.click();
+    await page.waitForTimeout(500);
+    check("stockroom table: its headings sort from far down the list, twice in a row, and rows slide below them", (await page.locator("th[aria-sort]").getAttribute("aria-sort")) === "ascending" && clip === stuck, `${clip} ${stuck} ${await page.locator("th[aria-sort]").getAttribute("aria-sort")}`);
+    check("stockroom table: no console errors", errors.length === 0, errors.join(" | "));
+  });
+}
+
 export async function stockroomChecks(browser, url, { check, withPage, session }) {
   const call = client(url, session);
   const reset = async () => {
@@ -412,6 +474,7 @@ export async function stockroomChecks(browser, url, { check, withPage, session }
   }
   await stateChecks(browser, url, { check, withPage });
   await transitionChecks(browser, url, { check, withPage });
+  await tableChecks(browser, url, { check, withPage });
   await stockroomReliabilityChecks(browser, url, { check, withPage, call });
   await reset();
 }

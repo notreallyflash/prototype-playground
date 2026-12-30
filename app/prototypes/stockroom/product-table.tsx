@@ -34,6 +34,21 @@ function Quantity({ value, product, className }: { value: number; product: Produ
 /** Puts a heading over the numbers, not the units: a cell's padding, the unit's width and the gap. */
 const OVER_NUMBERS = "pr-15.5!";
 
+/**
+ * Each column's share from lg: up, so a wider table opens every column a
+ * little instead of only the names. The rest is the chevron's. Below lg: the
+ * name takes what the others leave.
+ */
+const SHARE = {
+  product: "lg:w-[30%]",
+  category: "lg:w-[11.5%]",
+  status: "lg:w-[10.5%]",
+  level: "lg:w-[13.5%]",
+  days: "lg:w-[12.5%]",
+  reorder: "lg:w-[13%]",
+  value: "lg:w-[8%]",
+};
+
 /** The SKU, and when it last moved while the list is sorted by that. */
 const reference = (p: ProductView, sort: SortKey) => (sort === "recent" && p.lastMovementAt ? `${p.sku} · ${formatDayTime(p.lastMovementAt)}` : p.sku);
 
@@ -87,21 +102,22 @@ export function ProductTable({ products, categories, query, onSort, onOpen }: Li
         Products, sorted by {SORT_LABELS[query.sort].toLowerCase()}
         {direction}. Select a product to see its history and record a change.
       </caption>
-      <thead className="text-xs text-muted-foreground">
+      {/* Stays below Trail's header: far down, a bare number doesn't say whether it is the level or the reorder. */}
+      <thead className="sticky top-(--trail-header) z-10 bg-background text-xs text-muted-foreground">
         <tr className="[&>th]:border-b [&>th]:px-3 [&>th]:font-medium [&>th]:whitespace-nowrap">
-          <SortHeader label="Product" sort="name" query={query} onSort={onSort} />
-          <th scope="col" className="hidden text-left lg:table-cell">
+          <SortHeader label="Product" sort="name" query={query} onSort={onSort} className={SHARE.product} />
+          <th scope="col" className={cn("hidden text-left lg:table-cell", SHARE.category)}>
             Category
           </th>
-          <th scope="col" className="text-left">
+          <th scope="col" className={cn("text-left", SHARE.status)}>
             Status
           </th>
-          <SortHeader label="Level" sort="level" query={query} onSort={onSort} align="right" className={OVER_NUMBERS} />
-          <SortHeader label="Days left" sort="days" query={query} onSort={onSort} align="right" />
-          <th scope="col" className={`text-right ${OVER_NUMBERS}`}>
+          <SortHeader label="Level" sort="level" query={query} onSort={onSort} align="right" className={cn(OVER_NUMBERS, SHARE.level)} />
+          <SortHeader label="Days left" sort="days" query={query} onSort={onSort} align="right" className={SHARE.days} />
+          <th scope="col" className={cn("text-right", OVER_NUMBERS, SHARE.reorder)}>
             Reorder
           </th>
-          <SortHeader label="Value" sort="value" query={query} onSort={onSort} align="right" className="hidden lg:table-cell" />
+          <SortHeader label="Value" sort="value" query={query} onSort={onSort} align="right" className={cn("hidden lg:table-cell", SHARE.value)} />
           <td className="border-b" />
         </tr>
       </thead>
@@ -112,7 +128,7 @@ export function ProductTable({ products, categories, query, onSort, onOpen }: Li
             style={{ viewTransitionName: `stock-row-${p.id}` }}
             className="group relative transition-colors duration-200 ease-out-quart hover:bg-muted/55 active:bg-muted/55 [&>td]:border-b [&>td]:px-3 [&>td]:py-1.5"
           >
-            <td className="max-w-0 w-full">
+            <td className={cn("max-w-0 w-full", SHARE.product)}>
               {/* The whole row opens the product; the link itself is a 44px target too. */}
               <ProductLink product={p} onOpen={onOpen} className="flex min-h-11 flex-col justify-center after:absolute after:inset-0 after:content-['']">
                 <span className="truncate text-[0.9375rem] font-medium underline-offset-4 group-hover:underline group-active:underline">{p.name}</span>
