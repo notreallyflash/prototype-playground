@@ -39,7 +39,7 @@ The data is a **shared demo**: one in-memory data set on the server, the same fo
 
  Server only: stock.mjs (level = Σ movements; usage, days left, status, suggested
  reorder, 30-day series, overview) and seed.mjs (the deterministic demo data).
- Browser only: format.mjs (en-GB money and dates), record.mjs (the record form)
+ Browser only: format.mjs (dinars, Kuwait dates), record.mjs (the record form)
  and request-id.mjs (the id each movement request carries).
  Both: data.mjs (constants, limits, labels) and query.mjs (the list query).
 ```
@@ -93,7 +93,7 @@ The data is a **shared demo**: one in-memory data set on the server, the same fo
 - **Focus**: stays on Record after recording, moves to Name on Edit and back to Edit after Save or Cancel, and the same for renaming a category.
 - **Catalogue (W6)**:
   - Add product (in the toolbar, icon-only below `sm:`, and in the empty state) and Edit (in the sheet) share `ProductForm`.
-  - Pounds and pence are parsed to integer pence. An optional opening level is recorded as a delivery. The server's duplicate-SKU message appears on the SKU field.
+  - A cost is typed in dinars, with up to three decimals, and kept in whole fils (1,000 to the dinar). A comma is only a thousands separator: `0,500` is refused, not read as 500. An optional opening level is recorded as a delivery. The server's duplicate-SKU message appears on the SKU field.
   - A stale edit is refused. Review takes the latest values for the fields the user didn't change and keeps the ones they did. It saves nothing. If someone else changed the same field, the form names it and saving waits for **Replace with mine** or **Use theirs**, after a reload too. If Review can't load the latest, its warning stays.
   - Categories open from "Manage categories…" at the foot of the category select: product counts, rename in place and add. If someone else renamed the category meanwhile, the form says what it is called now, and only **Use my name** replaces that. A new name shows as soon as the server has answered, before the list has loaded again. Nothing can be deleted in v1.
 - **Reset (W9)**: "Reset demo data", beside the data notice, opens an inline confirm that animates its height. Reset restores the seed for everyone. Closing it, either way, gives focus back to the button that opened it.
@@ -126,7 +126,7 @@ Everything is under `/api/stockroom`, in JSON, with `Cache-Control: private, no-
 | `POST /reset` | `{ dataSetId }` | `{ reset, resetAt, dataSetId }`; `reset` is false if that data was already reset | 400 |
 
 Units and quantities:
-- Units are `each`, `box`, `pack`, `kg`, `litre` or `metre`; money is integer pence.
+- Units are `each`, `box`, `pack`, `kg`, `litre` or `metre`; money is integer fils (KWD). The demo's prices are illustrative, chosen to be believable in Kuwait; no shop quoted them.
 - Received and shipped take a positive quantity; a shipment is stored negative.
 - Adjusted takes a signed quantity: damaged and lost remove, found adds, a correction goes either way.
 - A stocktake sends `countedLevel` and `version` instead of a quantity.
@@ -196,7 +196,7 @@ stockroom/
 ├─ prng.mjs, seed.mjs     deterministic seed: 90 days of movements
 ├─ stock.mjs              levels, usage, status, reorder, series, overview
 ├─ query.mjs              list query: parse, URL, filter, sort
-├─ format.mjs             en-GB money, dates, quantities; pounds → pence
+├─ format.mjs             dinars, Kuwait dates and quantities as text, from `lib/region.mjs`
 ├─ record.mjs             the record form's rules: reasons, preview, request, confirmation
 ├─ drafts.mjs, .d.mts     unsaved input as plain data: reading back, comparing, describing
 ├─ outcome.mjs            what an answer settles; anything unreadable settles nothing

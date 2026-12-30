@@ -3,6 +3,7 @@
 // or a plain-language message per field. Unknown keys are refused, strings
 // trimmed, SKUs uppercased.
 /** @import { MovementType, Reason, Unit } from "../types.mjs" */
+import { region } from "../../../../lib/region.mjs";
 import { LIMITS, REASONS, SKU_PATTERN, UNITS } from "../data.mjs";
 import { cleanSku, cleanText } from "../format.mjs";
 
@@ -110,11 +111,11 @@ function productFields(body, fields, partial) {
     else value.unit = unit;
   }
   if (has("unitCost")) {
-    if (!isIntegerIn(body.unitCost, 0, LIMITS.maxUnitCost)) fields.unitCost = "Unit cost must be between £0.00 and £100,000.00.";
+    if (!isIntegerIn(body.unitCost, 0, LIMITS.maxUnitCost)) fields.unitCost = `Unit cost must be between ${region.formatMoney(0)} and ${region.formatMoney(LIMITS.maxUnitCost)}.`;
     else value.unitCost = /** @type {number} */ (body.unitCost);
   }
   if (has("reorderPoint")) {
-    if (!isIntegerIn(body.reorderPoint, 0, LIMITS.maxReorderPoint)) fields.reorderPoint = `Reorder point must be a whole number from 0 to ${LIMITS.maxReorderPoint.toLocaleString("en-GB")}.`;
+    if (!isIntegerIn(body.reorderPoint, 0, LIMITS.maxReorderPoint)) fields.reorderPoint = `Reorder point must be a whole number from 0 to ${region.formatNumber(LIMITS.maxReorderPoint)}.`;
     else value.reorderPoint = /** @type {number} */ (body.reorderPoint);
   }
   return value;
@@ -135,7 +136,7 @@ export function validateNewProduct(body) {
   const value = productFields(body, fields, false);
   let openingLevel = 0;
   if (body.openingLevel !== undefined) {
-    if (!isIntegerIn(body.openingLevel, 0, LIMITS.maxQuantity)) fields.openingLevel = `Opening level must be a whole number from 0 to ${LIMITS.maxQuantity.toLocaleString("en-GB")}.`;
+    if (!isIntegerIn(body.openingLevel, 0, LIMITS.maxQuantity)) fields.openingLevel = `Opening level must be a whole number from 0 to ${region.formatNumber(LIMITS.maxQuantity)}.`;
     else openingLevel = /** @type {number} */ (body.openingLevel);
   }
   if (Object.keys(fields).length > 0) return { ok: false, fields };
@@ -198,7 +199,7 @@ export function validateMovement(body) {
     if (quantity !== 0 && (reason === "damaged" || reason === "lost") && quantity > 0) fields.quantity = "Damaged or lost stock is a reduction.";
     if (quantity !== 0 && reason === "found" && quantity < 0) fields.quantity = "Found stock is an increase.";
   } else {
-    if (!isIntegerIn(body.quantity, 1, LIMITS.maxQuantity)) fields.quantity = `Enter a whole number from 1 to ${LIMITS.maxQuantity.toLocaleString("en-GB")}.`;
+    if (!isIntegerIn(body.quantity, 1, LIMITS.maxQuantity)) fields.quantity = `Enter a whole number from 1 to ${region.formatNumber(LIMITS.maxQuantity)}.`;
     else quantity = /** @type {number} */ (body.quantity);
   }
   if (!stocktake && body.version !== undefined && !isVersion(body.version)) fields.version = "Version must be a whole number.";

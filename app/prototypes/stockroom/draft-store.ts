@@ -9,7 +9,8 @@ import { toStored } from "./drafts.mjs";
 // Signing out clears it, in every tab, and nothing here is read without checking
 // that first (lib/unsaved.ts).
 // Where storage is refused it still lives in memory.
-const PREFIX = "trail:stockroom:draft:";
+// v2: costs are typed in dinars. One left from when they were pounds must not come back as dinars.
+const PREFIX = "trail:stockroom:draft:v2:";
 const drafts = new Map<string, object | null>();
 const listeners = new Set<() => void>();
 let changes = 0;

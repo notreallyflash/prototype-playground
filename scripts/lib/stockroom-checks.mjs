@@ -298,7 +298,7 @@ async function workflowChecks(browser, url, { check, withPage, reset }, label, v
     check(`stockroom ${label}: W6 an empty form focuses Name`, await sheet.getByLabel("Name").evaluate((el) => el === document.activeElement && el.getAttribute("aria-invalid") === "true"));
     await sheet.getByLabel("Name").fill("Check labels");
     await sheet.getByLabel("SKU").fill("chk-lbl");
-    await sheet.getByLabel("Unit cost (£)").fill("3.20");
+    await sheet.getByLabel("Unit cost (KWD)").fill("3.20");
     await sheet.getByLabel("Reorder point").fill("4");
     await sheet.getByLabel("Opening level").fill("9");
     await sheet.getByRole("button", { name: "Add product" }).click();

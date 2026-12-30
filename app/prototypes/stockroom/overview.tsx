@@ -77,7 +77,7 @@ export function Overview({ overview, products, showingAttention, onAttention, on
             {!none && <span className="sr-only">. Lists them most urgent first.</span>}
           </button>
         </li>
-        <Figure value={overview ? formatMoney(overview.stockValue, { whole: true }) : "–"} label="in stock" hint="Sort by value" busy={!overview} onClick={onValue}>
+        <Figure value={overview ? formatMoney(overview.stockValue) : "–"} label="in stock" hint="Sort by value" busy={!overview} onClick={onValue}>
           Across {formatNumber(products.length)} products
         </Figure>
         <Figure value={overview ? formatNumber(overview.movementsThisWeek) : "–"} label="movements this week" hint="Sort by recent activity" busy={!overview} onClick={onRecent}>

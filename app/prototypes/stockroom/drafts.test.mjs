@@ -60,12 +60,12 @@ describe("drafts", () => {
   });
 
   test("a value is the same however it is typed, if it is saved the same", () => {
-    for (const [field, a, b] of [["unitCost", "2.5", "2.50"], ["unitCost", "£1,002.5", "1002.50"], ["unitCost", " 3 ", "3.00"], ["sku", "cln-1 ", "CLN-1"], ["name", " Big  box", "Big box"], ["name", "Big\u00a0box", "Big box"], ["reorderPoint", "1,200", "1200"]]) assert.ok(sameValue(field, a, b), `${field}: ${a}`);
-    for (const [field, a, b] of [["unitCost", "2.5", "2.05"], ["unitCost", "2.5", "25"], ["unitCost", "", "0.00"], ["unitCost", "x", "y"], ["name", "big box", "Big box"], ["reorderPoint", "", "0"], ["reorderPoint", "12", "120"]]) assert.ok(!sameValue(field, a, b), `${field}: ${a}`);
+    for (const [field, a, b] of [["unitCost", "2.5", "2.500"], ["unitCost", "KWD 1,002.5", "1002.500"], ["unitCost", " 3 ", "3.000"], ["sku", "cln-1 ", "CLN-1"], ["name", " Big  box", "Big box"], ["name", "Big\u00a0box", "Big box"], ["reorderPoint", "1,200", "1200"]]) assert.ok(sameValue(field, a, b), `${field}: ${a}`);
+    for (const [field, a, b] of [["unitCost", "2.5", "2.05"], ["unitCost", "2.5", "25"], ["unitCost", "", "0.000"], ["unitCost", "x", "y"], ["name", "big box", "Big box"], ["reorderPoint", "", "0"], ["reorderPoint", "12", "120"]]) assert.ok(!sameValue(field, a, b), `${field}: ${a}`);
   });
 
   test("a save without an answer is recognised however its values were typed", () => {
-    for (const [field, typed, saved] of [["unitCost", "2.5", "2.50"], ["sku", "low-1", "LOW-1"], ["name", "Big  box", "Big box"], ["reorderPoint", "1,200", "1200"]]) {
+    for (const [field, typed, saved] of [["unitCost", "2.5", "2.500"], ["sku", "low-1", "LOW-1"], ["name", "Big  box", "Big box"], ["reorderPoint", "1,200", "1200"]]) {
       const sent = { ...VALUES, [field]: saved };
       const draft = { ...EDIT, values: { ...VALUES, [field]: typed }, sent: [sent], unsettled: [{ ...OPERATION, input: sent }] };
       const settled = rebase(draft, sent, 4);

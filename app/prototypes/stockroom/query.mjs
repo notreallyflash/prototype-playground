@@ -2,6 +2,7 @@
 // The list's filters and sort: read from and written to the URL, and applied
 // to the loaded products on the client (plan W5).
 /** @import { ProductView, Query, SortDir, SortKey, StatusFilter } from "./types.mjs" */
+import { region } from "../../../lib/region.mjs";
 
 /** @type {readonly SortKey[]} */
 export const SORT_KEYS = ["name", "level", "days", "value", "recent"];
@@ -68,7 +69,6 @@ export function isFiltered(query) {
   return query.q.trim() !== "" || query.category !== null || query.status.length > 0;
 }
 
-const collator = new Intl.Collator("en-GB", { sensitivity: "base", numeric: true });
 
 /**
  * @param {string} text
@@ -112,7 +112,7 @@ export function applyQuery(products, query) {
     .map((p) => ({ p, k: key(p) }))
     .sort((a, b) => {
       if (a.k !== b.k) return a.k < b.k ? -sign : sign;
-      const byName = collator.compare(a.p.name, b.p.name);
+      const byName = region.compare(a.p.name, b.p.name);
       if (byName !== 0) return query.sort === "name" ? byName * sign : byName;
       return a.p.id < b.p.id ? -1 : a.p.id > b.p.id ? 1 : 0;
     })

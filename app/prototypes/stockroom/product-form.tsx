@@ -8,7 +8,7 @@ import { api, type ApiError, type ProductFields } from "./api-client";
 import { LIMITS, SKU_PATTERN, UNITS } from "./data.mjs";
 import { peekDraft, updateDraft, useDraft, writeDraft } from "./draft-store";
 import { isOwnSave, isProductChanged, PRODUCT_FIELDS as ORDER, PRODUCT_LABELS, readProductDraft, rebase, sameValue, type FormProblem, type Missed, type ProductDraft, type ProductValues } from "./drafts.mjs";
-import { cleanSku, cleanText, parsePounds, parseWhole, penceToInput, unitLabel } from "./format.mjs";
+import { cleanSku, cleanText, moneyInput, parseMoney, parseWhole, unitLabel } from "./format.mjs";
 import { focusHeading, focusNotice, mayMoveFocus, Notice, NoticeButton, reveal, SignInLink } from "./form-problem";
 import { MissedEntries } from "./missed";
 import { unansweredIn } from "./operations.mjs";
@@ -28,7 +28,7 @@ function initialValues(product: ProductFields | null, categories: CategoryView[]
     sku: product?.sku ?? "",
     categoryId: product?.categoryId ?? categories[0]?.id ?? "",
     unit: product?.unit ?? "each",
-    unitCost: product ? penceToInput(product.unitCost) : "",
+    unitCost: product ? moneyInput(product.unitCost) : "",
     reorderPoint: product ? String(product.reorderPoint) : "",
     openingLevel: "",
   };
@@ -42,8 +42,8 @@ function check(values: Values, creating: boolean) {
   else if (name.length > LIMITS.nameLength) errors.name = `Name can be at most ${LIMITS.nameLength} characters.`;
   if (!SKU_PATTERN.test(cleanSku(values.sku))) errors.sku = "SKU: 3–20 letters, digits or hyphens, starting with a letter or digit.";
   if (!values.categoryId) errors.categoryId = "Choose a category.";
-  const unitCost = parsePounds(values.unitCost);
-  if (unitCost === null || unitCost > LIMITS.maxUnitCost) errors.unitCost = "Enter pounds and pence, such as 2.35.";
+  const unitCost = parseMoney(values.unitCost);
+  if (unitCost === null || unitCost > LIMITS.maxUnitCost) errors.unitCost = "Enter an amount in dinars, such as 1.250.";
   const reorderPoint = parseWhole(values.reorderPoint, LIMITS.maxReorderPoint);
   if (reorderPoint === null) errors.reorderPoint = "Enter a whole number, 0 or more.";
   const openingLevel = values.openingLevel.trim() === "" ? 0 : parseWhole(values.openingLevel, LIMITS.maxQuantity);
@@ -399,8 +399,8 @@ export function ProductForm({ product, categories, dataSetId, draftKey, onSaved,
         )}
         {field(
           "unitCost",
-          "Unit cost (£)",
-          <Input {...inputProps("unitCost")} readOnly={saving} inputMode="decimal" autoComplete="off" placeholder="0.00" onChange={(e) => set("unitCost", e.target.value)} className="annotation h-11 rounded-xl text-base" />,
+          "Unit cost (KWD)",
+          <Input {...inputProps("unitCost")} readOnly={saving} inputMode="decimal" autoComplete="off" placeholder="0.000" onChange={(e) => set("unitCost", e.target.value)} className="annotation h-11 rounded-xl text-base" />,
         )}
         {field(
           "reorderPoint",

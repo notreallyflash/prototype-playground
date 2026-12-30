@@ -279,7 +279,7 @@ async function lostAnswerChecks(open, other, check) {
     await d.visit();
     await page.getByRole("button", { name: "Add product" }).first().click();
     const lost = await loseAnswers(page, "/products");
-    for (const [label, text] of [["Name", "Retry tape"], ["SKU", "RTY-1"], ["Unit cost (£)", "1.10"], ["Reorder point", "2"], ["Opening level", "8"]]) await d.sheet.getByLabel(label).fill(text);
+    for (const [label, text] of [["Name", "Retry tape"], ["SKU", "RTY-1"], ["Unit cost (KWD)", "1.10"], ["Reorder point", "2"], ["Opening level", "8"]]) await d.sheet.getByLabel(label).fill(text);
     await d.button("Add product").click();
     await d.alert("It may have been saved").waitFor();
     await d.button("Add product").click();
@@ -649,7 +649,7 @@ async function resetChecks(open, other, check) {
   await open(MOBILE, async (page, d) => {
     await d.visit();
     await page.getByRole("button", { name: "Add product" }).first().click();
-    for (const [label, text] of [["Name", "After reset"], ["SKU", "AFT-1"], ["Unit cost (£)", "1.10"], ["Reorder point", "2"]]) await d.sheet.getByLabel(label).fill(text);
+    for (const [label, text] of [["Name", "After reset"], ["SKU", "AFT-1"], ["Unit cost (KWD)", "1.10"], ["Reorder point", "2"]]) await d.sheet.getByLabel(label).fill(text);
     await other.reset();
     await d.button("Add product").click();
     await d.alert("demo data was reset").waitFor();
@@ -849,7 +849,7 @@ async function overlapChecks(open, other, check) {
       const name = d.sheet.getByLabel("Name");
       const sku = `ONE-${how.toUpperCase()}`;
       await add();
-      for (const [label, text] of [["Name", "One"], ["SKU", sku], ["Unit cost (£)", "1.10"], ["Reorder point", "2"]]) await d.sheet.getByLabel(label).fill(text);
+      for (const [label, text] of [["Name", "One"], ["SKU", sku], ["Unit cost (KWD)", "1.10"], ["Reorder point", "2"]]) await d.sheet.getByLabel(label).fill(text);
       const slow = await hold(page, "/products", "POST", { fail });
       await d.button("Add product").click();
       await slow.started;
@@ -1427,7 +1427,7 @@ async function unreadableChecks(open, other, check) {
     await page.getByRole("button", { name: "Add product" }).first().click();
     const added = writes(page, "/products");
     await garble(page, "/products", "JSON cut off");
-    for (const [label, text] of [["Name", "Cut tape"], ["SKU", "CUT-1"], ["Unit cost (£)", "1.10"], ["Reorder point", "2"], ["Opening level", "8"]]) await d.sheet.getByLabel(label).fill(text);
+    for (const [label, text] of [["Name", "Cut tape"], ["SKU", "CUT-1"], ["Unit cost (KWD)", "1.10"], ["Reorder point", "2"], ["Opening level", "8"]]) await d.sheet.getByLabel(label).fill(text);
     await d.button("Add product").click();
     await quiet(page);
     await d.button("Add product").click();
@@ -1718,7 +1718,7 @@ async function pressChecks(open, other, check) {
     await page.getByRole("button", { name: "Add product" }).first().click();
     const sent = writes(page, "/products");
     await loseAnswers(page, "/products");
-    for (const [label, text] of [["Name", "Twice"], ["SKU", "TWC-1"], ["Unit cost (£)", "1.10"], ["Reorder point", "2"]]) await d.sheet.getByLabel(label).fill(text);
+    for (const [label, text] of [["Name", "Twice"], ["SKU", "TWC-1"], ["Unit cost (KWD)", "1.10"], ["Reorder point", "2"]]) await d.sheet.getByLabel(label).fill(text);
     await d.button("Add product").click();
     await d.alert("It may have been saved").waitFor();
     await d.sheet.getByLabel("SKU").fill("TWC-2");
@@ -2184,9 +2184,9 @@ async function tidyEditChecks(open, other, check) {
   const say = (text) => `stockroom tidied edits: ${text}`;
   const get = async (id) => (await other.product(id)).product;
   const EDITS = [
-    ["a cost of 2.5", "Unit cost (£)", "2.5", "unitCost", 250],
-    ["a cost of £1,002.5", "Unit cost (£)", "£1,002.5", "unitCost", 100250],
-    ["a cost of 3", "Unit cost (£)", " 3 ", "unitCost", 300],
+    ["a cost of 2.5", "Unit cost (KWD)", "2.5", "unitCost", 2500],
+    ["a cost of 1,002.5", "Unit cost (KWD)", "1,002.5", "unitCost", 1_002_500],
+    ["a cost of 3", "Unit cost (KWD)", " 3 ", "unitCost", 3000],
     ["a SKU in lower case", "SKU", "low-1", "sku", "LOW-1"],
     ["a name with two spaces", "Name", "Big  box", "name", "Big box"],
     ["a reorder point of 1,200", "Reorder point", "1,200", "reorderPoint", 1200],
@@ -2224,28 +2224,28 @@ async function tidyEditChecks(open, other, check) {
     await d.visit("p_036");
     await loseAnswers(page, "/products/p_036", { method: "PATCH", arrive: false });
     await d.button("Edit").click();
-    await d.sheet.getByLabel("Unit cost (£)").fill("2.5");
+    await d.sheet.getByLabel("Unit cost (KWD)").fill("2.5");
     await d.button("Save changes").click();
     await d.alert("It may have been saved").waitFor();
     await page.reload();
     await d.loaded();
-    check(say("one that never arrived is kept, and still in doubt"), (await d.sheet.getByLabel("Unit cost (£)").inputValue()) === "2.5" && (await d.alert("It may have been saved").count()) === 1 && (await get("p_036")).unitCost === before);
+    check(say("one that never arrived is kept, and still in doubt"), (await d.sheet.getByLabel("Unit cost (KWD)").inputValue()) === "2.5" && (await d.alert("It may have been saved").count()) === 1 && (await get("p_036")).unitCost === before);
     await d.button("Save changes").click();
     await d.toast("Saved");
-    check(say("and saved by the next press"), (await get("p_036")).unitCost === 250, `${(await get("p_036")).unitCost}`);
+    check(say("and saved by the next press"), (await get("p_036")).unitCost === 2500, `${(await get("p_036")).unitCost}`);
   });
 
   await open(DESKTOP, async (page, d) => {
     await d.visit("p_037");
     await loseAnswers(page, "/products/p_037", { method: "PATCH" });
     await d.button("Edit").click();
-    await d.sheet.getByLabel("Unit cost (£)").fill("2.5");
+    await d.sheet.getByLabel("Unit cost (KWD)").fill("2.5");
     await d.button("Save changes").click();
     await d.alert("It may have been saved").waitFor();
-    await d.sheet.getByLabel("Unit cost (£)").fill("2.6");
+    await d.sheet.getByLabel("Unit cost (KWD)").fill("2.6");
     await d.button("Save changes").click();
     await d.toast("Saved");
-    check(say("corrected after a lost answer, the user's own first save isn't taken for a colleague's"), (await get("p_037")).unitCost === 260 && (await d.button("Review").count()) === 0, `${(await get("p_037")).unitCost}`);
+    check(say("corrected after a lost answer, the user's own first save isn't taken for a colleague's"), (await get("p_037")).unitCost === 2600 && (await d.button("Review").count()) === 0, `${(await get("p_037")).unitCost}`);
   });
 }
 
@@ -2505,7 +2505,7 @@ async function lostEntryChecks(open, other, check) {
       await d.visit();
       await page.getByRole("button", { name: "Add product" }).first().click();
       await fates(page, "/products", "never", "lost");
-      await d.sheet.getByLabel("Unit cost (£)").fill("1.10");
+      await d.sheet.getByLabel("Unit cost (KWD)").fill("1.10");
       await d.sheet.getByLabel("Reorder point").fill("2");
       for (const n of [1, 2]) {
         await name(n);
@@ -2622,7 +2622,7 @@ async function recoverChecks(open, other, check) {
       await d.visit();
       await page.getByRole("button", { name: "Add product" }).first().click();
       await fates(page, "/products", "never");
-      const fields = [["Name", "Put back"], ["SKU", sku], ["Unit cost (£)", "1.10"], ["Reorder point", "2"]];
+      const fields = [["Name", "Put back"], ["SKU", sku], ["Unit cost (KWD)", "1.10"], ["Reorder point", "2"]];
       for (const [label, text] of fields) await d.sheet.getByLabel(label).fill(text);
       await d.button("Add product").click();
       await d.alert("It may have been saved").waitFor();
@@ -2811,7 +2811,7 @@ async function crossedChecks(open, other, check) {
   const add = async (d, name) => {
     await d.sheet.getByLabel("Name").fill(name);
     await d.sheet.getByLabel("SKU").fill(`X-${name}`);
-    await d.sheet.getByLabel("Unit cost (£)").fill("1.10");
+    await d.sheet.getByLabel("Unit cost (KWD)").fill("1.10");
     await d.sheet.getByLabel("Reorder point").fill("2");
     await d.button("Add product").click();
   };
@@ -3012,7 +3012,7 @@ async function smallerChecks(open, other, check) {
     await d.visit();
     await page.getByRole("button", { name: "Add product" }).first().click();
     await fates(page, "/products", "lost");
-    for (const [label, text] of [["Name", "Focus 1"], ["SKU", "FOC-1"], ["Unit cost (£)", "1"], ["Reorder point", "2"]]) await d.sheet.getByLabel(label).fill(text);
+    for (const [label, text] of [["Name", "Focus 1"], ["SKU", "FOC-1"], ["Unit cost (KWD)", "1"], ["Reorder point", "2"]]) await d.sheet.getByLabel(label).fill(text);
     await d.button("Add product").click();
     await d.alert("It may have been saved").waitFor();
     await d.sheet.getByLabel("SKU").fill("FOC-2");
@@ -3509,7 +3509,7 @@ async function lateNewsChecks(open, other, check) {
   const fill = async (d, name) => {
     await d.sheet.getByLabel("Name").fill(name);
     await d.sheet.getByLabel("SKU").fill(`L-${name}`);
-    await d.sheet.getByLabel("Unit cost (£)").fill("1.10");
+    await d.sheet.getByLabel("Unit cost (KWD)").fill("1.10");
     await d.sheet.getByLabel("Reorder point").fill("2");
     await d.button("Add product").click();
   };
@@ -3661,7 +3661,7 @@ async function lateNewsChecks(open, other, check) {
       await adding(page);
       await d.sheet.getByLabel("Name").fill("Taken");
       await d.sheet.getByLabel("SKU").fill(sku);
-      await d.sheet.getByLabel("Unit cost (£)").fill("1.10");
+      await d.sheet.getByLabel("Unit cost (KWD)").fill("1.10");
       await d.sheet.getByLabel("Reorder point").fill("2");
       await d.button("Add product").click();
       await page.waitForTimeout(400);

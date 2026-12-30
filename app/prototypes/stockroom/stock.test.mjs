@@ -94,7 +94,7 @@ describe("series and overview", () => {
     assert.deepEqual(seriesOf(ms, midnight + 3600_000).slice(-3), [0, 10, 7]);
   });
 
-  test("overview: attention, value in pence and movements in the last 7 days", () => {
+  test("overview: attention, value in fils and movements in the last 7 days", () => {
     const views = [
       { status: "in-stock", stockValue: 1000 },
       { status: "low", stockValue: 250 },

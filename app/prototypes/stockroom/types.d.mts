@@ -1,7 +1,7 @@
 // Shared shapes for Stockroom. Declarations only: the .mjs logic imports
 // them in JSDoc as "./types.mjs" (TypeScript resolves that to this file;
 // there is no runtime module), the components import them directly. Money is
-// in integer pence (GBP), quantities are integers, dates are ISO strings (UTC).
+// in integer fils (KWD), quantities are integers, dates are ISO strings (UTC).
 
 export type Unit = "each" | "box" | "pack" | "kg" | "litre" | "metre";
 
@@ -19,7 +19,7 @@ export type Product = {
   name: string;
   categoryId: string;
   unit: Unit;
-  /** pence */
+  /** fils */
   unitCost: number;
   reorderPoint: number;
   createdAt: string;
@@ -58,7 +58,7 @@ export type ProductView = Product & {
   daysLeft: number | null;
   /** 0 unless low or out */
   suggestedReorder: number;
-  /** level × unitCost, pence */
+  /** level × unitCost, fils */
   stockValue: number;
   /** the latest movement's time, or null */
   lastMovementAt: string | null;
@@ -67,7 +67,7 @@ export type ProductView = Product & {
 export type Overview = {
   /** low + out */
   attention: number;
-  /** pence */
+  /** fils */
   stockValue: number;
   movementsThisWeek: number;
 };

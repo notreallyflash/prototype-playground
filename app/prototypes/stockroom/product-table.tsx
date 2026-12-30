@@ -117,7 +117,7 @@ export function ProductTable({ products, categories, query, onSort, onOpen }: Li
           <th scope="col" className={cn("text-right", OVER_NUMBERS, SHARE.reorder)}>
             Reorder
           </th>
-          <SortHeader label="Value" sort="value" query={query} onSort={onSort} align="right" className={cn("hidden lg:table-cell", SHARE.value)} />
+          <SortHeader label="Value (KWD)" sort="value" query={query} onSort={onSort} align="right" className={cn("hidden lg:table-cell", SHARE.value)} />
           <td className="border-b" />
         </tr>
       </thead>
@@ -147,7 +147,7 @@ export function ProductTable({ products, categories, query, onSort, onOpen }: Li
             <td className="annotation text-right text-sm whitespace-nowrap">
               {p.suggestedReorder > 0 ? <Quantity value={p.suggestedReorder} product={p} className="font-medium" /> : <span className="sr-only">None needed</span>}
             </td>
-            <td className="annotation hidden text-right text-sm whitespace-nowrap text-muted-foreground lg:table-cell">{formatMoney(p.stockValue, { whole: true })}</td>
+            <td className="annotation hidden text-right text-sm whitespace-nowrap text-muted-foreground lg:table-cell">{formatMoney(p.stockValue, { code: false })}</td>
             <td className="w-0">
               <ChevronRightIcon aria-hidden className="-ml-2 size-4 text-muted-foreground transition-transform duration-200 ease-out-quart group-hover:translate-x-0.5 motion-reduce:transition-none" />
             </td>
