@@ -19,12 +19,7 @@ Allow ten minutes, on the computer and browser you will present with. Do the pow
    - **It prints a line:** port 3000 is in use, almost always by Trail. Don't start another server; go to step 2.
    - **It prints nothing:** Trail isn't running. Start it as `DEMO-OPERATIONS.md` describes.
 2. **Open `http://localhost:3000` exactly.** Not `127.0.0.1`: Trail accepts changes only from its configured address, so Stockroom would refuse them. Sign in before the supervisor joins.
-3. **Start clean:**
-   - Stockroom: **Reset demo data**, then **Reset**, on the morning itself so that its dates are current. It should say **10 need attention**.
-   - Atrium: **Reset demo**, then confirm. It appears only after a change.
-   - Nightwire Tuner: **Reset**. This also returns Nightwire to its own look.
-   - Motion Tuner: **Reset**. This also clears the compared curve. Curves you saved stay: remove them one by one.
-   - Nightwire: delete any task left over from rehearsing. It has no reset button. **Don't press Clear samples:** it empties the list, and the sample tasks don't come back.
+3. **Start clean:** reset each prototype on the morning itself, as the table under "Demo data" in `DEMO-OPERATIONS.md` says. Stockroom should then say **10 need attention**.
 4. **Set the theme to Dark** in the menu at the top right, browser zoom to 100% and the window to at least 1280px wide.
 5. **Check that reduced motion is off** in Windows (Settings > Accessibility > Visual effects > Animation effects on). Otherwise Motion Tuner's cards change instantly, by design.
 6. **Don't restart the server afterwards.** Stockroom's data lives in its memory.
@@ -87,7 +82,7 @@ If someone asks why Stockroom is first: it was updated last.
 4. Press **Record**, and wait for **Received 49 × Blue centrefeed roll. Level 51.** The level, status, chart and history all change.
 5. Close the panel: the card now says **9 need attention**.
 
-**Be open about:** it is a demo, not an inventory system. The data is shared by everyone signed in, and resets when the server restarts. There are no separate user accounts, suppliers or purchase orders.
+**Be open about:** it is a demo, not an inventory system. The data is shared by everyone signed in, and resets when the server restarts. The costs, in Kuwaiti dinars, are illustrative and not quotations. There are no separate user accounts, suppliers or purchase orders.
 
 **If asked about reliability:** if the connection drops while recording, retrying counts the delivery once, not twice.
 
@@ -163,6 +158,7 @@ Say "connected" only for what is: the prototypes share a home, a standard and a 
 - **"Is this ready for staff?"** No. It is ready to be judged. Choosing which idea deserves real development is what it is for.
 - **"Who builds the prototypes?"** Coding agents, from the owner's ideas and rules. The owner reviews every change before it is added. Employees can't create them from inside Trail.
 - **"Is this the real Atrium?"** No. It shows Atrium's screens on demo data. The live Atrium keeps running separately, and nothing here reaches it.
+- **"Is it in Arabic?"** Not yet. The interface is in English, with Kuwait time and dinars throughout.
 - **"What would hosting take?"** A server with HTTPS, a fixed address, shared sign-in limits, and the privacy tests repeated there.
 
 ## If something goes wrong

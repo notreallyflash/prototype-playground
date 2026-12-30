@@ -62,9 +62,9 @@ Something is already using port 3000, almost always Trail itself. The second cop
 |---|---|---|---|
 | Stockroom | The server's memory, shared by everyone signed in | **Lost**: back to the original 60 products | **Reset demo data**, then **Reset** |
 | Atrium | This browser | Kept | **Reset demo**, then **Reset demo** to confirm. It appears only after a change |
-| Nightwire | This browser | Kept | No reset button: delete leftover tasks. **Clear samples** empties the list for good |
+| Nightwire | This browser | Kept | No reset button: delete tasks left over from rehearsing. **Don't press Clear samples:** it empties the list, and the sample tasks don't come back |
 | Nightwire Tuner | This browser | Kept | **Reset**. Also returns Nightwire to its own look |
-| Motion Tuner | This browser | Kept | **Reset**. Saved curves stay: remove them one by one |
+| Motion Tuner | This browser | Kept | **Reset**. Also clears the compared curve. Saved curves stay: remove them one by one |
 
 - **Stockroom's dates start from the day of its last reset or restart.** Reset it on the morning of the presentation so its recent activity is current.
 - Atrium's reset removes only bookings made in this browser and restores ones cancelled there. It doesn't touch the live Atrium.

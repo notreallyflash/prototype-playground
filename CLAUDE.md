@@ -63,6 +63,7 @@ components/sign-out-watch.tsx on every page: forgets unsaved input once someone 
 lib/prototype-discovery.mjs   THE discovery rules + thumbnail names, shared by app and scripts
 lib/public-routes.mjs         the rules for generated public routes
 lib/prototype-props.ts        props every prototype.tsx takes
+lib/region.mjs                Trail's region: Kuwait's days and times, dinars, reading typed numbers (C-34)
 lib/metadata.mjs              the metadata rules, shared by app and scripts
 lib/markdown.mjs              the small Markdown reader for HOW_IT_WORKS.md (no dependency)
 lib/prototypes.ts             app-side wrapper: getPrototypes() (signed in) / requirePublicPrototype()
@@ -251,6 +252,11 @@ The in-app reader (`lib/markdown.mjs`) shows headings, paragraphs, nested lists,
   - wrap every `localStorage` call in try/catch;
   - load on mount, never during server render;
   - namespace keys per prototype (`trail:<slug>:...`).
+
+### Region
+
+- Days, times, money and typed amounts come from `lib/region.mjs` (C-34): Kuwait time, a 24-hour clock, the day first, dinars with three decimals. Never use the device's time zone, a fixed UTC offset or an `Intl` formatter of your own.
+- Store an instant in UTC, and a calendar day as `YYYY-MM-DD`. Never turn one into the other except through the region.
 
 ### Thumbnails
 

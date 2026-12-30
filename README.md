@@ -30,14 +30,16 @@ Trail was built to a brief titled "Designers, you need a prototype playground". 
 
 ![Motion Tuner: an easing curve beside the room card it moves, and the control panel](docs/readme/motion-tuner-dark.webp)
 
-The two are different on purpose. Motion Tuner is a single screen with a control panel. Stockroom has records, an API, validation and every request state, so it tested whether a second, unrelated prototype fits the same platform.
+The prototypes are different on purpose. Motion Tuner is a single screen with a control panel. Stockroom has records, an API, validation and every request state, so it tested whether a second, unrelated prototype fits the same platform.
 
 <p>
   <img src="docs/readme/stockroom-dark.webp" alt="Stockroom on desktop: ten products need attention, listed with the most urgent first" width="68%">
   <img src="docs/readme/stockroom-phone-dark.webp" alt="Stockroom on a phone: a product's bottom sheet with its level, a 30-day sparkline and the record form" width="28%">
 </p>
 
-Stockroom's data is a shared demo held in the server's memory: everyone signed in sees the same 60 products, and it resets when the server restarts. It demonstrates the patterns; it is not an inventory system.
+Stockroom's data is a shared demo held in the server's memory: everyone signed in sees the same 60 products, and it resets when the server restarts. Its costs are in Kuwaiti dinars and are illustrative, not quotations. It demonstrates the patterns; it is not an inventory system.
+
+Trail is set up for Kuwait: an English interface, Kuwait time whatever the device's own clock says, and dinars with three decimals. That is configured in one file, `lib/region.mjs`.
 
 ## What is interesting in the architecture
 
@@ -138,6 +140,7 @@ app/
 components/                shared UI: gallery, control panel, headers, shadcn components
 lib/
   access/                  sessions, passwords, rate limiting, the build-time allowlist
+  region.mjs               Kuwait's days, times and dinars, for every prototype
   prototype-discovery.mjs  how prototypes are found, shared by the app and the scripts
 proxy.ts                   the gate's first layer: deny by default, every request
 scripts/                   checks, tests, thumbnail capture

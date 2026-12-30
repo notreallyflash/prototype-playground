@@ -202,7 +202,7 @@ Each entry covers: context, the decision, alternatives considered, reasoning, an
 - **Trade-offs:** Everyone signed in shares one data set, and it resets when the server restarts.
 - **Amended (Owner, 2026-12-22), for the implementation plan [proposals/P-05-stockroom-plan.md](proposals/P-05-stockroom-plan.md):**
   - Status colours follow D-19, which takes precedence over P-05: status words and small shapes; the signal colour (Blaze) is never a status colour; red (the `destructive` token) only for "Out".
-  - Prices in GBP only (integer pence, `en-GB` formatting); no multi-currency support.
+  - Prices in GBP only (integer pence, `en-GB` formatting); no multi-currency support. *Changed to dinars by C-34.*
   - Node 20.11 stays the minimum. Pure business logic is written as JavaScript modules (checked JSDoc) so its unit tests run on Node 20.11; the runtime requirement is not raised for TypeScript tests.
   - The owner approved the revised plan on 2026-12-22.
 - **Implementation notes (2026-12-22, `feat/stockroom`):** built as planned (W1–W9, the seven stages). Decided during implementation:
@@ -506,6 +506,18 @@ The theme decision was accepted with a System option; see D-13.
 - **More projects (2026-12-30):** Below the two sections, a hand-written list shows work outside Trail at its real stage (`components/gallery/more-projects/projects.ts`). It isn't counted, searched or given entry numbers, because nothing in it runs here. A picture says whether it is a screenshot or a mock-up, and is imported, so the gate covers it.
 - **Alternatives:** A `group` key in `metadata.json`: its keys are fixed by the brief (D-08). A list of slugs per section: a registry to forget (D-09). A "Start here" button: it would pick one prototype for everyone, and the first card already says Open.
 - **Trade-offs:** The newest prototype overall is no longer always the first card. A design tool without one of the four tags lands under Apps.
+
+### C-34: Trail's region is Kuwait, set in one place
+- **Who:** the owner set the standard on 2026-12-30; Claude implemented it.
+- **Context:** The gallery counted days in UTC and Nightwire in the device's time zone, so a late evening in one place could be another day in the other. Stockroom and Atrium each had their own copy of Kuwait's time. Stockroom's prices were in pounds.
+- **Decision:** `lib/region.mjs` holds the region: English (`en-KW`), `Asia/Kuwait`, dinars with three decimals, a 24-hour clock, and dates with the day first ("31 Dec 2026"). Every prototype takes its days, times, money and typed amounts from it. Never use the browser's time zone, a fixed UTC offset or a formatter of your own.
+  - **Three kinds of value stay apart:** an instant (stored in UTC), a calendar day ("2026-12-31", with no time zone), and a length of time.
+  - **Dates are formatted as `en-GB`:** browsers and Node have no `en-KW` data and fall back to American English, with the month first and a 12-hour clock.
+  - **Money is whole fils,** shown and typed as "KWD 1.250". A comma only separates thousands, so "0,500" is refused, not read as 500.
+  - **Motion Tuner's duration** reads commas the same way. Its curve values keep the comma as a decimal, and the code it copies is never localised.
+- **Prices:** This replaces "GBP only" in D-20. Stockroom's 60 costs are illustrative: chosen to be believable in Kuwait, a few with local listings as a guide, and not quotations. As a reference only, a pound was about 0.395 dinars on 30 December 2026; at that rate, 47 of the new costs are below the old ones, one is the same and 12 are above. The most a unit can cost keeps its stored number (10,000,000), which now means KWD 10,000 instead of £100,000.
+- **After the 31 December submission:** a week that starts on Sunday, with Friday and Saturday as its weekend, in Nightwire (its week and its phrases such as "next week" still start on Monday; Atrium already uses Kuwait's working week); Arabic digits in Motion Tuner's fields; Undo with an Arabic keyboard; an Arabic interface.
+- **Trade-offs:** Someone travelling sees Kuwait's day, not their own. Another region means another configuration in that file, and costs written for it.
 
 ### C-17: accepted as D-22
 The gallery card naming was accepted by the owner; see D-22.
