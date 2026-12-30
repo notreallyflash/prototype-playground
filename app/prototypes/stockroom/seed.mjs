@@ -15,7 +15,7 @@ const RUN_DOWN_DAYS = 10;
 const pad = (n, width) => String(n).padStart(width, "0");
 
 /**
- * @param {number} today  UTC midnight, ms
+ * @param {number} today  midnight in Kuwait, ms (startOfDay)
  * @returns {SeedData}
  */
 export function generateSeed(today) {

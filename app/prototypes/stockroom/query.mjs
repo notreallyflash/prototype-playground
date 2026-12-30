@@ -15,6 +15,13 @@ export const STATUS_FILTERS = ["low", "out"];
 export const DEFAULT_QUERY = { q: "", category: null, status: [], sort: "name", dir: "asc" };
 
 /**
+ * What Review shows: every low and out product, whatever was searched or
+ * filtered before, the most urgent first.
+ * @type {Query}
+ */
+export const ATTENTION_QUERY = { ...DEFAULT_QUERY, status: ["low", "out"], sort: "days", dir: DEFAULT_DIR.days };
+
+/**
  * Anything in the URL becomes a valid query; unknown values fall back to the defaults.
  * @param {{ get(name: string): string | null }} params
  * @returns {Query}
@@ -90,8 +97,9 @@ export function applyQuery(products, query) {
       case "level":
         return p.level;
       case "days":
-        // No usage means no end in sight: last when ascending.
-        return p.daysLeft ?? Number.POSITIVE_INFINITY;
+        // What is out comes before what is low with less than a day left, which
+        // is also 0. No usage means no end in sight: last when ascending.
+        return p.status === "out" ? -1 : p.daysLeft ?? Number.POSITIVE_INFINITY;
       case "value":
         return p.stockValue;
       case "recent":

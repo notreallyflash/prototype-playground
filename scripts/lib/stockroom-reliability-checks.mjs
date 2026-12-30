@@ -2794,7 +2794,7 @@ async function openCloseChecks(open, other, check) {
     const { level } = await get(id);
     await other.ship(id, level);
     await d.visit();
-    await page.getByRole("button", { name: "Out", exact: true }).click();
+    await page.getByRole("button", { name: /^Out \d/ }).click();
     await rowOf(page, id).click();
     await d.amount().fill("9000");
     await d.button("Record").click();
@@ -3143,7 +3143,7 @@ async function motionChecks(open, other, check) {
       const say = (text) => `stockroom motion ${motion ? "on" : "reduced"}, ${size.width}px: ${text}`;
       await open(size, async (page, d) => {
         await d.visit();
-        const chip = (name) => page.getByRole("button", { name, exact: true });
+        const chip = (name) => page.getByRole("button", { name: new RegExp(`^${name} \\d`) });
         const press = (x, y) => (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
         const status = () => new URL(page.url()).searchParams.get("status") ?? "all";
         const results = [];
@@ -3220,7 +3220,7 @@ async function motionChecks(open, other, check) {
     await open(size, async (page, d) => {
       const press = ({ x, y }) => (size.width < 768 ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
       await d.visit();
-      const chip = (name) => page.getByRole("button", { name, exact: true });
+      const chip = (name) => page.getByRole("button", { name: new RegExp(`^${name} \\d`) });
       const [all, lowBox] = [await chip("All").boundingBox(), await chip("Low").boundingBox()];
       const edges = [{ x: all.x + all.width - 6, y: all.y + 20 }, { x: lowBox.x + 6, y: lowBox.y + 20 }];
       const far = [await centre(chip("Low")), await centre(chip("Out"))];
@@ -3266,7 +3266,7 @@ async function motionChecks(open, other, check) {
       addEventListener("pointerdown", (e) => (window.__downs ??= []).push(e.target === document.documentElement), true);
       addEventListener("pointerup", (e) => (window.__ups ??= []).push(e.target === document.documentElement), true);
     });
-    const chip = (name) => page.getByRole("button", { name, exact: true });
+    const chip = (name) => page.getByRole("button", { name: new RegExp(`^${name} \\d`) });
     const head = (name) => page.getByRole("columnheader").getByRole("button", { name });
     const [all, low, out] = await Promise.all([chip("All"), chip("Low"), chip("Out")].map(centre));
     const params = () => new URL(page.url()).search;
@@ -3346,7 +3346,7 @@ async function motionChecks(open, other, check) {
         return { ready: done, updateCallbackDone: done, finished: done, skipTransition: () => {} };
       };
     });
-    const chip = (name) => page.getByRole("button", { name, exact: true });
+    const chip = (name) => page.getByRole("button", { name: new RegExp(`^${name} \\d`) });
     const head = (name) => page.getByRole("columnheader").getByRole("button", { name });
     const points = await Promise.all([chip("Low"), chip("Out"), head("Value")].map(centre));
     for (const { x, y } of points) {
@@ -3383,7 +3383,7 @@ async function motionChecks(open, other, check) {
         return document.documentElement;
       };
     });
-    const chip = (name) => page.getByRole("button", { name, exact: true });
+    const chip = (name) => page.getByRole("button", { name: new RegExp(`^${name} \\d`) });
     await chip("Out").click();
     await page.waitForTimeout(1500);
     const [all, low] = [await chip("All").boundingBox(), await chip("Low").boundingBox()];
@@ -3713,7 +3713,7 @@ async function keptFocusChecks(open, other, check) {
       for (const elsewhere of [false, true])
         await open(size, async (page, d) => {
           await d.visit();
-          await page.getByRole("button", { name: "Low", exact: true }).click();
+          await page.getByRole("button", { name: /^Low \d/ }).click();
           await page.waitForTimeout(800);
           const row = page.locator("main a[href*='product=']").filter({ visible: true }).first();
           const href = await row.getAttribute("href");

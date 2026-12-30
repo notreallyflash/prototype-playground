@@ -48,17 +48,16 @@ export function Overview({ overview, products, showingAttention, onAttention, on
               </span>
               {overview && !none && (
                 <span
-                  aria-hidden
                   className={cn(
                     "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium",
                     showingAttention ? "text-muted-foreground" : "bg-primary text-primary-foreground",
                   )}
                 >
                   {showingAttention ? "Shown below" : "Review"}
-                  {!showingAttention && <ArrowRightIcon className="size-3.5" />}
+                  {!showingAttention && <ArrowRightIcon aria-hidden className="size-3.5" />}
                 </span>
               )}
-            </span>
+            </span>{" "}
             <span aria-hidden className="flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full">
               {out > 0 && <span className="min-w-1.5 bg-destructive" style={{ flexGrow: out }} />}
               {low > 0 && <span className="min-w-1.5 bg-foreground" style={{ flexGrow: low }} />}
@@ -75,7 +74,7 @@ export function Overview({ overview, products, showingAttention, onAttention, on
                 </>
               )}
             </span>
-            {!none && <span className="sr-only">. Show low and out, most urgent first.</span>}
+            {!none && <span className="sr-only">. Lists them most urgent first.</span>}
           </button>
         </li>
         <Figure value={overview ? formatMoney(overview.stockValue, { whole: true }) : "–"} label="in stock" hint="Sort by value" busy={!overview} onClick={onValue}>
@@ -101,7 +100,15 @@ function Share({ value, label, swatch }: { value: number; label: string; swatch:
   );
 }
 
-type FigureProps = { value: string; label: string; hint: string; busy: boolean; onClick: () => void; children: ReactNode };
+type FigureProps = {
+  value: string;
+  label: string;
+  /** What pressing it does: the tooltip, which is also its description to a screen reader. */
+  hint: string;
+  busy: boolean;
+  onClick: () => void;
+  children: ReactNode;
+};
 
 function Figure({ value, label, hint, busy, onClick, children }: FigureProps) {
   return (
@@ -113,7 +120,6 @@ function Figure({ value, label, hint, busy, onClick, children }: FigureProps) {
         </span>{" "}
         <span className="text-sm leading-snug">
           {label}
-          <span className="sr-only">. {hint}.</span>
         </span>{" "}
         <span className="mt-auto w-full truncate text-xs text-muted-foreground tabular-nums">{busy ? " " : children}</span>
       </button>

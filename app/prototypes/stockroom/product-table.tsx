@@ -66,7 +66,7 @@ function SortHeader({ label, sort, query, onSort, align = "left", className = ""
       >
         {label}
         {!active ? (
-          <ChevronsUpDownIcon aria-hidden className="size-3 opacity-60" />
+          <ChevronsUpDownIcon aria-hidden className="size-3" />
         ) : query.dir === "asc" ? (
           <ArrowUpIcon aria-hidden className="size-3" />
         ) : (

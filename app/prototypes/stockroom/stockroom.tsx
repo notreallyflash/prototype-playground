@@ -14,7 +14,7 @@ import { LIST_HEADING, Panel } from "./panel";
 import { ProductForm } from "./product-form";
 import { ProductSheet } from "./product-sheet";
 import { ProductCards, ProductTable } from "./product-table";
-import { applyQuery, DEFAULT_DIR, DEFAULT_QUERY, isFiltered, knownCategory } from "./query.mjs";
+import { applyQuery, ATTENTION_QUERY, DEFAULT_DIR, DEFAULT_QUERY, isFiltered, knownCategory } from "./query.mjs";
 import { EmptyState, ListSkeleton, LoadError, SignedOut } from "./states";
 import styles from "./stockroom.module.css";
 import { ToastProvider, useToast } from "./toast";
@@ -112,7 +112,7 @@ function StockroomList() {
         // figure. The most urgent first: what is out, then what runs out soonest.
         onAttention={() => {
           setSearch("");
-          change({ ...DEFAULT_QUERY, status: ["low", "out"], sort: "days", dir: DEFAULT_DIR.days });
+          change(ATTENTION_QUERY);
         }}
         onValue={() => change({ sort: "value", dir: "desc" })}
         onRecent={() => change({ sort: "recent", dir: "desc" })}

@@ -1,7 +1,7 @@
 // @ts-check
 // The stock rules (plan §3). Pure: every function takes the clock as input.
 /** @import { Movement, Overview, Product, ProductView, StockStatus } from "./types.mjs" */
-import { COVER_DAYS, DAY_MS, LEAD_TIME_DAYS, SERIES_DAYS, USAGE_WINDOW_DAYS } from "./data.mjs";
+import { COVER_DAYS, DAY_MS, LEAD_TIME_DAYS, SERIES_DAYS, USAGE_WINDOW_DAYS, UTC_OFFSET_MS } from "./data.mjs";
 
 const USAGE_REASONS = new Set(["order", "internal-use"]);
 
@@ -92,13 +92,13 @@ export function viewOf(product, movements, now) {
   };
 }
 
-/** UTC midnight at or before `ms`. @param {number} ms */
+/** Midnight in Kuwait at or before `ms`. @param {number} ms */
 export function startOfDay(ms) {
-  return Math.floor(ms / DAY_MS) * DAY_MS;
+  return Math.floor((ms + UTC_OFFSET_MS) / DAY_MS) * DAY_MS - UTC_OFFSET_MS;
 }
 
 /**
- * The level at the end of each of the last 30 UTC days, today last (today's
+ * The level at the end of each of the last 30 days in Kuwait, today last (today's
  * point is the level now).
  * @param {readonly Movement[]} movements  one product's
  * @param {number} now  ms

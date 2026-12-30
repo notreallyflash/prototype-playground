@@ -80,7 +80,13 @@ export function Toolbar({ query, search, categories, counts, onSearch, onChange,
                 )}
               >
                 {chip.label}
-                {counts && <span aria-hidden className="ml-1.5 text-muted-foreground">{counts[chip.label]}</span>}
+                {counts && (
+                  <>
+                    {" "}
+                    <span className="text-muted-foreground">{counts[chip.label]}</span>
+                    <span className="sr-only"> {counts[chip.label] === 1 ? "product" : "products"}</span>
+                  </>
+                )}
               </button>
             );
           })}

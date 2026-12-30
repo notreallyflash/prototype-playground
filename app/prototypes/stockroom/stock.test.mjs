@@ -1,7 +1,7 @@
 // Unit tests for the stock rules (plan §3). npm run test:units
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { DAY_MS } from "./data.mjs";
+import { DAY_MS, TIME_ZONE, UTC_OFFSET_MS } from "./data.mjs";
 import { dailyUsage, daysLeft, levelOf, overviewOf, seriesOf, startOfDay, statusOf, suggestedReorder, viewOf } from "./stock.mjs";
 
 const NOW = Date.UTC(2026, 11, 22, 9);
@@ -78,7 +78,21 @@ describe("series and overview", () => {
     assert.equal(series[29], 12);
     assert.equal(series[0], 10);
     assert.equal(series[28], 15);
-    assert.equal(startOfDay(NOW), Date.UTC(2026, 11, 22));
+  });
+
+  test("a day starts at midnight in Kuwait, all year", () => {
+    const midnight = Date.UTC(2026, 11, 21, 21); // 22 Dec, 00:00 in Kuwait
+    assert.equal(startOfDay(midnight), midnight);
+    assert.equal(startOfDay(midnight - 1), midnight - DAY_MS);
+    assert.equal(startOfDay(midnight + DAY_MS - 1), midnight);
+    const clock = new Intl.DateTimeFormat("en-GB", { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    for (const month of [0, 3, 6, 9]) assert.equal(clock.format(Date.UTC(2026, month, 1) - UTC_OFFSET_MS), "00:00");
+  });
+
+  test("a movement either side of midnight in Kuwait counts on its own day", () => {
+    const midnight = Date.UTC(2026, 11, 21, 21);
+    const ms = [move(10, "delivery", new Date(midnight - 60_000).toISOString()), move(-3, "order", new Date(midnight).toISOString())];
+    assert.deepEqual(seriesOf(ms, midnight + 3600_000).slice(-3), [0, 10, 7]);
   });
 
   test("overview: attention, value in pence and movements in the last 7 days", () => {

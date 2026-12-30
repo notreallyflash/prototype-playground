@@ -40,7 +40,7 @@ export async function lanChecks({ root, port, check }) {
     const context_ = await page.evaluate(() => ({ secure: window.isSecureContext, randomUUID: typeof crypto.randomUUID }));
     check("stockroom lan: the page is an insecure context without crypto.randomUUID", context_.secure === false && context_.randomUUID === "undefined", JSON.stringify(context_));
 
-    await page.getByRole("button", { name: "Low", exact: true }).click();
+    await page.getByRole("button", { name: /^Low \d/ }).click();
     const link = page.locator("main ul a").first();
     const name = (await link.innerText()).split("\n")[0];
     await link.click();
