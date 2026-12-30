@@ -213,6 +213,20 @@ async function platformChecks(browser, url, prototypes) {
           list.map((el) => ({ fits: el.scrollWidth <= el.clientWidth, reachable: el.tabIndex === 0 && Boolean(el.getAttribute("aria-label")), lines: el.textContent.split("\n").length, height: el.clientHeight })),
         );
         check(`${label}: ${path} diagrams keep their lines and can be scrolled from the keyboard`, boxes.length > 0 && boxes.every((b) => b.reachable && b.height >= b.lines * 16), JSON.stringify(boxes));
+        // Lines join only if every symbol is as wide as the letters and as tall as the row, whatever fonts the device has.
+        const cells = await page.locator("article pre code").evaluateAll((list) =>
+          list.flatMap((code) => {
+            const ruler = code.appendChild(Object.assign(document.createElement("span"), { textContent: "a".repeat(100) }));
+            const letter = ruler.getBoundingClientRect().width / 100;
+            ruler.remove();
+            const row = parseFloat(getComputedStyle(code).lineHeight);
+            return [...code.querySelectorAll("[data-cell]")].map((el) => {
+              const box = el.getBoundingClientRect();
+              return Math.abs(box.width - letter * el.textContent.length) < 0.1 && Math.abs(box.height - row) < 0.1;
+            });
+          }),
+        );
+        check(`${label}: ${path} diagram symbols fill their place, so lines join`, cells.length > 0 && cells.every(Boolean), `${cells.filter((fits) => !fits).length} of ${cells.length} don't`);
         await page.getByRole("link", { name: `Back to ${metadata.title}` }).click();
         await page.waitForURL(`${url}/prototypes/${slug}`);
         check(`${label}: ${path} links back to the prototype`, true);
