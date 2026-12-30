@@ -154,9 +154,9 @@ export function ProductSheet({ productId, dataSetId, categories, returnFocus, on
                 <dd className="annotation text-sm">{formatQuantity(product.reorderPoint, product.unit)}</dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">Unit cost · value</dt>
+                <dt className="text-muted-foreground">Unit cost · value (KWD)</dt>
                 <dd className="annotation text-sm">
-                  {formatMoney(product.unitCost)} · {formatMoney(product.stockValue)}
+                  {formatMoney(product.unitCost, { code: false })} · {formatMoney(product.stockValue, { code: false })}
                 </dd>
               </div>
             </dl>

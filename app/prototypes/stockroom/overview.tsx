@@ -77,7 +77,7 @@ export function Overview({ overview, products, showingAttention, onAttention, on
             {!none && <span className="sr-only">. Lists them most urgent first.</span>}
           </button>
         </li>
-        <Figure value={overview ? formatMoney(overview.stockValue) : "–"} label="in stock" hint="Sort by value" busy={!overview} onClick={onValue}>
+        <Figure value={overview ? formatMoney(overview.stockValue, { code: false }) : "–"} label="in stock (KWD)" hint="Sort by value" busy={!overview} onClick={onValue}>
           Across {formatNumber(products.length)} products
         </Figure>
         <Figure value={overview ? formatNumber(overview.movementsThisWeek) : "–"} label="movements this week" hint="Sort by recent activity" busy={!overview} onClick={onRecent}>
@@ -114,12 +114,11 @@ function Figure({ value, label, hint, busy, onClick, children }: FigureProps) {
   return (
     <li className="min-w-0">
       <button type="button" onClick={onClick} disabled={busy} aria-busy={busy || undefined} title={hint} className={cn(CARD, "gap-1.5")}>
-        <span className="flex w-full items-center justify-between gap-2">
-          <span className={cn(VALUE, "truncate text-xl sm:text-2xl")}>{value}</span>
-          <ArrowDownWideNarrowIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-        </span>{" "}
-        <span className="text-sm leading-snug">
+        {/* On a line of its own: an amount with fils needs a narrow card's whole width, and never loses digits. */}
+        <span className={cn(VALUE, "w-full text-xl wrap-anywhere md:text-2xl")}>{value}</span>{" "}
+        <span className="flex w-full items-start justify-between gap-2 text-sm leading-snug">
           {label}
+          <ArrowDownWideNarrowIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         </span>{" "}
         <span className="mt-auto w-full truncate text-xs text-muted-foreground tabular-nums">{busy ? " " : children}</span>
       </button>
