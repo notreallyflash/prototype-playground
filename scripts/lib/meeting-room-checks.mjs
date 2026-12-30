@@ -1,6 +1,8 @@
 // Meeting Room's checks for check:ui: book a room, see it confirmed and on
 // the schedule, find it again after a reload, cancel it, reset. The clock is
 // fixed, so they pass at night and at the weekend too.
+import { installHelpers } from "./identity-checks.mjs";
+
 const STORED = "trail:meeting-room:bookings";
 const THURSDAY_MORNING = new Date("2026-12-31T10:10:00+03:00");
 const LAYOUTS = [
@@ -66,6 +68,25 @@ export async function meetingRoomChecks(browser, url, { check, withPage }) {
         check(`${name}: Reset demo clears what was stored`, (await page.evaluate((key) => localStorage.getItem(key), STORED)) === null);
         check(`${name}: nothing runs off the side, and no console errors`, errors.length === 0 && (await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)), errors.join(" | "));
       }),
+    ),
+    // Without pointing at anything: touch has no hover. A tablet has the calendar too, and Week view its narrowest columns.
+    ...[...LAYOUTS, ["tablet", { width: 768, height: 1024 }]].flatMap(([label, viewport]) =>
+      ["light", "dark"].map((colorScheme) =>
+        open({ viewport, hasTouch: label !== "desktop", colorScheme }, THURSDAY_MORNING, async (page) => {
+          await page.evaluate((theme) => localStorage.setItem("theme", theme), colorScheme);
+          await page.reload();
+          await page.evaluate(installHelpers);
+          for (const view of label === "mobile" ? ["Day"] : ["Day", "Week"]) {
+            if (view === "Week") await page.getByRole("button", { name: "Week", exact: true }).click();
+            const free = button(page, /^Book .+ from \d\d:\d\d/);
+            await free.first().waitFor();
+            const unclear = await free.evaluateAll((list) =>
+              list.filter((el) => !el.innerText.includes(/\d\d:\d\d/.exec(el.ariaLabel)[0]) || el.scrollWidth > el.clientWidth || !(window.__fn.textContrast(el) >= 4.5)).map((el) => el.ariaLabel),
+            );
+            check(`meeting-room ${label} ${colorScheme}: ${view} view shows every free time at rest`, unclear.length === 0, unclear.join());
+          }
+        }),
+      ),
     ),
     open({ viewport: LAYOUTS[1][1] }, new Date("2027-01-01T11:00:00+03:00"), async (page) => {
       check("meeting-room: on a closed day it says so and offers the next one", (await page.getByText("The office is closed on this day.").count()) === 1 && (await button(page, "Go to Sun 3 January").count()) === 1);
