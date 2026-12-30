@@ -1,0 +1,169 @@
+# Supervisor demonstration guide
+
+**Draft for Thursday 31 December 2026.** Written against `main` at `cd75da1`. The main steps below were rehearsed on that code in Chromium at 1280 × 800, dark theme, with the browser's clock set to Thursday 10:10 Kuwait time.
+
+**This guide covers what to show and say.** Starting, checking and recovering Trail is in `DEMO-OPERATIONS.md`: `C:\Users\HP\Projects\Trail\worktrees\demo-operations\docs\DEMO-OPERATIONS.md`. Keep it open on the day.
+
+**The one sentence to land:** Trail turns an idea into something people can use and judge, in one private place, before anyone commits to building it for real.
+
+## Before you start
+
+Allow ten minutes, on the computer and browser you will present with. Do the power, sleep and update steps in `DEMO-OPERATIONS.md` first.
+
+1. **Check whether Trail is already running** before starting anything. The server can run in the background with no window, so not seeing one doesn't mean it has stopped. In PowerShell, this changes nothing:
+
+   ```powershell
+   Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue
+   ```
+
+   - **It prints a line:** port 3000 is in use, almost always by Trail. Don't start another server; go to step 2.
+   - **It prints nothing:** Trail isn't running. Start it as `DEMO-OPERATIONS.md` describes.
+2. **Open `http://localhost:3000` exactly.** Not `127.0.0.1`: Trail accepts changes only from its configured address, so Stockroom would refuse them. Sign in before the supervisor joins.
+3. **Start clean:**
+   - Stockroom: **Reset demo data**, then **Reset**, on the morning itself so that its dates are current. It should say **10 need attention**.
+   - Meeting Room: **Reset demo**, then confirm. It appears only after a change.
+   - Nightwire Tuner: **Reset**. This also returns Nightwire to its own look.
+   - Motion Tuner: **Reset**. This also clears the compared curve.
+   - Nightwire: delete any task left over from rehearsing. It has no reset button.
+4. **Set the theme to dark**, browser zoom to 100% and the window to at least 1280px wide.
+5. **Check that reduced motion is off** in Windows (Settings > Accessibility > Visual effects > Animation effects on). Otherwise Motion Tuner's cards change instantly, by design.
+6. **Don't restart the server afterwards.** Stockroom's data lives in its memory.
+
+**Time of day matters for Meeting Room.** On Thursday, the room called Meeting Room is free from 12:30 to 15:00 and from 16:00 to 18:00.
+- Morning or midday: book **13:00**.
+- Afternoon: book **16:30**.
+- After 18:00: press **Go to Sun 3 January** first. Friday and Saturday are closed.
+
+## The 10-minute flow
+
+The order tells one story: two apps for everyday work, one app with its own character, then the two tools for refining how an app looks and moves.
+
+| Time | Where | Do | Say |
+|---|---|---|---|
+| 0:00 | Gallery | Scroll once past the cards, then open Meeting Room | "Five ideas, all running. Each is something you can use, not a picture of it." |
+| 1:00 | Meeting Room | Book a room, then find it in My Bookings | "This is a real office problem: which room is free, and is it mine?" |
+| 2:45 | Stockroom | Open what needs attention, receive a delivery | "Same place, different job. This one has a server behind it." |
+| 4:45 | Nightwire | Type a task in one line, move it to another day | "A prototype can have its own personality and still belong here." |
+| 6:00 | Nightwire Tuner | Change a shape, choose a look, open Nightwire | "Now we change the design without editing code, and the app follows." |
+| 7:30 | Motion Tuner | Compare two movements on a booking card | "And this is how we decide how it should feel." |
+| 8:45 | How it works, then Gallery | Open one document, return to the Gallery | "Every idea explains itself. The next one is a folder away." |
+| 9:30 | Close | Ask your question | "Which of these would you want your team to try first?" |
+
+**Going back** is always the same: **← Gallery**, top left.
+
+**If you are short of time,** drop Motion Tuner first, then the Stockroom history. Keep the Nightwire Tuner to Nightwire step: it is the clearest link between two prototypes.
+
+## 1. Meeting Room
+
+- **Problem:** finding a free room and knowing it is really yours.
+- **Most impressive feature:** the schedule won't let you make a bad booking. Taken and past times aren't offered, and an end time never runs into the next meeting.
+- **Let the supervisor:** pick the time and type the meeting's title. Tell them to move over the empty space first, or it won't look like something to press.
+
+**Sequence**
+1. Point out the status under each room's name, such as "Free until 11:00", and the line showing the time now.
+2. In the **Meeting Room** column, move the pointer over the free time you chose above. Free times look like empty space until you do; then a plus sign and the time appear, such as **+ 13:00**. Press it.
+3. Type a title. Enter **11** attendees and press **Book room**: it explains that the room holds at most 10.
+4. Change it to **6** and press **Book room**, then **Done**. The booking is on the schedule.
+5. Open **My Bookings** to show it there too. Mention that cancelling takes two steps.
+
+**Be open about:** the screens come from Atrium, the company's booking app, but run here on invented data: the same made-up week of meetings and people repeats around today, and you book as an invented person, Layla Haddad. Nothing reaches Atrium, a calendar or email. Bookings are kept in this browser only, so nobody else sees them. Atrium's admin area isn't included.
+
+## 2. Stockroom
+
+- **Problem:** a small team needs to know what is running out, and to record what comes in and goes out.
+- **Most impressive feature:** it says what to reorder and how many days are left, then updates everything from one recorded delivery.
+- **Let the supervisor:** type the quantity and press **Record**.
+
+**Sequence**
+1. Press **10 need attention**. The list filters to low and out-of-stock products.
+2. Open **Blue centrefeed roll**: 2 left, 1 day of stock, suggested reorder 49.
+3. Type **49**. Before anything is saved it shows **Level 2 → 51**.
+4. Press **Record**. The level, status, chart and history all change.
+5. Close the panel: **9 need attention**.
+
+**Be open about:** it is a demo, not an inventory system. The data is shared by everyone signed in, and resets when the server restarts. There are no separate user accounts, suppliers or purchase orders.
+
+**If asked about reliability:** if the connection drops while recording, retrying counts the delivery once, not twice.
+
+## 3. Nightwire
+
+- **Problem:** adding a task usually means filling in a form.
+- **Most impressive feature:** it understands a task typed as one line, and shows what it understood before you add it.
+- **Let the supervisor:** press a day in the week to see only that day's tasks.
+
+**Sequence**
+1. Type `Send the report sunday #work !high`. Point out the three labels that appear: the day, the priority and the project.
+2. Press **Add**. The week's blocks change: each block is a task.
+3. Press the task's calendar button and choose **Tomorrow**.
+4. Tick the task, then press **Undo**.
+
+**Be open about:** tasks are saved in this browser only, with no accounts, sharing or reminders. Most of what is on screen is sample tasks.
+
+## 4. Nightwire Tuner
+
+- **Problem:** seeing a design change normally means asking a developer and waiting.
+- **Most impressive feature:** you change real components, and Nightwire takes on the look straight away.
+- **Let the supervisor:** choose the shape or the look.
+
+**Sequence**
+1. **Add** is already selected. Under **Shape and size**, press **Arrow**. Every button changes.
+2. Press **Original** to compare with the shipped design, and press it again to return.
+3. Open **Design system** and choose **Ice**. The whole look changes.
+4. Press **Open Nightwire**. The app has the new look, with its tasks untouched.
+5. Go back to Nightwire Tuner and press **Reset**.
+
+**Be open about:** Nightwire takes on the colours, typeface, and each component's shape, corner and height, in this browser. Finer changes, such as padding, stay in the workbench and can be copied as CSS. It changes Nightwire only, not the other prototypes.
+
+## 5. Motion Tuner
+
+- **Problem:** "make it feel smoother" is hard to discuss when nobody can see the options side by side.
+- **Most impressive feature:** two movements compared live on a familiar booking card. Before you compare, a sentence beside the card says in plain words what the chosen movement feels like.
+- **Let the supervisor:** point at the card, move away, and say which version they prefer.
+
+**Sequence**
+1. Point at the room card, then away. It opens and closes on the chosen movement. Leave halfway to show it turning back smoothly. Read out the sentence: "Starts fast, then settles."
+2. Press **Pin current**, then **Linear**. Point at the top card: both cards move, the top one mechanical, the lower one settling. The sentence may disappear here to make room.
+3. Set the duration to **1500**, then **200**: both cards, slow and then quick.
+4. Press **Swap**, so that the movement that settles is the current one. Then press **Copy**: this is the CSS a developer pastes in.
+
+**Avoid** starting with the graph or the numbers. The card explains them.
+
+**Be open about:** the room, stock and task cards are stand-ins with fixed, invented content. Pressing one books, receives or completes nothing, and it goes back once you leave. They aren't the real Meeting Room, Stockroom or Nightwire. Motion Tuner changes nothing in those; its result is copied by hand. Its settings are kept in this browser only.
+
+## Closing: how Trail connects them
+
+- **One way in:** one gallery, one sign-in, one way back, light and dark throughout.
+- **One standard:** every prototype works on a phone-sized screen and by keyboard, and has a "How it works" page. Automated checks run on every proposed change.
+- **One way to add more:** a coding agent builds a prototype as a folder from an idea, and Trail finds it. The owner reviews and approves it before it is added.
+
+Say "connected" only for what is: the prototypes share a home, a standard and a process, and Nightwire Tuner restyles Nightwire. They don't share data.
+
+**On the "How it works" page,** stay on "What It Does" at the top. The diagram below it has lines that don't join up, a known font problem.
+
+## Limits to acknowledge
+
+- Trail runs on this computer. It isn't hosted, and hosting needs HTTPS and more sign-in protection first.
+- Everyone signs in with one shared password. There are no individual accounts.
+- It was tested in Chromium, with phones simulated: not on a physical phone, in Safari or with a screen reader.
+- All data is invented.
+
+## Likely questions
+
+- **"Is this ready for staff?"** No. It is ready to be judged. Choosing which idea deserves real development is what it is for.
+- **"Who builds the prototypes?"** Coding agents, from the owner's ideas and rules. The owner reviews every change before it is added. Employees can't create them from inside Trail.
+- **"Could Meeting Room replace Atrium?"** No. It shows Atrium's screens on demo data. Atrium keeps running separately.
+- **"What would hosting take?"** A server with HTTPS, a fixed address, shared sign-in limits, and the privacy tests repeated there.
+
+## If something goes wrong
+
+**If Trail stops responding or a page won't load, go to "If Trail becomes unavailable" in `DEMO-OPERATIONS.md`** and work down its list. The table below covers only what can surprise you while Trail is running.
+
+| What you see | What to do |
+|---|---|
+| Stockroom refuses a change | Check the address is `http://localhost:3000`, then sign in there |
+| "Booking has finished for today" | Press **Go to Sun 3 January** and book there |
+| Nightwire has odd colours or shapes | Nightwire Tuner, then **Reset** |
+| Stockroom's numbers don't match this guide | **Reset demo data** |
+| Motion Tuner's card jumps instead of moving | Reduced motion is on in Windows. **Play** still animates |
+| Meeting Room's free times look empty | Move the pointer over them, or press **Book a room** |
+| The page doesn't load | Reload, and check the address. Then follow `DEMO-OPERATIONS.md`. A missing window doesn't mean the server has stopped, so check port 3000 before starting another. A restart resets Stockroom |
