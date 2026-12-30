@@ -1,4 +1,4 @@
-// Meeting Room's checks for check:ui: book a room, see it confirmed and on
+// Atrium's checks for check:ui (its slug is meeting-room): book a room, see it confirmed and on
 // the schedule, find it again after a reload, cancel it, reset. The clock is
 // fixed, so they pass at night and at the weekend too.
 import { installHelpers } from "./identity-checks.mjs";
@@ -87,6 +87,56 @@ export async function meetingRoomChecks(browser, url, { check, withPage }) {
           }
         }),
       ),
+    ),
+    // The form where it doesn't fit: its buttons, and a field to correct with its label and message, are all in view.
+    ...[["phone", 375, 740], ["phone with its keyboard up", 375, 420], ["tablet", 768, 1024], ["short desktop", 1280, 720], ["very short desktop", 1280, 500]].map(([label, width, height]) =>
+      open({ viewport: { width, height } }, THURSDAY_MORNING, async (page) => {
+        const name = `meeting-room ${label}`;
+        check(`${name}: says that no real rooms are booked`, (await page.getByText("Sample data. No real rooms are booked.").filter({ visible: true }).count()) === 1);
+        await button(page, /^Book Meeting Room from 13:00/).click();
+        const form = page.getByRole("dialog");
+        const submit = form.getByRole("button", { name: "Book room" });
+        const title = form.getByLabel("Title");
+        /** Whole, on screen, and not under anything. */
+        const inView = async (...parts) => {
+          for (const part of parts) {
+            const seen = await part.evaluate((el) => {
+              const box = el.getBoundingClientRect();
+              const clear = (y) => el.contains(document.elementFromPoint(box.x + Math.min(box.width / 2, 20), y));
+              return clear(box.top + 1) && clear(box.bottom - 1);
+            });
+            if (!seen) return false;
+          }
+          return true;
+        };
+        check(`${name}: Book room is in view when the form opens`, await inView(submit));
+        await submit.click();
+        check(`${name}: a missing title is shown with its label, message and Book room`, await inView(form.getByText("Title", { exact: true }), title, form.getByText("Enter a title for the booking."), submit));
+        check(`${name}: and has focus`, await title.evaluate((el) => el === document.activeElement));
+        await title.fill("Check booking");
+        await form.getByLabel("Attendees").fill("11");
+        await title.focus();
+        await page.keyboard.press("Enter");
+        check(`${name}: Enter sends the form, and too many people is shown the same way`, await inView(form.getByText("Attendees"), form.getByLabel("Attendees"), form.getByText("Meeting Room holds at most 10 people."), submit));
+        await title.focus();
+        const covered = [];
+        for (const field of ["room", "date", "start", "end", "attendees", "description"]) {
+          const control = page.locator(`:is(input, select, textarea)[name="${field}"]`);
+          // The date field is three stops of its own.
+          for (let i = 0; i < 6 && !(await control.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("Tab");
+          if (!(await inView(form.locator("[data-field]", { has: control }).locator("label"), control))) covered.push(field);
+        }
+        check(`${name}: Tab brings each field into view with its label`, covered.length === 0, covered.join());
+        await page.keyboard.press("Tab");
+        await page.keyboard.press("Tab");
+        check(`${name}: and then reaches Book room`, await submit.evaluate((el) => el === document.activeElement));
+        check(`${name}: one thing scrolls`, (await form.evaluate((el) => [el, ...el.querySelectorAll("*")].filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.tagName !== "TEXTAREA" && e.scrollHeight > e.clientHeight).length)) <= 1);
+        await form.getByLabel("Attendees").fill("6");
+        await page.keyboard.press("Enter");
+        const done = form.getByRole("button", { name: "Done" });
+        await done.waitFor();
+        check(`${name}: the confirmation opens with Done in view`, await inView(done));
+      }),
     ),
     open({ viewport: LAYOUTS[1][1] }, new Date("2027-01-01T11:00:00+03:00"), async (page) => {
       check("meeting-room: on a closed day it says so and offers the next one", (await page.getByText("The office is closed on this day.").count()) === 1 && (await button(page, "Go to Sun 3 January").count()) === 1);

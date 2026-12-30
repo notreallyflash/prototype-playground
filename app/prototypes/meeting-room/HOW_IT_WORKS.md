@@ -1,7 +1,7 @@
-# Meeting Room
+# Atrium
 
 ## What It Does
-Book a meeting room in the office: see every room's day side by side, choose a free half hour, fill in the details and get a confirmation, then find or cancel the booking under My Bookings. These are the screens of Atrium, the company's meeting room booking app, running inside Trail on invented demo data.
+Meeting-room booking for teams: see every room's day side by side, choose a free half hour, fill in the details and get a confirmation, then find or cancel the booking under My Bookings. These are the screens of the live Atrium, the company's own booking app, running inside Trail on invented demo data. This prototype isn't connected to it.
 
 ## Architecture
 ```
@@ -33,6 +33,8 @@ data.mjs (rooms, one invented working week)     localStorage (the visitor's chan
 - **Day view**: every room on one day. **Week view**: one room, Sunday to Saturday. The office is open 08:00 to 18:00, Sunday to Thursday, Kuwait time, whatever the visitor's own time zone.
 - **Free times**: in the calendar, each free half hour that can still be booked shows a plus and its time. Pointing at it or focusing it adds a fill and an outline. Booked, ended and past times never show the plus.
 - **Booking**: press a free half hour, "Book a room", or Book in a room's details. Start and end offer only free time, so a clash can't be picked. The rules are checked again when it is sent: half-hour steps, not in the past, within office hours, no overlap, no more people than the room holds.
+- **Dialogs**: the title, and the booking form's buttons, stay in view; only the fields between them scroll. A field that needs correcting is brought into view with its label and message.
+- **Demo notice**: "Demo · Sample data. No real rooms are booked." In the app bar from 1100px up, in a slim line under it below that.
 - **Confirmation**: the dialog shows what was booked. Done shows it on the schedule, with focus on it.
 - **After hours or at the weekend**, a message offers the next day with free time, and "Book a room" starts there.
 - **Cancelling** takes two steps and frees the time. The booking stays under "Past & cancelled".

@@ -8,7 +8,8 @@ import {
 
 // 16px text on small screens: mobile Safari zooms into any field smaller than that.
 const CONTROL =
-  "block w-full rounded-md border bg-card px-3 text-base text-foreground placeholder:text-muted-foreground hover:border-(--booked-edge) disabled:bg-background disabled:text-muted-foreground sm:text-sm";
+  // The scroll margins keep a focused field's label and messages in view with it.
+  "block w-full scroll-mt-9 scroll-mb-12 rounded-md border bg-card px-3 text-base text-foreground placeholder:text-muted-foreground hover:border-(--booked-edge) disabled:bg-background disabled:text-muted-foreground sm:text-sm";
 
 function borderFor(error?: string) {
   return error ? "border-destructive" : "border-input";
@@ -31,7 +32,7 @@ function Frame({
   children,
 }: Common & { id: string; children: ReactNode }) {
   return (
-    <div>
+    <div data-field className="scroll-my-3">
       <label htmlFor={id} className="mb-1 block text-sm font-medium">
         {label}
         {note && <span className="ml-1 font-normal text-muted-foreground">({note})</span>}
