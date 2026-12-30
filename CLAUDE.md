@@ -129,9 +129,11 @@ Every prototype has a `metadata.json` with exactly these keys and no others:
 }
 ```
 
-- **Bump `updatedAt` on every edit** to anything in the prototype's folder: run `npm run touch -- <slug>`. The gallery sorts by it, and `npm run check:metadata` fails if files changed since HEAD without a newer `updatedAt`. CI makes the same check against the PR's base branch.
+- **Bump `updatedAt` on every edit** to anything in the prototype's folder: run `npm run touch -- <slug>`. The gallery sorts each section by it, and `npm run check:metadata` fails if files changed since HEAD without a newer `updatedAt`. CI makes the same check against the PR's base branch.
 - `updatedAt` is a full ISO timestamp (`new Date().toISOString()`); `createdAt` is a date only.
 - New prototypes start with `"hidden": false, "public": false`.
+- The tags also choose the gallery section: `design system`, `theming`, `motion` or `easing` puts a prototype under Design tools, anything else under Apps (`components/gallery/groups.ts`).
+- Everywhere a visitor reads, call it a **prototype**, not an experiment or an entry.
 - Invalid metadata fails the build on purpose.
 
 ### Entry point

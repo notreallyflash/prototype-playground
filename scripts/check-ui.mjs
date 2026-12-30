@@ -281,7 +281,7 @@ async function platformChecks(browser, url, prototypes) {
     await search.pressSequentially("zzzq", { delay: 10 });
     check("gallery: fast typing keeps every character", (await search.inputValue()) === "zzzq");
     await page.waitForTimeout(400);
-    check("gallery: no-match message", await page.getByText("No matches.").isVisible());
+    check("gallery: no-match message", await page.getByText("No prototypes match your search.").isVisible());
     await search.fill("");
     await page.waitForTimeout(400);
     errors.length = 0;

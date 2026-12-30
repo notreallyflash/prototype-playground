@@ -70,8 +70,8 @@ describe("production builds", { concurrency: true }, () => {
         const page = await get("/p/pub-one");
         assert.equal(page.status, 200);
         // The header's link back to the gallery, which the private page has.
-        assert.doesNotMatch(page.text, /all experiments/);
-        assert.match((await get("/prototypes/pub-one", {}, { signedIn: true })).text, /all experiments/);
+        assert.doesNotMatch(page.text, /all prototypes/);
+        assert.match((await get("/prototypes/pub-one", {}, { signedIn: true })).text, /all prototypes/);
         const gallery = await get("/", {}, { signedIn: true });
         for (const slug of ["pub-one", "pub-two", "priv-one", "priv-two"]) {
           assert.match(gallery.text, new RegExp(`/prototypes/${slug}`));

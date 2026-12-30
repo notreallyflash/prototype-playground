@@ -466,6 +466,13 @@ The theme decision was accepted with a System option; see D-13.
 - **Alternatives:** A link or an iframe: a second app to launch and sign in to, and the owner ruled it out. Calling Atrium's API: demo bookings would reach real calendars and inboxes, and Trail would need its credentials. An API in Trail, as Stockroom has: nothing here needs a server.
 - **Trade-offs:** It is a copy: later changes to Atrium don't arrive by themselves. Rows are 46px instead of 32px, so a half hour is a 44px target. Atrium's sign-in, Admin area, Google Calendar and email are not shown.
 
+### C-31: The gallery says what Trail is for, and sorts prototypes into apps and design tools
+- **Who:** Claude, 2026-12-30, for the first-impression pass the owner asked for. (C-29 and C-30 are used on unmerged branches.)
+- **Context:** The introduction said what the entries were, not why they exist. The same thing was called a prototype, an experiment and an entry. Five unrelated cards sat in one list, whichever was edited last on top, and the first one started 550px down. The sign-in page explained nothing, and a crash showed the framework's own message.
+- **Decision:** The introduction leads with the purpose. Two sections, worked out from the tags, each newest first (R09). "Prototype" is the only word for a prototype. The sign-in page says what is behind it and which password it wants. `app/error.tsx` offers a reload and a way back, and like the 404 names nothing, as signed-out visitors can see it.
+- **Alternatives:** A `group` key in `metadata.json`: its keys are fixed by the brief (D-08). A list of slugs per section: a registry to forget (D-09). A "Start here" button: it would pick one prototype for everyone, and the first card already says Open.
+- **Trade-offs:** The newest prototype overall is no longer always the first card. A design tool without one of the four tags lands under Apps.
+
 ### C-17: accepted as D-22
 The gallery card naming was accepted by the owner; see D-22.
 

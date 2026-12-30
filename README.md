@@ -1,17 +1,17 @@
 # Trail
 
-A prototype playground: one Next.js app that holds many small, self-contained prototypes and shows them in a private gallery.
+Try ideas before they're built for real. Trail is a private gallery of working prototypes: one Next.js app that holds many small, self-contained ones, so an idea can be used and judged before anyone commits to building it.
 
-![The Trail gallery in dark mode, with an introduction above its entries, Nightwire and Nightwire Tuner first](docs/readme/gallery-dark.webp)
+![The Trail gallery in dark mode, with an introduction above its apps, Meeting Room first](docs/readme/gallery-dark.webp)
 
 Trail was built to a brief titled "Designers, you need a prototype playground". Its aim is that a new prototype is fast to build, consistent with the others and hard to break, and that it can still be found and shown later. A coding agent builds each prototype as a folder in this repository, following the rules in [CLAUDE.md](CLAUDE.md). Trail finds the folder, adds it to the gallery, and keeps it private unless its owner says otherwise.
 
-**Status.** The work is complete for a local handover: four prototypes, the gallery, the sign-in gate and CI. Trail is **not deployed**, and should not be until the hosting requirements under [Status and limits](#status-and-limits) are met.
+**Status.** The work is complete for a local handover: five prototypes, the gallery, the sign-in gate and CI. Trail is **not deployed**, and should not be until the hosting requirements under [Status and limits](#status-and-limits) are met.
 
 ## How it works
 
 - **A prototype is a folder.** `app/prototypes/<slug>/` holds a `metadata.json`, an entry component, a thin page and a `HOW_IT_WORKS.md`. There is no registry to edit and no "new prototype" button. Invalid metadata fails the build.
-- **The gallery finds it.** Cards show the title, tags, a permanent entry number and a thumbnail for each theme. Search and tag filters animate with view transitions, and update instantly when reduced motion is on.
+- **The gallery finds it.** Cards show the title, tags, a permanent entry number and a thumbnail for each theme, in two sections worked out from the tags: apps and design tools. Search and tag filters animate with view transitions, and update instantly when reduced motion is on.
 - **Each prototype explains itself.** The title in a prototype's header opens its `HOW_IT_WORKS.md` as a page in the app, at `/how-it-works/<slug>`, so a colleague can read what it does and how it is built without opening GitHub. Signed in only, like everything else.
 - **Thumbnails are captured, not drawn.** `npm run thumbnails` runs a production build in headless Chromium and screenshots each prototype in light and dark.
 - **Private by default.** A production build is always behind a shared-password sign-in. A prototype marked `"public": true` gets its own page at `/p/<slug>`. Nothing is public today.

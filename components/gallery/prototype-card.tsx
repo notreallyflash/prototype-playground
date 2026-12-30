@@ -40,8 +40,8 @@ export function PrototypeCard({ prototype, now, wide = false, eager = false }: P
       <div className={cn("flex min-w-0 flex-1 flex-col gap-2 p-4 sm:p-5", wide && "md:justify-center lg:p-8")}>
         <div className="annotation flex items-baseline justify-between gap-3 text-muted-foreground">
           {entry !== null && <EntryNumber id={`${id}-entry`} entry={entry} />}
-          <time id={`${id}-date`} dateTime={updatedAt} title={`Updated ${fullDate(updatedAt)}`} className="ml-auto shrink-0">
-            {relativeDate(updatedAt, now)}
+          <time id={`${id}-date`} dateTime={updatedAt} title={fullDate(updatedAt)} className="ml-auto shrink-0">
+            Updated {relativeDate(updatedAt, now)}
           </time>
         </div>
         <h3 id={`${id}-title`} className={cn("font-display text-2xl leading-tight font-[650] text-balance", wide && "lg:text-3xl")}>

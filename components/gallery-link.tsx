@@ -14,7 +14,7 @@ export function GalleryLink() {
     >
       <ArrowLeftIcon className="size-4 shrink-0" aria-hidden />
       <span>
-        Gallery<span className="sr-only">, all experiments</span>
+        Gallery<span className="sr-only">, all prototypes</span>
       </span>
     </Link>
   );

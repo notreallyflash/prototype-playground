@@ -177,7 +177,7 @@ export async function identityChecks(browser, url, { check, withPage, slugs = []
         // Structure: one h1, the count matches the cards, every card numbered
         const structure = await page.evaluate(() => {
           const cards = [...document.querySelectorAll("main li a")];
-          const count = /(\d+) entr(?:y|ies)/.exec(document.querySelector("[data-entry-count]")?.textContent ?? "")?.[1];
+          const count = /(\d+) prototypes?/.exec(document.querySelector("[data-entry-count]")?.textContent ?? "")?.[1];
           return {
             h1: document.querySelectorAll("h1").length,
             cards: cards.length,
@@ -290,7 +290,7 @@ export async function identityChecks(browser, url, { check, withPage, slugs = []
     const html = await page.content();
     check(
       "identity: a public 404 shows no gallery navigation and no number",
-      res?.status() === 404 && !/all experiments|№|data-entry-number/.test(html),
+      res?.status() === 404 && !/all prototypes|№|data-entry-number/.test(html),
       String(res?.status()),
     );
   });
