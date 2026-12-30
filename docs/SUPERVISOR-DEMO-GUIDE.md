@@ -45,7 +45,7 @@ The order tells one story: two apps for everyday work, one app with its own char
 | 9:30 | Close | Ask your question | "Which of these would you want your team to try first?" |
 
 **The gallery isn't in this order.** It puts the most recently updated prototype first, so Stockroom has the large card at the top. Find each one by its name:
-- **Apps:** Stockroom, then Nightwire and Atrium side by side below it.
+- **Apps:** Stockroom, then Atrium and Nightwire side by side below it.
 - **Design tools:** Motion Tuner, then Nightwire Tuner.
 
 If someone asks why Stockroom is first: it was updated last.
