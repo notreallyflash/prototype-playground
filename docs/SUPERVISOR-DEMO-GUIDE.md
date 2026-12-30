@@ -1,6 +1,6 @@
 # Supervisor demonstration guide
 
-**For Thursday 31 December 2026,** and the release of that day (branch `stabilization/dec-31`). The main steps below were rehearsed on that code in Chromium at 1280 × 800, dark theme, with the browser's clock set to Thursday 10:10 Kuwait time. If you present from the earlier version (`cd75da1`) instead, use the guide from the branch `docs/supervisor-demo-guide`: names and buttons differ.
+**For Thursday 31 December 2026,** and the release of that day (branch `feat/trail-kuwait-localization`). The main steps below were rehearsed in Chromium at 1280 × 800, dark theme, with the browser's clock set to Thursday 10:10 Kuwait time. That was before the release moved to dinars and Kuwait's day throughout, which changed none of the steps. If you present from the earlier version (`cd75da1`) instead, use the guide from the branch `docs/supervisor-demo-guide`: names and buttons differ.
 
 **This guide covers what to show and say.** Starting, checking and recovering Trail is in [DEMO-OPERATIONS.md](DEMO-OPERATIONS.md), beside this file. Keep it open on the day.
 

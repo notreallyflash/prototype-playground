@@ -90,7 +90,7 @@ Do this once, with time to rehearse afterwards, and only after the release is me
    npm start
    ```
 
-4. Open `http://localhost:3000`, reload, sign in, and check: an app called **Atrium** is there, **More projects** is below the prototypes, and the theme control is one button.
+4. Open `http://localhost:3000`, reload, sign in, and check: an app called **Atrium** is there, **More projects** is below the prototypes, the theme control is one button, and Stockroom's costs are in KWD.
 
 **To go back:** stop Trail, then in the same folder:
 
@@ -115,12 +115,13 @@ This applies once the version you will present is running.
 
 ## What was checked, and what wasn't
 
-On 30 December, on the release's own production build (branch `stabilization/dec-31`):
+On 30 December, on the release's own production builds (branch `feat/trail-kuwait-localization`):
 
-- **The complete browser suite has not passed in one uninterrupted run.** Its first part passed all 615 checks, then Windows went to sleep and ended it. The groups that hadn't finished were run separately, and passed apart from the case below.
-- **Atrium's group** timed out once while loading, then passed all 82 checks when run again.
-- **Known and intermittent:** if signing out of Stockroom fails while a delivery is still being saved, the page can come back without saying that it was recorded. The delivery is counted once and the level is right. The version before this release does the same. To avoid it, wait for the "Received" message before signing out, reloading or leaving.
-- **Not tested:** GitHub's checks on this release, Firefox, Safari, a screen reader and physical phones. The switch and the way back, above, have not been rehearsed.
+- **Every group of browser checks passed, 1,646 checks in all, but in separate runs and not in one.** A single run was ended by low memory on this computer after 313 checks, none failed. The groups for the gallery links, Motion Tuner, Nightwire, Nightwire Tuner and Atrium ran on the build before the last one; only the widths of Stockroom's table columns changed after it.
+- **The unit, metadata, public route and access tests passed** as well.
+- **Known and intermittent:** if signing out of Stockroom fails while a delivery is still being saved, the page can come back without saying that it was recorded. The delivery is counted once and the level is right. It didn't happen in the last run, but nothing was changed to fix it. The version before this release does the same. To avoid it, wait for the "Received" message before signing out, reloading or leaving.
+- **On GitHub:** see the checks on the release's pull request.
+- **Not tested:** Firefox, Safari, a screen reader and physical phones. The switch and the way back, above, have not been rehearsed.
 
 ## If Trail becomes unavailable
 
