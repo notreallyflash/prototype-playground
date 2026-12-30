@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Bricolage_Grotesque, Instrument_Sans, JetBrains_Mono } from "next/font/google";
 import { SignOutWatch } from "@/components/sign-out-watch";
 import { ThemeProvider } from "@/components/theme-provider";
+import { region } from "@/lib/region.mjs";
 import "./globals.css";
 
 // Field Notes type (D-19). Downloaded at build time and served by Trail
@@ -41,7 +42,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
-      lang="en"
+      lang={region.config.locale}
       className={`${display.variable} ${sans.variable} ${mono.variable} h-full antialiased`}
       suppressHydrationWarning
     >

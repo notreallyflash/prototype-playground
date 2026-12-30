@@ -6,7 +6,7 @@ import { ArrowRightIcon } from "lucide-react";
 import { EntryNumber } from "@/components/brand/entry-number";
 import type { GalleryPrototype } from "@/lib/prototypes";
 import { cn } from "@/lib/utils";
-import { fullDate, relativeDate } from "./dates";
+import { fullDate, relativeDate } from "./dates.mjs";
 
 type PrototypeCardProps = {
   prototype: GalleryPrototype;
