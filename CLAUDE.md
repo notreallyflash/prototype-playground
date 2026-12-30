@@ -9,7 +9,7 @@ Read this whole file before working. The rules in "Rules for every prototype" an
 - Next.js 16 (App Router, Turbopack) with TypeScript and React 19. `middleware.ts` is now `proxy.ts` in Next 16.
 - Tailwind CSS v4. Tokens live in `app/globals.css`; there is no tailwind.config.
 - shadcn/ui (`base-nova` style, built on **Base UI** rather than Radix) in `components/ui/`. `cn` comes from the `cn` package via `@/lib/utils`.
-- `next-themes`: class strategy, dark by default. The header's Light / Dark / System selector is `components/theme-selector.tsx`.
+- `next-themes`: class strategy, dark by default. The header's theme menu (Light, Dark, Match device; stored as `system`) is `components/theme-selector.tsx`.
 - npm, Node ≥ 20.11.
 
 ## Commands
@@ -55,10 +55,10 @@ app/
 └── layout.tsx                root layout + ThemeProvider
 components/ui/                shadcn components (only the ones in use)
 components/control-panel/     shared ControlPanelLayout, SliderControl, usePersistentState
-components/gallery/           gallery UI
+components/gallery/           gallery UI; more-projects/ is the hand-written list of work outside Trail
 components/nightwire/         Nightwire's theme and components, shared with Nightwire Tuner
 components/prototype-doc/     the HOW_IT_WORKS.md page and its Markdown elements
-components/theme-selector.tsx Light / Dark / System
+components/theme-selector.tsx the theme menu: Light, Dark, Match device
 components/sign-out-watch.tsx on every page: forgets unsaved input once someone has signed out
 lib/prototype-discovery.mjs   THE discovery rules + thumbnail names, shared by app and scripts
 lib/public-routes.mjs         the rules for generated public routes
@@ -129,9 +129,11 @@ Every prototype has a `metadata.json` with exactly these keys and no others:
 }
 ```
 
-- **Bump `updatedAt` on every edit** to anything in the prototype's folder: run `npm run touch -- <slug>`. The gallery sorts by it, and `npm run check:metadata` fails if files changed since HEAD without a newer `updatedAt`. CI makes the same check against the PR's base branch.
+- **Bump `updatedAt` on every edit** to anything in the prototype's folder: run `npm run touch -- <slug>`. The gallery sorts each section by it, and `npm run check:metadata` fails if files changed since HEAD without a newer `updatedAt`. CI makes the same check against the PR's base branch.
 - `updatedAt` is a full ISO timestamp (`new Date().toISOString()`); `createdAt` is a date only.
 - New prototypes start with `"hidden": false, "public": false`.
+- The tags also choose the gallery section: `design system`, `theming`, `motion` or `easing` puts a prototype under Design tools, anything else under Apps (`components/gallery/groups.ts`).
+- Everywhere a visitor reads, call it a **prototype**, not an experiment or an entry.
 - Invalid metadata fails the build on purpose.
 
 ### Entry point

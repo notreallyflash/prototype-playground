@@ -34,7 +34,7 @@ const ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><style
 
 export const metadata: Metadata = {
   title: { default: "Trail", template: "%s · Trail" },
-  description: "Prototype playground",
+  description: "A private gallery of working prototypes.",
   icons: { icon: `data:image/svg+xml,${encodeURIComponent(ICON)}` },
 };
 

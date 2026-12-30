@@ -1,12 +1,12 @@
 {
   "title": "Nightwire Tuner",
-  "description": "A visual workbench for Nightwire's components: select an element in the live preview and change its shape, text, colours, spacing, border and effects, for all of its kind or only that one.",
+  "description": "Restyle Nightwire without code. Theme settings and shared shape, corner and height changes carry into Nightwire; other adjustments are preview-only.",
   "tags": [
     "design system",
     "theming"
   ],
   "createdAt": "2026-12-24",
-  "updatedAt": "2026-12-29T08:05:52.350Z",
+  "updatedAt": "2026-12-30T08:09:56.670Z",
   "hidden": false,
   "public": false
 }

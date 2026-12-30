@@ -11,7 +11,7 @@ import { hasAccess, signInAvailable } from "@/lib/access/server";
 export const metadata: Metadata = { title: "Sign in", robots: { index: false } };
 
 const MESSAGES: Record<string, string> = {
-  invalid: "That password isn't right.",
+  invalid: "That password isn't right. Check it and try again.",
   rate: "Too many attempts. Wait a few minutes, then try again.",
   busy: "Too many sign-ins right now. Wait a moment, then try again.",
 };
@@ -27,7 +27,10 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-8 px-6 py-16">
       <div className="flex flex-col gap-6">
         <Wordmark />
-        <h1 className="font-display text-3xl leading-none font-[650]">Sign in</h1>
+        <div className="flex flex-col gap-3">
+          <h1 className="font-display text-3xl leading-none font-[650]">Sign in</h1>
+          {configured && <p className="text-pretty text-muted-foreground">This gallery is private. Enter the password you were given, or ask the person who shared this link for access.</p>}
+        </div>
       </div>
       {configured ? (
         <form method="post" action="/api/auth/login" className="flex flex-col gap-4">
@@ -56,8 +59,8 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           </Button>
         </form>
       ) : (
-        <p role="alert" className="annotation text-muted-foreground">
-          Sign-in isn&apos;t configured on this server, so Trail is closed.
+        <p role="alert" className="text-pretty text-muted-foreground">
+          Trail is closed because sign-in isn&apos;t set up on this server. Ask the person who runs it.
         </p>
       )}
     </main>

@@ -121,6 +121,7 @@ Each entry covers: context, the decision, alternatives considered, reasoning, an
 - **Decision:** next-themes with `defaultTheme="dark"` and `enableSystem`. The header has a three-button selector (Light, Dark, System), with `aria-pressed`, 44px targets and the choice stored by next-themes. The selection is shown only after hydration, to avoid a mismatch.
 - **Alternatives:** A dropdown menu (needs `tw-animate-css` for its animations, or edits to the shadcn source); a cycle button (hides the System option).
 - **Trade-offs:** The selector takes about 140px of header width; long prototype titles truncate first.
+- **Amended (Owner, 2026-12-30):** the System button's monitor icon was taken for a desktop layout switch. The selector is now one button that shows the choice in use and opens a menu naming all three: Light, Dark, Match device. It uses Base UI's Menu with a CSS transition, so `tw-animate-css` is still not needed. The default and the stored values (`light`, `dark`, `system`) are unchanged. It costs one more press, and on a phone it takes 44px of the header instead of about 140px.
 
 ### D-14: Icon-only buttons below `sm:`
 - **Status:** Accepted (Owner, 2026-12-17). Implemented.
@@ -465,6 +466,14 @@ The theme decision was accepted with a System option; see D-13.
 - **Decision:** Its schedule, booking form, dialogs, phone layout and My Bookings are ported into the prototype's folder, with its colours as scoped tokens. Its server's availability and booking rules are written again as pure functions over an invented week, and changes are kept in the browser. React Query, React Router and the API client are left out, so there is no new dependency.
 - **Alternatives:** A link or an iframe: a second app to launch and sign in to, and the owner ruled it out. Calling Atrium's API: demo bookings would reach real calendars and inboxes, and Trail would need its credentials. An API in Trail, as Stockroom has: nothing here needs a server.
 - **Trade-offs:** It is a copy: later changes to Atrium don't arrive by themselves. Rows are 46px instead of 32px, so a half hour is a 44px target. Atrium's sign-in, Admin area, Google Calendar and email are not shown.
+
+### C-31: The gallery says what Trail is for, and sorts prototypes into apps and design tools
+- **Who:** Claude, 2026-12-30, for the first-impression pass the owner asked for. (C-29 and C-30 are used on unmerged branches.)
+- **Context:** The introduction said what the entries were, not why they exist. The same thing was called a prototype, an experiment and an entry. Five unrelated cards sat in one list, whichever was edited last on top, and the first one started 550px down. The sign-in page explained nothing, and a crash showed the framework's own message.
+- **Decision:** The introduction leads with the purpose. Two sections, worked out from the tags, each newest first (R09). "Prototype" is the only word for a prototype. The sign-in page says that the gallery is private and how to get access. `app/error.tsx` offers a reload and a way back, and like the 404 names nothing, as signed-out visitors can see it.
+- **Atrium's name (Owner, 2026-12-30):** The Meeting Room prototype is shown as "Atrium", the name of the real product it copies. Its description says it isn't connected to that product. The slug, route, storage key and entry number stay `meeting-room`'s.
+- **Alternatives:** A `group` key in `metadata.json`: its keys are fixed by the brief (D-08). A list of slugs per section: a registry to forget (D-09). A "Start here" button: it would pick one prototype for everyone, and the first card already says Open.
+- **Trade-offs:** The newest prototype overall is no longer always the first card. A design tool without one of the four tags lands under Apps.
 
 ### C-17: accepted as D-22
 The gallery card naming was accepted by the owner; see D-22.

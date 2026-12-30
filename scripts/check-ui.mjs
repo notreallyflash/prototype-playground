@@ -18,6 +18,7 @@ import { createRequire } from "node:module";
 import { chromium } from "playwright";
 import { ROOT, discover, failOnDiscoveryErrors, parseArgs } from "./lib/prototypes.mjs";
 import { galleryChecks } from "./lib/gallery-checks.mjs";
+import { themeChecks } from "./lib/theme-checks.mjs";
 import { galleryLinkChecks } from "./lib/gallery-link-checks.mjs";
 import { identityChecks } from "./lib/identity-checks.mjs";
 import { lanChecks } from "./lib/lan-checks.mjs";
@@ -229,49 +230,7 @@ async function platformChecks(browser, url, prototypes) {
     }
   });
 
-  // Theme selector: Light / Dark / System
-  await withPage(browser, { viewport: DESKTOP, colorScheme: "light" }, async (page) => {
-    await page.goto(url, { waitUntil: "networkidle" });
-    const theme = page.getByRole("group", { name: "Theme" });
-    const pressedName = async () => {
-      const pressed = theme.getByRole("button", { pressed: true });
-      return (await pressed.count()) === 1 ? pressed.getAttribute("aria-label") : null;
-    };
-    // Semantics come from the accessibility tree, not from attributes alone.
-    const semantics = await theme.evaluate((group) => {
-      const children = [...group.children];
-      return {
-        role: group.getAttribute("role"),
-        radios: group.querySelectorAll('[role="radio"], [role="radiogroup"], input[type="radio"]').length,
-        nativeButtons: children.every((c) => c.tagName === "BUTTON" && !c.hasAttribute("role")),
-        pressedAttrs: children.map((c) => c.getAttribute("aria-pressed")),
-        checkedAttrs: children.filter((c) => c.hasAttribute("aria-checked")).length,
-      };
-    });
-    check(
-      "theme: a group of native buttons with aria-pressed, no radio roles",
-      semantics.role === "group" &&
-        semantics.radios === 0 &&
-        semantics.checkedAttrs === 0 &&
-        semantics.nativeButtons &&
-        semantics.pressedAttrs.every((v) => v === "true" || v === "false"),
-      JSON.stringify(semantics),
-    );
-    check("theme: no radio roles anywhere on the page", (await page.getByRole("radio").count()) === 0);
-    check("theme: selector offers Light, Dark, System", (await theme.getByRole("button").count()) === 3);
-    check("theme: exactly one button pressed, Dark by default", (await pressedName()) === "Dark");
-    await theme.getByRole("button", { name: "Light" }).click();
-    check("theme: Light applies", !(await isDark(page)));
-    check("theme: pressing Light moves the pressed state", (await pressedName()) === "Light");
-    await theme.getByRole("button", { name: "System" }).click();
-    check("theme: System follows a light OS setting", !(await isDark(page)));
-    await page.emulateMedia({ colorScheme: "dark" });
-    await page.waitForTimeout(100);
-    check("theme: System follows a dark OS setting", await isDark(page));
-    await page.reload({ waitUntil: "networkidle" });
-    check("theme: System choice persists, and only System is pressed", (await pressedName()) === "System");
-  });
-
+  await themeChecks(browser, url, { check, withPage });
   await galleryChecks(browser, url, { check, withPage, prototypes });
 
   // Gallery filtering
@@ -281,7 +240,7 @@ async function platformChecks(browser, url, prototypes) {
     await search.pressSequentially("zzzq", { delay: 10 });
     check("gallery: fast typing keeps every character", (await search.inputValue()) === "zzzq");
     await page.waitForTimeout(400);
-    check("gallery: no-match message", await page.getByText("No matches.").isVisible());
+    check("gallery: no-match message", await page.getByText("No prototypes match your search.").isVisible());
     await search.fill("");
     await page.waitForTimeout(400);
     errors.length = 0;
