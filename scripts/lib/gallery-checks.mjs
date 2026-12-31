@@ -45,19 +45,32 @@ export async function galleryChecks(browser, url, { check, withPage, prototypes 
 
   await withPage(browser, { viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" }, async (page) => {
     await page.goto(url, { waitUntil: "networkidle" });
-    const showing = () =>
-      page.locator("main li").evaluateAll((cards) =>
+    // C-37: every card, prototype or project, has one cover: artwork drawn in the page, never a picture of a screen.
+    const covers = () =>
+      page.locator("main li, main article").evaluateAll((cards) =>
         cards.map((card) => {
-          const images = [...card.querySelectorAll("img")].filter((i) => getComputedStyle(i).opacity === "1");
-          return images.length === 1 && images[0].complete && images[0].naturalWidth > 0 ? /-(light|dark)\.webp/.exec(images[0].src)?.[1] : "none";
+          const all = [...card.querySelectorAll("svg[data-cover]")];
+          const box = all[0]?.parentElement.getBoundingClientRect();
+          return {
+            id: all.length === 1 ? all[0].dataset.cover : "none",
+            images: card.querySelectorAll("img").length,
+            ground: all[0] ? getComputedStyle(all[0].querySelector("rect")).fill : "",
+            hidden: all[0]?.getAttribute("aria-hidden") === "true",
+            slice: all[0]?.getAttribute("preserveAspectRatio") === "xMidYMid slice",
+            ratio: box ? box.width / box.height : 0,
+          };
         }),
       );
     const themes = {};
     for (const [name, theme] of [["Light", "light"], ["Dark", "dark"]]) {
       await chooseTheme(page, name);
-      themes[theme] = await showing();
+      themes[theme] = await covers();
     }
-    check("gallery: each theme shows its own thumbnails, at once", Object.entries(themes).every(([theme, all]) => all.length === shown.length && all.every((t) => t === theme)), JSON.stringify(themes));
+    const { light, dark } = themes;
+    const ids = light.map((c) => c.id);
+    check("gallery: every card has a cover of its own, and no picture of a screen", light.length > shown.length && new Set(ids).size === ids.length && !ids.includes("none") && !ids.includes("generic") && light.every((c) => c.images === 0), JSON.stringify(ids));
+    check("gallery: covers are decoration, cropped and never stretched, all one shape", light.every((c) => c.hidden && c.slice && Math.abs(c.ratio - 1.6) < 0.02), JSON.stringify(light.map((c) => c.ratio.toFixed(3))));
+    check("gallery: each theme has its own colours for every cover, and no two covers share a ground", light.every((c, i) => c.ground && c.ground !== dark[i].ground) && new Set(light.map((c) => c.ground)).size === light.length && new Set(dark.map((c) => c.ground)).size === dark.length, JSON.stringify([light.map((c) => c.ground), dark.map((c) => c.ground)]));
   });
 
   await withPage(browser, { viewport: { width: 375, height: 740 }, hasTouch: true }, async (page) => {

@@ -57,6 +57,7 @@ app/
 components/ui/                shadcn components (only the ones in use)
 components/control-panel/     shared ControlPanelLayout, SliderControl, usePersistentState
 components/gallery/           gallery UI; more-projects/ is the hand-written list of work outside Trail, and the page about each
+components/covers/            the cover of every prototype and project: drawn SVG, one per slug (C-37)
 components/nightwire/         Nightwire's theme and components, shared with Nightwire Tuner
 components/prototype-doc/     the HOW_IT_WORKS.md page and its Markdown elements
 components/theme-selector.tsx the theme menu: Light, Dark, Match device
@@ -259,7 +260,17 @@ The in-app reader (`lib/markdown.mjs`) shows headings, paragraphs, nested lists,
 - Days, times, money and typed amounts come from `lib/region.mjs` (C-34): Kuwait time, a 24-hour clock, the day first, dinars with three decimals. Never use the device's time zone, a fixed UTC offset or an `Intl` formatter of your own.
 - Store an instant in UTC, and a calendar day as `YYYY-MM-DD`. Never turn one into the other except through the region.
 
+### Covers
+
+- The gallery shows a **cover** for every prototype and project, never a screenshot (C-37). A cover is original artwork about the idea, drawn as SVG in `components/covers/` and registered by slug in `cover.tsx`. A new prototype gets one in the same change; until then it shows Trail's generic plate, and `check:ui` fails.
+- A cover is drawn on the 640 × 400 plate with only its own six tokens (`--g`, `--p1`, `--p2`, `--ink`, `--x`, `--hi`), which `covers.module.css` derives from one hue and one accent hue for both themes. No hex values, no text, no external images.
+- A cover must never look like the product's interface or like evidence that something works: no fake screens, dashboards, charts of results or numbers. Real screenshots and mock-ups belong on a project's details page, labelled as what they are.
+- Keep the subject inside the middle of the plate: the box crops from the centre (`xMidYMid slice`) and never stretches.
+- Look at a new cover in both themes, beside the others: it must be its own composition and still belong to the set.
+
 ### Thumbnails
+
+- Thumbnails are still captured and served, for public prototypes' link previews and the README; the gallery's cards no longer show them (C-37).
 
 - A new prototype or any visual change means regenerating that prototype's thumbnails (`npm run thumbnails -- <slug>`) in the same change.
 - A global style change means regenerating all of them (`npm run thumbnails`).
@@ -415,4 +426,5 @@ Add these only when a prototype needs them, installed at the repo root:
 - A `<meta>` rendered by a client component must have the server's value while hydrating. With any other, React leaves the server's tag and adds a second one, and the browser may use the wrong one. Change it after mount, and test after a reload, not only after a press.
 - News shown only in a toast goes with the page. Stockroom said "Received" in a toast and emptied the form after Sign out had been pressed; the sign-out failed, and the page came back empty and silent. Keep what only the user can be told with the data that outlives the page, and let the rule that clears that data decide who may see it.
 - Playwright reads nothing from a page while a route is holding its navigation: `locator.count()` waits without a timeout. Watch such a page from outside, by its requests (`page.waitForRequest`).
+- A file that a server component imports from must not also import a client-only API. Shared card class names lived in `prototype-card.tsx` (which uses `useLinkStatus`); the server-rendered project card imported them and the page failed to compile, though lint and `tsc` passed. Put shared constants in a file of their own (`components/gallery/card-styles.ts`).
 - A check that takes the first `[aria-expanded]` on the page breaks when the header gains a menu: Motion Tuner's measured its drawer against the theme button. Look inside `main`, or by the control's name.

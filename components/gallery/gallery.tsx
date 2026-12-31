@@ -12,6 +12,7 @@ import { collectTags, filterPrototypes, type GalleryFilter } from "./filter";
 import { groupPrototypes } from "./groups";
 import { PROJECTS } from "./more-projects/projects";
 import { PrototypeCard } from "./prototype-card";
+import { SectionHeading } from "./section-heading";
 import { TagFilter } from "./tag-filter";
 import { useGalleryFilter } from "./use-gallery-filter";
 
@@ -36,9 +37,6 @@ function withViewTransition(update: () => void) {
       if (!(error instanceof DOMException && (error.name === "AbortError" || error.name === "InvalidStateError"))) throw error;
     });
 }
-
-/** The first section's first cards are in view on most screens. */
-const EAGER = 2;
 
 /**
  * `now` comes from the server, so relative dates match on hydration.
@@ -106,21 +104,16 @@ export function Gallery({ prototypes, now }: { prototypes: GalleryPrototype[]; n
       </div>
 
       {results.length > 0 ? (
-        <div className="flex flex-col gap-12">
-          {groupPrototypes(results).map((group, groupIndex) => (
-            <section key={group.id} aria-labelledby={group.id} className="flex flex-col gap-4">
-              <div className="flex flex-col gap-x-4 gap-y-1.5 sm:flex-row sm:items-baseline">
-                <h2 id={group.id} className="shrink-0 font-display text-2xl leading-none font-[650]">
-                  {group.title}
-                </h2>
-                <p className="text-sm text-pretty text-muted-foreground">{group.description}</p>
-              </div>
+        <div id="prototypes" className="flex scroll-mt-6 flex-col gap-14">
+          {groupPrototypes(results).map((group) => (
+            <section key={group.id} aria-labelledby={group.id} className="flex flex-col gap-5">
+              <SectionHeading id={group.id} title={group.title} description={group.description} runs kind="Runs here" />
               <ul className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:gap-6">
                 {group.prototypes.map((p, index) => {
                   const wide = index === 0 && group.prototypes.length % 2 === 1;
                   return (
                     <li key={p.slug} style={{ viewTransitionName: `card-${p.slug}` }} className={wide ? "md:col-span-2" : undefined}>
-                      <PrototypeCard prototype={p} now={now} wide={wide} eager={groupIndex === 0 && index < EAGER} />
+                      <PrototypeCard prototype={p} now={now} wide={wide} />
                     </li>
                   );
                 })}
@@ -129,7 +122,7 @@ export function Gallery({ prototypes, now }: { prototypes: GalleryPrototype[]; n
           ))}
         </div>
       ) : (
-        <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed px-4 py-14 text-center">
+        <div id="prototypes" className="flex scroll-mt-6 flex-col items-center gap-3 rounded-2xl border border-dashed px-4 py-14 text-center">
           <p className="text-pretty text-muted-foreground">
             {prototypes.length === 0 ? "No prototypes yet." : "No prototypes match your search."}
             {elsewhere.length > 0 && (

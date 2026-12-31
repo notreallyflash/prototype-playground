@@ -1,0 +1,91 @@
+/*
+ * Project covers (C-37). One system: a tinted ground, two tones of the same
+ * hue, an ink line and one accent, each worked out from the cover's own hue.
+ * Paper in the light theme, ink in the dark one, as Field Notes is.
+ * A cover is artwork about a project, never a picture of its interface.
+ */
+.cover {
+  display: block;
+  width: 100%;
+  height: 100%;
+  --hx: var(--h);
+  --g: oklch(0.925 0.04 var(--h));
+  --p1: oklch(0.855 0.07 var(--h));
+  --p2: oklch(0.66 0.125 var(--h));
+  --ink: oklch(0.31 0.07 var(--h));
+  --x: oklch(0.6 0.19 var(--hx));
+  --hi: oklch(0.985 0.012 var(--h));
+}
+
+:global(.dark) .cover {
+  --g: oklch(0.235 0.035 var(--h));
+  --p1: oklch(0.315 0.055 var(--h));
+  --p2: oklch(0.52 0.11 var(--h));
+  --ink: oklch(0.9 0.045 var(--h));
+  --x: oklch(0.8 0.16 var(--hx));
+  --hi: oklch(0.175 0.022 var(--h));
+}
+
+/* Windows High Contrast: the artwork is decoration, so it keeps its colours. */
+@media (forced-colors: active) {
+  .cover {
+    forced-color-adjust: none;
+  }
+}
+
+.generic {
+  --h: 70;
+  --hx: 45;
+}
+.atrium {
+  --h: 50;
+  --hx: 28;
+}
+.stockroom {
+  --h: 88;
+  --hx: 40;
+}
+.nightwire {
+  --h: 275;
+  --hx: 100;
+}
+.nightwireTuner {
+  --h: 338;
+  --hx: 80;
+}
+.motionTuner {
+  --h: 215;
+  --hx: 45;
+}
+.loop {
+  --h: 152;
+  --hx: 118;
+}
+.launchpad {
+  --h: 20;
+  --hx: 265;
+}
+.ecodrop {
+  --h: 128;
+  --hx: 62;
+}
+.pebble {
+  --h: 250;
+  --hx: 82;
+}
+.veridian {
+  --h: 178;
+  --hx: 25;
+}
+
+/* A yellow accent keeps its strength on paper only if it stays light. */
+.nightwire,
+.pebble,
+.nightwireTuner {
+  --x: oklch(0.78 0.16 var(--hx));
+}
+:global(.dark) .nightwire,
+:global(.dark) .pebble,
+:global(.dark) .nightwireTuner {
+  --x: oklch(0.86 0.16 var(--hx));
+}
