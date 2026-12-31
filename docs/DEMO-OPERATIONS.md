@@ -108,7 +108,8 @@ Later on 31 December, on commit `38d6c96`, the one being served:
 - **Stockroom while signing out:** 28 browser checks passed on the build being served, on a second copy of it on a spare port: 16 new ones for a delivery saved while Sign out is pressed, and the 12 for a sign-out that fails. Before that, the other sign-out checks (17) and three neighbouring groups (66) passed on a build of the same code.
 - **The checks that don't build passed again,** with all 339 unit tests and the typecheck.
 - **The gallery's changes** (Pebble's card, Motion Tuner's thumbnail) were checked on their own build, of commit `65bc540`.
-- **Signed out, the server now running** shows the sign-in page, sends `/` there and refuses Stockroom's data. Signing in was not checked: do it in the browser you will present with.
+- **Signed out, the server now running** shows the sign-in page, sends `/` there and refuses Stockroom's data. That much was checked by script. Signing in was not: no script had the password.
+- **Signing in was confirmed by the owner, by hand,** at `http://localhost:3120` on 31 December, with Stockroom saying 10 need attention. No automated check has signed in to this server; the browser checks sign in to their own copies, with passwords of their own.
 - **Not repeated:** the 1,685 browser checks and the walk through the demonstration.
 
 Still true:

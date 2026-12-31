@@ -1,6 +1,6 @@
 # Trail handover
 
-> **A record of 23 December 2026, kept as it was written.** For the 31 December release, read [SUPERVISOR-DEMO-GUIDE.md](SUPERVISOR-DEMO-GUIDE.md) for what to show and say, and [DEMO-OPERATIONS.md](DEMO-OPERATIONS.md) for running, switching and recovering Trail, and what was tested. The hosting work in section 6 still applies. Stockroom's costs, in pounds here, have been in Kuwaiti dinars since that release.
+> **A record of 23 December 2026, kept as it was written.** For the 31 December release, read [SUPERVISOR-DEMO-GUIDE.md](SUPERVISOR-DEMO-GUIDE.md) for what to show and say, and [DEMO-OPERATIONS.md](DEMO-OPERATIONS.md) for running, checking and recovering Trail, and what was tested. The hosting work in section 6 still applies. Stockroom's costs, in pounds here, have been in Kuwaiti dinars since that release.
 
 The state of Trail on **23 December 2026**, on `main` after PR #19 (the final corrections, merged as `da600c7`). The code was last changed and verified at `7ad7a07`, that pull request's code commit (section 2); the commits after it change documents only. This document is for whoever runs, demonstrates or continues Trail. It separates what is **done**, what is **limited**, and what is **future hosting work**. The full requirement register and its evidence are in [ROADMAP.md](../ROADMAP.md); the reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 

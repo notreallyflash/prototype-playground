@@ -13,7 +13,7 @@ Each document has one job. Start with the [README](../README.md) for what Trail 
 | [SCOPE.md](SCOPE.md) | What is in scope, what is proposed, and what is deliberately outside the assignment |
 | [../ROADMAP.md](../ROADMAP.md) | Milestones, the requirements register (R01–R45) with the status of each, and the verification evidence |
 | [SUPERVISOR-DEMO-GUIDE.md](SUPERVISOR-DEMO-GUIDE.md) | The 31 December demonstration: what to show, in what order, and what to say |
-| [DEMO-OPERATIONS.md](DEMO-OPERATIONS.md) | Running, switching and recovering Trail for that demonstration, and what was tested |
+| [DEMO-OPERATIONS.md](DEMO-OPERATIONS.md) | Running, checking and recovering Trail for that demonstration, and what was tested |
 | [HANDOVER.md](HANDOVER.md) | The state on 23 December 2026, kept as a record: what was done, known limitations, and the hosting work that remains |
 | [POST-DEMO-ROADMAP.md](POST-DEMO-ROADMAP.md) | A proposal for what comes after the demonstration. Not approved work |
 

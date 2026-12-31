@@ -6,7 +6,7 @@ Try ideas before they're built for real. Trail is a private gallery of working p
 
 Trail was built to a brief titled "Designers, you need a prototype playground". Its aim is that a new prototype is fast to build, consistent with the others and hard to break, and that it can still be found and shown later. A coding agent builds each prototype as a folder in this repository, following the rules in [CLAUDE.md](CLAUDE.md). Trail finds the folder, adds it to the gallery, and keeps it private unless its owner says otherwise.
 
-**Status.** The work is complete for a local handover: five prototypes, the gallery, the sign-in gate and CI. Trail is **not deployed**, and should not be until the hosting requirements under [Status and limits](#status-and-limits) are met.
+**Status.** The work is complete for a local handover: five prototypes, the gallery, the sign-in gate and a CI workflow. The 31 December release was verified on this computer only: GitHub did not start its CI job (see [Status and limits](#status-and-limits)). Trail is **not deployed**, and should not be until the hosting requirements under [Status and limits](#status-and-limits) are met.
 
 ## How it works
 
@@ -127,7 +127,7 @@ A few things follow from that rule:
 | `npm run number -- <slug>` | Give a new prototype its permanent entry number |
 | `npm run routes` | Regenerate the public routes after changing a `"public"` flag |
 
-CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs `verify`, `check:ui` and all five test suites on every pull request.
+CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) is set up to run `verify`, `check:ui` and all five test suites on every pull request. It ran on the earlier pull requests. On the 31 December release (pull request #38) it did not run: GitHub did not start the job, reporting that recent account payments had failed or the spending limit needed to be increased. That release has no CI result, passed or failed; what was checked for it, locally, is in [docs/DEMO-OPERATIONS.md](docs/DEMO-OPERATIONS.md#what-was-checked-and-what-wasnt).
 
 ## Project structure
 
@@ -179,7 +179,8 @@ CLAUDE.md is written as instructions for the agent, but it is also the most comp
 
 Trail runs locally. The limits below are known and recorded; [docs/HANDOVER.md](docs/HANDOVER.md#5-known-limitations) has the full list.
 
-- **Not hosted.** The gate is tested locally and in CI, not on a host. Before any deployment it needs HTTPS, sign-in limits that work across instances, rate limiting at the edge, and the leak tests repeated on the host (C-15 in [docs/DECISIONS.md](docs/DECISIONS.md)).
+- **Not hosted.** The gate is tested locally, and was in CI on the earlier pull requests, not on a host. Before any deployment it needs HTTPS, sign-in limits that work across instances, rate limiting at the edge, and the leak tests repeated on the host (C-15 in [docs/DECISIONS.md](docs/DECISIONS.md)).
+- **No CI result for the 31 December release.** The workflow is configured, but GitHub blocked the job from starting because of a billing restriction on the account. The release was verified locally and must not be merged until the job has run and passed.
 - **Tested in one browser engine.** The browser checks run in headless Chromium, with phone sizes emulated. There has been no test on a physical phone, in Safari, or with a screen reader.
 - **Public sharing is unfinished.** The public routes work, but Open Graph images and videos for public prototypes are not built, so nothing is public.
 - **A shared password, not accounts.** That was the decision for this version (D-16); the session code is written so that single sign-on can replace it.
