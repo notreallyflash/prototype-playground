@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { InfoIcon } from "lucide-react";
+import { ClipboardCheckIcon, InfoIcon } from "lucide-react";
 import { EntryNumber } from "@/components/brand/entry-number";
 import { GalleryLink, PathSeparator } from "@/components/gallery-link";
+import { hasPlan } from "@/components/review/plans";
 import { HeaderBar } from "@/components/site-header";
 import { getPrototype } from "@/lib/prototypes";
 
@@ -41,6 +42,18 @@ export async function PrototypeHeader({ slug }: { slug: string }) {
             How it works
           </span>
         </Link>
+        {/* Review Mode (C-38), for prototypes with a test plan. Icon alone until there is room for the word. */}
+        {hasPlan(slug) && (
+          <Link
+            href={`/review/${slug}`}
+            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-lg text-sm font-medium transition-colors hover:bg-muted active:bg-muted lg:px-2.5"
+          >
+            <ClipboardCheckIcon className="size-4 shrink-0" aria-hidden />
+            <span className="sr-only lg:not-sr-only">
+              Review<span className="sr-only"> {prototype.title}</span>
+            </span>
+          </Link>
+        )}
       </nav>
     </HeaderBar>
   );

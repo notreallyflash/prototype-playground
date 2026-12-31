@@ -3,6 +3,7 @@
 //
 //   npm run check:ui                 build, then check
 //   npm run check:ui -- --no-build   reuse the existing .next build
+//   npm run check:ui -- --only review   Review Mode's checks alone (the one group that can run by itself)
 //   npm run check:ui -- --port 3110
 //
 // Platform checks run for every prototype; Field Notes identity checks
@@ -27,6 +28,7 @@ import { motionTunerWorkbenchChecks } from "./lib/motion-tuner-checks.mjs";
 import { nightwireChecks } from "./lib/nightwire-checks.mjs";
 import { nightwireDailyChecks } from "./lib/nightwire-daily-checks.mjs";
 import { nightwireTunerChecks } from "./lib/nightwire-tuner-checks.mjs";
+import { reviewChecks } from "./lib/review-checks.mjs";
 import { startGatedServer } from "./lib/server.mjs";
 import { stockroomChecks } from "./lib/stockroom-checks.mjs";
 import { typeThroughTransitions } from "./lib/view-transition-checks.mjs";
@@ -402,7 +404,9 @@ async function motionTunerChecks(browser, url) {
 }
 
 async function main() {
-  const args = parseArgs(process.argv.slice(2), { flags: ["no-build"], options: ["port"] });
+  const args = parseArgs(process.argv.slice(2), { flags: ["no-build"], options: ["port", "only"] });
+  const only = args.options.only?.at(-1);
+  if (only !== undefined && only !== "review") throw new Error("--only takes review");
   if (args.positional.length > 0) throw new Error(`Unexpected argument ${args.positional[0]}`);
   const port = Number(args.options.port?.at(-1) ?? "3110");
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -423,6 +427,8 @@ async function main() {
   const browser = await chromium.launch();
   const version = browser.version();
   try {
+    await reviewChecks(browser, url, { check, withPage, slugs });
+    if (only === "review") return finish(version);
     await platformChecks(browser, url, prototypes);
     await signInChecks(browser, url);
     await identityChecks(browser, url, { check, withPage, slugs });
@@ -440,7 +446,10 @@ async function main() {
   }
   // Stockroom again on a plain-HTTP LAN address, with its own server and browser.
   if (slugs.includes("stockroom")) await lanChecks({ root: ROOT, port: port < 65535 ? port + 1 : port - 1, check });
+  finish(version);
+}
 
+function finish(version) {
   const failed = results.filter((r) => !r.ok).length;
   console.log(
     `\ncheck:ui ${failed === 0 ? "passed" : "FAILED"}: ${results.length - failed}/${results.length} checks, ` +

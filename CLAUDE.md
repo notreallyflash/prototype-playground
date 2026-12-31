@@ -23,7 +23,7 @@ npm run start:lan                the same, reachable from other devices (needs T
 npm run password                 generate the shared password, TRAIL_PASSWORD_HASH and TRAIL_SESSION_SECRET
 npm run check:access             fail if a page or API route lacks its own access check
 npm run test:access              gate tests: units, plus leak tests on real fixture builds (about a minute)
-npm run check:ui                 browser checks on a production build (add -- --no-build to reuse the last build)
+npm run check:ui                 browser checks on a production build (add -- --no-build to reuse the last build, -- --only review for Review Mode alone)
 npm run touch -- <slug>          bump updatedAt for a prototype
 npm run number -- <slug>         give a new prototype its permanent entry number (also --retire <slug>, --rename <old> <new>)
 npm run routes                   write app/p from metadata.json (dev and build run it too)
@@ -51,12 +51,14 @@ app/
 ├── api/auth/                 sign-in and sign-out (open)
 ├── thumbnails/[file]/        serves thumbnails after an access check
 ├── how-it-works/[slug]/      shows a prototype's HOW_IT_WORKS.md, signed in only
+├── review/[slug]/            Review Mode for one prototype, signed in only; kept in the browser (C-38)
 ├── projects/[slug]/          describes one project from More projects, signed in only; it runs nothing (C-36)
 ├── page.tsx                  gallery
 └── layout.tsx                root layout + ThemeProvider
 components/ui/                shadcn components (only the ones in use)
 components/control-panel/     shared ControlPanelLayout, SliderControl, usePersistentState
 components/gallery/           gallery UI; more-projects/ is the hand-written list of work outside Trail, and the page about each
+components/review/            Review Mode: the test plans (plans.ts), the session logic and the screens (C-38)
 components/covers/            the cover of every prototype and project: drawn SVG, one per slug (C-37)
 components/nightwire/         Nightwire's theme and components, shared with Nightwire Tuner
 components/prototype-doc/     the HOW_IT_WORKS.md page and its Markdown elements
@@ -259,6 +261,14 @@ The in-app reader (`lib/markdown.mjs`) shows headings, paragraphs, nested lists,
 
 - Days, times, money and typed amounts come from `lib/region.mjs` (C-34): Kuwait time, a 24-hour clock, the day first, dinars with three decimals. Never use the device's time zone, a fixed UTC offset or an `Intl` formatter of your own.
 - Store an instant in UTC, and a calendar day as `YYYY-MM-DD`. Never turn one into the other except through the region.
+
+### Review Mode
+
+- Every prototype that runs in Trail has a test plan in `components/review/plans.ts`, and a new prototype gets one in the same change: about three scenarios of two or three tasks, each something the prototype really does, with what it should do, taken from its HOW_IT_WORKS.md. Its header then shows the Review link by itself.
+- When a prototype's behaviour changes, change its plan in the same commit. A task's `id` is saved in reviews: keep it only while the task still asks for the same thing, and never reuse one.
+- Reviews live in the browser only (`trail:review:<slug>`). Never send them anywhere, record anything while a prototype is used, or read or write a prototype's own keys from the review page.
+- Never add a score, a rating, a percentage or a pass mark. Findings are a person's observations, not verified defects, and a finished review does not approve anything: keep those sentences on the page.
+- `npm run check:ui -- --only review` runs Review Mode's browser checks alone. Its list of plans (`scripts/lib/review-checks.mjs`) names each slug and its number of tasks: update it with the plan.
 
 ### Covers
 
