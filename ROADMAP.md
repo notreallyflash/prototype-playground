@@ -3,7 +3,7 @@
 The central tracker for Trail: milestones, requirements, priorities, dependencies, acceptance criteria, completed work and deferred items. **Changes need the owner's approval.**
 
 - **Sources:** the original brief ("Designers, you need a prototype playground"), especially its section 5 (Definition of Done), and the decisions in [docs/DECISIONS.md](docs/DECISIONS.md) (`D-` accepted, `C-` proposed, `P-` pending).
-- **Last updated:** 2026-12-23 (M4, Internal Pilot Readiness, added as a proposed milestone with nothing in it started. Before that, `main` = `da600c7`, after PRs #1–#19: an independent read-only audit of `065239a`, and its corrections in PR #19: Stockroom on plain-HTTP LAN addresses, stale statuses, and the D-06 review recorded as partial). Current state in one place: [docs/HANDOVER.md](docs/HANDOVER.md).
+- **Last updated:** 2026-12-31 (the release position on that day added, under [Release position, 31 December 2026](#release-position-31-december-2026); nothing in the milestones or the register below was changed). Before that, 2026-12-23 (M4, Internal Pilot Readiness, added as a proposed milestone with nothing in it started. Before that, `main` = `da600c7`, after PRs #1–#19: an independent read-only audit of `065239a`, and its corrections in PR #19: Stockroom on plain-HTTP LAN addresses, stale statuses, and the D-06 review recorded as partial). The state on 23 December in one place: [docs/HANDOVER.md](docs/HANDOVER.md).
 
 ## Legend
 
@@ -244,6 +244,32 @@ If the gates for step 3 are not met, steps 1, 2 and 5 (without a preview link) a
 | M4.5 Sign-in and one prototype checked on a physical phone | R33 | P0 | Blocked: needs M4.1 deployed |
 | M4.6 Final assessment against the evidence | A | P0 | Not started |
 
+### Release position, 31 December 2026
+
+The milestones above and the register below record the state on 23 December and are left as written. This section records the release prepared since then, on branch `feat/trail-kuwait-localization` (pull request #38). **It is not on `main`.**
+
+**Completed, on the branch**
+- **Five prototypes are in Trail:** Atrium, Stockroom, Nightwire, Nightwire Tuner and Motion Tuner. The gallery sorts them into apps and design tools (C-33).
+- **More projects:** a hand-written list of work outside Trail, each at its real stage: Loop (working prototype), LaunchPad and Pebble (in development), EcoDrop (concept), Veridian (research). They do not run in Trail and are not counted or searched as prototypes.
+- **Kuwait localization (C-34):** Kuwait time, a 24-hour clock, the day first, a week that starts on Sunday, and Kuwaiti dinars with three decimals, from one module (`lib/region.mjs`).
+- **Showcase polish (`65bc540`):** Pebble's card, Motion Tuner's thumbnail and the README's picture.
+- **Stockroom (`38d6c96`):** a delivery saved while Sign out is pressed keeps its confirmation if the sign-out fails. This is the last commit that changes the application.
+- **Documentation:** the demonstration guides, the README and the documents index match the release. The commits after `38d6c96` change documents only.
+- **Mobile at 320px:** an independent review looked at Motion Tuner and Nightwire and recommended no change; the owner reports both passed.
+- **Demonstration:** served on this computer at `http://localhost:3120` from a production build of `38d6c96`. The owner confirmed signing in there, and Stockroom's 10 need attention.
+
+**Outstanding release blockers**
+- **No GitHub check has run on this release.** GitHub did not start the "Checks" job on any commit of pull request #38, because of a billing restriction on the account. The rule that the job must be green on the latest commit before merging (D-15) is **not met**. The evidence for the release is local only: [docs/DEMO-OPERATIONS.md](docs/DEMO-OPERATIONS.md#what-was-checked-and-what-wasnt).
+- **Pull request #38 is open and not merged.** GitHub reports it mergeable, with no conflicts. Its head was `5b92a06` when this section was written; this roadmap update is the one commit after it.
+- **The owner's approval to merge,** once that job has run and passed.
+
+**Not done, and not part of this release**
+- **Deferred by the owner:** Arabic, and the Friday and Saturday weekend convention.
+- **After a sign-out that works,** Stockroom does not say afterwards what became of a delivery that was still being saved. It is counted once and is in the product's history.
+- **Still untested:** physical phones, Safari, Firefox and a screen reader. Everything was checked in Chromium, with phones simulated.
+- **Hosting, and everything in M4,** is as recorded above: proposed, not started, waiting on the approvals listed there. R22 and R07 / R39 remain deferred.
+- **Proposals for afterwards** are in [docs/POST-DEMO-ROADMAP.md](docs/POST-DEMO-ROADMAP.md). None is approved work.
+
 ---
 
 ## Requirements register
@@ -436,6 +462,7 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 | 2026-12-22 | Stockroom (PR #13, `88f53f2`) | Claude, with the owner's approval to merge | CI green on `42f5a86`; fresh checkout of `main` passed (see Verification evidence) |
 | 2026-12-22 | Handover document (PR #14, `e28ff40`); `next dev` no longer writes `AGENTS.md` (PR #15, `82afdc9`); emulated-QA corrections (PR #16, `277bbce`); QA results and D-22 recorded (PRs #17 and #18, `a308786`, `065239a`) | Claude, with the owner's approval to merge | CI green on each PR head; fresh clones of `main` at `277bbce`, `a308786` and `065239a` passed |
 | 2026-12-23 | Final corrections (PR #19): Stockroom on plain-HTTP LAN addresses; documentation corrected | Claude, with the owner's approval to merge (`da600c7`) | CI green on the head `1d8ddc5`; fresh clones at `7ad7a07` and of `main` at `da600c7` passed (see Verification evidence) |
+| 2026-12-31 | The 31 December release prepared on `feat/trail-kuwait-localization` (PR #38, **not merged**): five prototypes, More projects, Kuwait localization (C-34), showcase polish (`65bc540`), Stockroom's sign-out confirmation (`38d6c96`) and the demonstration documents | Claude-assisted; commits by the owner's account, pushed to the branch only | Local only: see Release position. No GitHub check has run |
 
 ## Change log
 
@@ -462,3 +489,4 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 | 2026-12-22 | QA results recorded after PR #16; C-17 accepted as D-22 | Owner approved (PRs #17 and #18) |
 | 2026-12-23 | Corrections after the independent audit: the M3 row "End-to-end workflow demo" no longer cites R24 (R24 is the rules file, Done*); "Security review against D-06" moved from Not started to Partial, with its evidence and what is open; the stale `AGENTS.md` item closed; audit hardening added under "Later / ideas"; verification and completed logs brought up to PR #19 | Owner approved (PR #19, merged as `da600c7`) |
 | 2026-12-23 | M4, Internal Pilot Readiness, added as a proposed milestone: secure hosting, previews per pull request, in-app documentation, a finishing command, real-world validation and a final assessment, estimated at 7–9 working days. Hosting approval, the company account, the rate-limiting decision and deployment credentials are recorded as unresolved. P-02, P-03, R07/R39 and two Later items now point to it. No status of existing work changed | Owner requested; awaiting approval of this pull request |
+| 2026-12-31 | Release position for 31 December added: completed work on the branch, the outstanding blockers (no GitHub check has run; PR #38 unmerged) and what is deferred. One row added to the Completed log. No milestone, requirement or earlier entry changed | Owner approved, 2026-12-31 |
