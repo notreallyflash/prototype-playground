@@ -180,7 +180,7 @@ function readOperations(raw, readInput) {
  */
 function readOutcome(raw) {
   if (!isObject(raw) || !str(raw.message)) return null;
-  if (raw.kind === "already") return { kind: "already", message: str(raw.message), again: readForm(raw.again) };
+  if (raw.kind === "already") return { kind: "already", message: str(raw.message), again: readForm(raw.again), ...(raw.left === true ? { left: true } : {}) };
   const fields = Array.isArray(raw.fields) ? PRODUCT_FIELDS.filter((f) => /** @type {unknown[]} */ (raw.fields).includes(f)) : [];
   return raw.kind === "clash" && fields.length > 0 ? { kind: "clash", message: str(raw.message), fields } : null;
 }

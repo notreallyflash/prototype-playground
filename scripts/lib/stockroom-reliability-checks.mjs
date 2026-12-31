@@ -3795,7 +3795,216 @@ async function tapTwiceChecks(open, other, check) {
     }
 }
 
-export const RELIABILITY_GROUPS = { lostAnswerChecks, unresolvedChecks, refusedChecks, switchingChecks, resetChecks, inputChecks, overlapChecks, signOutChecks, focusChecks, displayChecks, countChecks, unreadableChecks, failedSignOutChecks, refusedEditChecks, pressChecks, sameKindChecks, reviewChecks, categoryPressChecks, tidyNameChecks, missedChecks, tidyEditChecks, movedButtonChecks, lostEntryChecks, recoverChecks, smallerChecks, openCloseChecks, crossedChecks, motionChecks, closeTwiceChecks, lateNewsChecks, keptFocusChecks, tapTwiceChecks };
+/**
+ * Sign out pressed while a delivery is being saved. The page is on its way to the
+ * sign-in page, but still there when the answer comes: what it says must also be
+ * there if the sign-out fails and the page comes back, and gone if it worked.
+ */
+async function leavingChecks(open, other, check) {
+  const say = (text) => `stockroom leaving: ${text}`;
+  const levelOf = async (id) => (await other.product(id)).product.level;
+  const RECORDED = /^Recorded: Received 24 × /;
+  const pageNote = (page) => page.locator("main").getByRole("note").filter({ hasText: RECORDED });
+  const toasts = (page, text) => page.locator("[data-toast]", { hasText: text }).count();
+  /** Presses Sign out and holds its answer: the page is leaving, and still there. Returns what lets it go. */
+  const signOutSlowly = async (page, then) => {
+    let go;
+    const gate = new Promise((r) => (go = r));
+    await page.route("**/api/auth/logout", async (route) => {
+      await gate;
+      await then(route).catch(() => {});
+    });
+    const tried = page.waitForRequest("**/api/auth/logout");
+    await page.locator('form[action="/api/auth/logout"]').evaluate((form) => form.requestSubmit());
+    await tried;
+    return go;
+  };
+  const unreachable = (route) => route.abort("failed");
+  /**
+   * The page has taken an answer once it asks for the products again. Watched from
+   * outside: Playwright reads nothing from a page whose navigation is being held.
+   */
+  const taken = (page) => page.waitForRequest((r) => r.method() === "GET" && r.url().includes(`${API}/products`), { timeout: 10_000 });
+  /** The browser's own error page is shown: open the page again, as from the address bar. */
+  const comeBack = async (page, d, id) => {
+    // The failed navigation can end the wait itself; either way the error page is there a moment later.
+    await page.waitForURL(/^chrome-error:/, { waitUntil: "commit" }).catch(() => {});
+    await page.waitForTimeout(500);
+    await d.visit(id);
+    if (id) await d.loaded();
+    await quiet(page);
+  };
+
+  // A delivery saved late, and a sign-out that then fails, in both ways a page can come back.
+  const failures = {
+    "that can't reach Trail": { answer: unreachable, back: (page, d, id) => comeBack(page, d, id) },
+    "refused with an error page": {
+      answer: (route) => route.fulfill({ status: 503, contentType: "text/html", body: "<h1>Closed</h1>" }),
+      back: async (page, d) => {
+        await page.waitForURL("**/api/auth/logout");
+        await page.goBack();
+        await d.loaded();
+        await quiet(page);
+      },
+    },
+  };
+  for (const [i, [how, { answer, back }]] of Object.entries(failures).entries()) {
+    const id = `p_05${i}`;
+    await open(DESKTOP, async (page, d) => {
+      await d.visit(id);
+      const start = await levelOf(id);
+      const sent = writes(page, `/products/${id}/movements`);
+      const slow = await hold(page, `/products/${id}/movements`, "POST");
+      await d.amount().fill("24");
+      await d.button("Record").click();
+      await slow.started;
+      await settled(page);
+      const early = (await d.sheet.getByText(/Recorded|Received 24 ×/).count()) + (await toasts(page, /Received/));
+      check(say(`a sign-out ${how}: nothing says "recorded" before the answer has come`), early === 0 && (await d.button("Saving…").count()) === 1, `${early} said`);
+      const fail = await signOutSlowly(page, answer);
+      const answered = taken(page);
+      await slow.release();
+      await answered;
+      fail();
+      await back(page, d, id);
+      const level = await levelOf(id);
+      const doubt = await d.sheet.getByText(/not recorded|may have been recorded/i).count();
+      check(say(`a sign-out ${how}: the page that comes back says the delivery was recorded`), (await d.alert(RECORDED).count()) === 1 && doubt === 0 && level === start + 24 && (await d.level()) === start + 24, `${await d.alert(RECORDED).count()} notices, ${doubt} doubts, ${start} → ${level}`);
+      await pause(page);
+      await d.button("Record").click();
+      await quiet(page);
+      check(say(`a sign-out ${how}: Record pressed again sends nothing, and it counts once`), sent.length === 1 && (await levelOf(id)) === start + 24, `${sent.length} sent, ${start} → ${await levelOf(id)}`);
+      await d.choose("Done");
+      const gone = (await d.alert(RECORDED).count()) === 0;
+      await page.reload();
+      await d.loaded();
+      check(say(`a sign-out ${how}: once read, the message is gone for good`), gone && (await d.alert(RECORDED).count()) === 0 && (await pageNote(page).count()) === 0 && (await d.amount().inputValue()) === "");
+    });
+  }
+
+  // The same with the product closed meanwhile: the page says it, and shows where.
+  await open(DESKTOP, async (page, d) => {
+    await d.visit();
+    await d.pick("p_052");
+    await d.loaded();
+    const start = await levelOf("p_052");
+    const slow = await hold(page, "/products/p_052/movements", "POST");
+    await d.amount().fill("24");
+    await d.button("Record").click();
+    await slow.started;
+    await d.close();
+    const fail = await signOutSlowly(page, unreachable);
+    const answered = taken(page);
+    await slow.release();
+    await answered;
+    fail();
+    await comeBack(page, d);
+    check(say("with the product closed, the page that comes back says it was recorded"), (await pageNote(page).count()) === 1 && (await levelOf("p_052")) === start + 24, `${await pageNote(page).count()} notes`);
+    await pageNote(page).getByRole("button", { name: "Show" }).click();
+    await d.loaded();
+    const shown = await d.alert(RECORDED).count();
+    await d.choose("Done");
+    await d.close();
+    check(say("Show opens the product, and Done ends it there too"), shown === 1 && (await pageNote(page).count()) === 0, `${shown} shown, ${await pageNote(page).count()} notes left`);
+  });
+
+  // An entry the server refuses while the page is leaving is never called recorded.
+  await open(DESKTOP, async (page, d) => {
+    await d.visit("p_053");
+    const start = await levelOf("p_053");
+    const sent = writes(page, "/products/p_053/movements");
+    const slow = await hold(page, "/products/p_053/movements", "POST");
+    await d.sheet.getByText("Shipped", { exact: true }).click();
+    await d.amount("Quantity shipped").fill("99999");
+    await d.button("Record").click();
+    await slow.started;
+    const fail = await signOutSlowly(page, unreachable);
+    // A refusal for too little stock loads the product again.
+    const answered = taken(page);
+    await slow.release();
+    await answered;
+    fail();
+    await comeBack(page, d, "p_053");
+    const claims = (await d.sheet.getByText(/Recorded: |Shipped 99,999 ×/).count()) + (await toasts(page, /Shipped|Recorded/)) + (await pageNote(page).count());
+    check(say("a refused entry is not called recorded, and what was typed is kept"), claims === 0 && (await d.amount("Quantity shipped").inputValue()) === "99999" && (await d.note("not recorded yet").count()) === 1 && (await levelOf("p_053")) === start && sent.length === 1, `${claims} claims, ${sent.length} sent, ${start} → ${await levelOf("p_053")}`);
+  });
+
+  // One that never reached Trail stays in doubt, and only the user sends it again.
+  await open(DESKTOP, async (page, d) => {
+    await d.visit("p_054");
+    const start = await levelOf("p_054");
+    const sent = writes(page, "/products/p_054/movements");
+    const slow = await hold(page, "/products/p_054/movements", "POST", { fail: true });
+    await d.amount().fill("24");
+    await d.button("Record").click();
+    await slow.started;
+    const fail = await signOutSlowly(page, unreachable);
+    await slow.release();
+    // Nothing follows a failed send. Taken or not, what the page that comes back says is the same.
+    await new Promise((r) => setTimeout(r, 500));
+    fail();
+    await comeBack(page, d, "p_054");
+    await settled(page);
+    const claims = (await d.alert(RECORDED).count()) + (await toasts(page, /Received/)) + (await d.sheet.getByText(/not recorded:/i).count());
+    check(say("a failed send is neither called recorded nor not recorded, and isn't sent again by itself"), claims === 0 && (await d.alert("No answer came last time").count()) === 1 && sent.length === 1 && (await levelOf("p_054")) === start, `${claims} claims, ${sent.length} sent`);
+    await d.button("Record").click();
+    const told = await d.toast("Received 24");
+    await quiet(page);
+    check(say("pressed again by the user, it goes under the same id and counts once"), told && new Set(sent.map((s) => s.requestId)).size === 1 && (await levelOf("p_054")) === start + 24, `${sent.length} sent, ${start} → ${await levelOf("p_054")}`);
+  });
+
+  // A sign-out that works: the answer came first, and nothing is left for the next person.
+  await open(DESKTOP, async (page, d) => {
+    const cookies = await page.context().cookies();
+    await d.visit("p_055");
+    const start = await levelOf("p_055");
+    const sent = writes(page, "/products/p_055/movements");
+    const slow = await hold(page, "/products/p_055/movements", "POST");
+    await d.amount().fill("24");
+    await d.sheet.getByLabel("Note").fill("SECRET-PO");
+    await d.button("Record").click();
+    await slow.started;
+    const leave = await signOutSlowly(page, (route) => route.continue());
+    const answered = taken(page);
+    await slow.release();
+    await answered;
+    leave();
+    await page.waitForURL(/\/login/);
+    await page.getByLabel("Password").waitFor();
+    const kept = await page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.includes(":draft:")).map((k) => sessionStorage.getItem(k)).join());
+    check(say("signed out after the answer: the sign-in page keeps none of it"), kept === "" && (await levelOf("p_055")) === start + 24, `kept "${kept}"`);
+    await page.context().addCookies(cookies.filter((c) => c.name !== "trail_signed_out"));
+    await d.visit("p_055");
+    await d.loaded();
+    await quiet(page);
+    // Its note is in the history now, where everyone signed in sees it. Only what the form and the page say is one person's.
+    const left = (await d.sheet.getByText(/Recorded: |No answer/).count()) + (await pageNote(page).count()) + ((await d.sheet.getByLabel("Note").inputValue()) === "" ? 0 : 1);
+    check(say("and the next person is told nothing of it, with the level right and nothing sent again"), left === 0 && (await d.amount().inputValue()) === "" && (await d.level()) === start + 24 && sent.length === 1, `${left} left, ${sent.length} sent`);
+  });
+
+  // A sign-out that works before the answer comes: saved once, and never sent again.
+  await open(DESKTOP, async (page, d) => {
+    const cookies = await page.context().cookies();
+    await d.visit("p_056");
+    const start = await levelOf("p_056");
+    const sent = writes(page, "/products/p_056/movements");
+    const slow = await hold(page, "/products/p_056/movements", "POST");
+    await d.amount().fill("24");
+    await d.button("Record").click();
+    await slow.started;
+    await page.locator('form[action="/api/auth/logout"]').evaluate((form) => form.requestSubmit());
+    await page.waitForURL(/\/login/);
+    await slow.release();
+    await page.context().addCookies(cookies.filter((c) => c.name !== "trail_signed_out"));
+    await d.visit("p_056");
+    await d.loaded();
+    await quiet(page);
+    const claims = (await d.sheet.getByText(/Recorded: |not recorded|No answer/i).count()) + (await toasts(page, /recorded|Received/i));
+    check(say("signed out before the answer: saved once, never sent again, and the level shown is right"), claims === 0 && sent.length === 1 && (await levelOf("p_056")) === start + 24 && (await d.level()) === start + 24, `${claims} claims, ${sent.length} sent, ${start} → ${await levelOf("p_056")}`);
+  });
+}
+
+export const RELIABILITY_GROUPS = { lostAnswerChecks, unresolvedChecks, refusedChecks, switchingChecks, resetChecks, inputChecks, overlapChecks, signOutChecks, focusChecks, displayChecks, countChecks, unreadableChecks, failedSignOutChecks, leavingChecks, refusedEditChecks, pressChecks, sameKindChecks, reviewChecks, categoryPressChecks, tidyNameChecks, missedChecks, tidyEditChecks, movedButtonChecks, lostEntryChecks, recoverChecks, smallerChecks, openCloseChecks, crossedChecks, motionChecks, closeTwiceChecks, lateNewsChecks, keptFocusChecks, tapTwiceChecks };
 
 /** @param {{ call: Function, check: Function, withPage: Function }} tools */
 export async function stockroomReliabilityChecks(browser, url, { check, withPage, call }, groups = Object.values(RELIABILITY_GROUPS)) {

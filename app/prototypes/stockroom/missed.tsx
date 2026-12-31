@@ -51,18 +51,29 @@ type MissedNoticesProps = { dataSetId: string; onProduct: (id: string) => void; 
 export function MissedNotices({ dataSetId, onProduct, onAdd, onCategories }: MissedNoticesProps) {
   useDraftChanges();
   const news = draftKeys().flatMap((key) => {
-    if (key === NEW_PRODUCT_KEY) return { key, text: "Not added", missed: peekDraft(key, readProductDraft)?.missed ?? [], show: onAdd };
-    if (key === NEW_CATEGORY_KEY) return { key, text: "Categories not added", missed: peekDraft(key, readNewCategory)?.missed ?? [], show: onCategories };
+    if (key === NEW_PRODUCT_KEY) return { key, text: "Not added", missed: peekDraft(key, readProductDraft)?.missed ?? [], left: null, show: onAdd };
+    if (key === NEW_CATEGORY_KEY) return { key, text: "Categories not added", missed: peekDraft(key, readNewCategory)?.missed ?? [], left: null, show: onCategories };
     const parts = parseKey(key);
     if (parts?.kind !== "record" || parts.dataSetId !== dataSetId) return [];
     const draft = peekDraft(key, readRecordDraft);
-    return { key, text: `Not recorded for ${draft?.name}`, missed: draft?.missed ?? [], show: () => onProduct(parts.id) };
+    // Recorded as the page was being left for the sign-in page: the form says so, and may be closed.
+    const left = draft?.problem?.kind === "already" && draft.problem.left ? draft.problem.message : null;
+    return { key, text: `Not recorded for ${draft?.name}`, missed: draft?.missed ?? [], left, show: () => onProduct(parts.id) };
   });
-  return news
-    .filter(({ missed }) => missed.length > 0)
-    .map(({ key, text, missed, show }) => (
-      <Notice key={key} role="note" message={`${text}: ${labelsOf(missed)}.`}>
-        <NoticeButton onClick={show}>Show</NoticeButton>
-      </Notice>
-    ));
+  return news.flatMap(({ key, text, missed, left, show }) => [
+    ...(missed.length > 0
+      ? [
+          <Notice key={key} role="note" message={`${text}: ${labelsOf(missed)}.`}>
+            <NoticeButton onClick={show}>Show</NoticeButton>
+          </Notice>,
+        ]
+      : []),
+    ...(left
+      ? [
+          <Notice key={`${key}:left`} role="note" message={left}>
+            <NoticeButton onClick={show}>Show</NoticeButton>
+          </Notice>,
+        ]
+      : []),
+  ]);
 }

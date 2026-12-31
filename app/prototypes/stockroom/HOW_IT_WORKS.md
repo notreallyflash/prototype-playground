@@ -51,6 +51,7 @@ The server does the counting, so everyone sees the same figures. Your browser on
 - **Two people edit the same product.** Neither overwrites the other without knowing. You see what changed, and decide.
 - **You ship more than there is.** It is refused, with the number on hand.
 - **You close a form by accident.** What you typed is kept in that browser tab, and is there when you open the form again. Signing out clears it.
+- **You press Sign out while a delivery is still saving.** If the answer comes before the page has gone and the sign-out then fails, the page that comes back says "Recorded" and what the level is. If the sign-out works, nothing is kept for the next person: the delivery is in the product's history.
 - **You press twice.** One press does one thing, so a double click doesn't record two deliveries.
 
 ## Error Handling

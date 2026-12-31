@@ -31,6 +31,10 @@ describe("drafts", () => {
     const already = { kind: "already", message: "Received 7", again: FORM };
     assert.deepEqual(readRecordDraft(roundTrip({ ...empty, problem: already })).problem, already, "what became of an entry is kept");
     assert.equal(readRecordDraft(roundTrip({ ...empty, problem: { kind: "already" } })), null);
+    // Said as the page was being left for the sign-in page: it has to be there if the page comes back.
+    const left = { kind: "already", message: "Recorded: Received 7", again: FORM, left: true };
+    assert.deepEqual(readRecordDraft(roundTrip({ ...empty, problem: left })).problem, left, "and so is that nothing else may have said it");
+    assert.equal("left" in readRecordDraft(roundTrip({ ...empty, problem: { ...already, left: "yes" } })).problem, false);
     const rename = { text: "Garden", name: "Tools", version: 1, editing: true, unsettled: [{ ...OPERATION, input: "Garden" }], sending: "token", problem: null };
     assert.deepEqual(readCategoryDraft(roundTrip(rename)), { ...rename, sending: null });
     assert.equal(readCategoryDraft(roundTrip({ ...rename, editing: false })).editing, false);
