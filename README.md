@@ -116,7 +116,9 @@ A few things follow from that rule:
 | `npm run password` | Generate the password and the two secrets |
 | `npm run finish -- <slug>` | Finish a prototype, new or edited: entry number, `updatedAt`, routes, every check, thumbnails and browser checks, in order. `--check` is a dry run |
 | `npm run verify` | Metadata, route and access checks, lint, typecheck and a production build. Run it before finishing a change outside a prototype |
-| `npm run check:ui` | Browser checks against a production build; add `-- --no-build` to reuse the last one |
+| `npm run check:fast` | While working: static checks, unit and tool tests, a build, and the browser groups the change reaches. A partial run, never release evidence; anything shared or unknown makes it run `check:full` |
+| `npm run check:full` | Everything CI runs, with the whole browser suite. For a release or a shared change |
+| `npm run check:ui` | The whole browser suite against a production build; add `-- --no-build` to reuse the last one. `-- --only <groups>` or `-- --skip-reliability` make a partial run, labelled so. Each group is timed |
 | `npm run test:units` | Each prototype's pure logic |
 | `npm run test:access` | The gate, including leak tests on real builds (about two minutes) |
 | `npm run test:routes` | Public routes, with real builds (about a minute) |

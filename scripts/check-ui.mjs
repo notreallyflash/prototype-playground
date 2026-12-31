@@ -3,7 +3,15 @@
 //
 //   npm run check:ui                 build, then check
 //   npm run check:ui -- --no-build   reuse the existing .next build
-//   npm run check:ui -- --only review   Review Mode's checks alone (the one group that can run by itself)
+//   npm run check:ui -- --only review,stockroom   only these groups: a PARTIAL run, labelled so
+//   npm run check:ui -- --skip-reliability        everything but Stockroom's reliability groups: PARTIAL
+//   npm run check:ui -- --only reliability:signOutChecks   one part of that group
+//
+// With no selection it is the whole suite, the only run that counts as
+// release evidence. Groups run one after another on one server and one
+// browser; each is timed, and the end lists them (scripts/lib/check-groups.mjs).
+// A group that throws is reported and the next one runs, unless the server or
+// browser has stopped answering: then the run stops, and says so.
 //   npm run check:ui -- --port 3110
 //
 // Platform checks run for every prototype; Field Notes identity checks
@@ -17,7 +25,8 @@
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { chromium } from "playwright";
-import { ROOT, discover, failOnDiscoveryErrors, parseArgs } from "./lib/prototypes.mjs";
+import { RELIABILITY, USAGE, parseCheckArgs, planRun, runGroups, summarize } from "./lib/check-groups.mjs";
+import { ROOT, discover, failOnDiscoveryErrors } from "./lib/prototypes.mjs";
 import { galleryChecks } from "./lib/gallery-checks.mjs";
 import { themeChecks } from "./lib/theme-checks.mjs";
 import { galleryLinkChecks } from "./lib/gallery-link-checks.mjs";
@@ -30,7 +39,8 @@ import { nightwireDailyChecks } from "./lib/nightwire-daily-checks.mjs";
 import { nightwireTunerChecks } from "./lib/nightwire-tuner-checks.mjs";
 import { reviewChecks } from "./lib/review-checks.mjs";
 import { startGatedServer } from "./lib/server.mjs";
-import { stockroomChecks } from "./lib/stockroom-checks.mjs";
+import { resetStockroom, stockroomChecks, stockroomReliability } from "./lib/stockroom-checks.mjs";
+import { RELIABILITY_GROUPS } from "./lib/stockroom-reliability-checks.mjs";
 import { typeThroughTransitions } from "./lib/view-transition-checks.mjs";
 
 const MOBILE = { width: 375, height: 740 };
@@ -403,59 +413,91 @@ async function motionTunerChecks(browser, url) {
   });
 }
 
-async function main() {
-  const args = parseArgs(process.argv.slice(2), { flags: ["no-build"], options: ["port", "only"] });
-  const only = args.options.only?.at(-1);
-  if (only !== undefined && only !== "review") throw new Error("--only takes review");
-  if (args.positional.length > 0) throw new Error(`Unexpected argument ${args.positional[0]}`);
-  const port = Number(args.options.port?.at(-1) ?? "3110");
-  if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new Error("--port must be a whole number from 1 to 65535");
-  }
+/** Each group of GROUPS (scripts/lib/check-groups.mjs), by name. The reliability group runs one part at a time. */
+function runners(browser, url, { prototypes, slugs, port }) {
+  const tools = { check, withPage };
+  return {
+    platform: () => platformChecks(browser, url, prototypes),
+    "sign-in": () => signInChecks(browser, url),
+    identity: () => identityChecks(browser, url, { ...tools, slugs }),
+    "gallery-links": () => galleryLinkChecks(browser, url, { ...tools, slugs }),
+    review: () => reviewChecks(browser, url, { ...tools, slugs }),
+    "motion-tuner": () => motionTunerChecks(browser, url),
+    "motion-tuner-workbench": () => motionTunerWorkbenchChecks(browser, url, tools),
+    nightwire: () => nightwireChecks(browser, url, tools),
+    "nightwire-tuner": () => nightwireTunerChecks(browser, url, tools),
+    atrium: () => meetingRoomChecks(browser, url, tools),
+    "nightwire-daily": () => nightwireDailyChecks(browser, url, tools),
+    stockroom: () => stockroomChecks(browser, url, { ...tools, session }, { reliability: false }),
+    [RELIABILITY]: ({ part }) => stockroomReliability(browser, url, { ...tools, session }, [RELIABILITY_GROUPS[part]]),
+    // Stockroom again on a plain-HTTP LAN address, with its own server and browser.
+    lan: () => lanChecks({ root: ROOT, port: port < 65535 ? port + 1 : port - 1, check }),
+  };
+}
 
+async function main() {
+  const reliabilityNames = Object.keys(RELIABILITY_GROUPS);
+  let args;
+  try {
+    args = parseCheckArgs(process.argv.slice(2), reliabilityNames);
+  } catch (error) {
+    console.error(`${error.message}\n${USAGE}`);
+    process.exit(1);
+  }
   const { prototypes, errors } = discover();
   failOnDiscoveryErrors(errors);
   const slugs = prototypes.map((p) => p.slug);
+  const plan = planRun(args, slugs, reliabilityNames);
+  if (plan.partial && process.env.CI) {
+    console.error("A partial browser run is refused in CI: CI runs the whole suite. Remove --only and --skip-reliability.");
+    process.exit(1);
+  }
+  if (plan.partial) console.log(`PARTIAL RUN: ${plan.run.length} of ${plan.run.length + plan.skipped.length} groups. Not release evidence.\nSkipping: ${plan.skipped.map((s) => s.name).join(", ")}\n`);
 
-  if (!args.flags.has("no-build")) {
+  if (!args.noBuild) {
     const build = spawnSync(process.execPath, [nextBin, "build"], { cwd: ROOT, stdio: "inherit" });
     if (build.status !== 0) throw new Error("next build failed");
   }
 
-  const { server, url, cookie } = await startGatedServer({ root: ROOT, port });
+  const started = performance.now();
+  const { server, url, cookie } = await startGatedServer({ root: ROOT, port: args.port });
   session = cookie;
   const browser = await chromium.launch();
   const version = browser.version();
+  const run = runners(browser, url, { prototypes, slugs, port: args.port });
+  let counted = 0;
+  const tools = {
+    begin: (entry) => {
+      counted = results.length;
+      console.log(`\n▸ ${entry.name}`);
+    },
+    tally: () => ({ checks: results.length - counted, failed: results.slice(counted).filter((r) => !r.ok).length }),
+    execute: (entry) => run[entry.group](entry),
+    // After a group threw: Stockroom's data is shared by every later group, so it goes back to the start.
+    cleanup: (entry) => (slugs.includes("stockroom") && entry.group !== "lan" ? resetStockroom(url, session).then((r) => { if (r.status !== 200) throw new Error("reset refused"); }) : undefined),
+    // The server answers and the browser is still there. Nothing else is assumed about them.
+    healthy: async () => browser.isConnected() && server.exitCode === null && (await fetch(`${url}/login`, { redirect: "manual", signal: AbortSignal.timeout(10_000) })).status === 200,
+  };
+  // The LAN group starts its own server and browser, so it runs after these are closed, as it always has.
+  const shared = plan.run.filter((entry) => entry.group !== "lan");
+  const own = plan.run.filter((entry) => entry.group === "lan");
+  let outcome;
   try {
-    await reviewChecks(browser, url, { check, withPage, slugs });
-    if (only === "review") return finish(version);
-    await platformChecks(browser, url, prototypes);
-    await signInChecks(browser, url);
-    await identityChecks(browser, url, { check, withPage, slugs });
-    await galleryLinkChecks(browser, url, { check, withPage, slugs });
-    if (slugs.includes("motion-tuner")) await motionTunerChecks(browser, url);
-    if (slugs.includes("motion-tuner")) await motionTunerWorkbenchChecks(browser, url, { check, withPage });
-    if (slugs.includes("nightwire") && slugs.includes("nightwire-tuner")) await nightwireChecks(browser, url, { check, withPage });
-    if (slugs.includes("nightwire-tuner")) await nightwireTunerChecks(browser, url, { check, withPage });
-    if (slugs.includes("meeting-room")) await meetingRoomChecks(browser, url, { check, withPage });
-    if (slugs.includes("nightwire")) await nightwireDailyChecks(browser, url, { check, withPage });
-    if (slugs.includes("stockroom")) await stockroomChecks(browser, url, { check, withPage, session });
+    outcome = await runGroups(shared, tools);
   } finally {
-    await browser.close();
+    await browser.close().catch(() => {});
     server.kill();
   }
-  // Stockroom again on a plain-HTTP LAN address, with its own server and browser.
-  if (slugs.includes("stockroom")) await lanChecks({ root: ROOT, port: port < 65535 ? port + 1 : port - 1, check });
-  finish(version);
-}
+  if (own.length > 0) {
+    const lan = await runGroups(own, { ...tools, cleanup: undefined, healthy: async () => true });
+    outcome = { results: [...outcome.results, ...lan.results], stopped: outcome.stopped };
+  }
 
-function finish(version) {
-  const failed = results.filter((r) => !r.ok).length;
-  console.log(
-    `\ncheck:ui ${failed === 0 ? "passed" : "FAILED"}: ${results.length - failed}/${results.length} checks, ` +
-      `Chromium ${version}, ${new Date().toISOString()}`,
-  );
-  if (failed > 0) process.exit(1);
+  const summary = summarize({ ...outcome, plan, version, at: new Date().toISOString(), totalMs: performance.now() - started });
+  const failures = results.filter((r) => !r.ok);
+  if (failures.length > 0) console.log(`\nFailed checks:\n${failures.map((r) => `  ${r.name}`).join("\n")}`);
+  console.log(summary.lines.join("\n"));
+  if (!summary.ok) process.exit(1);
 }
 
 main().catch((error) => {

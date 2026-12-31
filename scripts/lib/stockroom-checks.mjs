@@ -150,14 +150,14 @@ export async function addCategoryChecks(page, label, check, name = "Garden") {
   let posted = false;
   const created = page.waitForResponse((r) => isList(r, "POST") && (posted = true), { timeout: 10000 }).then(() => true, () => false);
   const reloaded = page.waitForResponse((r) => posted && isList(r, "GET"), { timeout: 10000 }).then((r) => r.ok(), () => false);
-  await page.getByLabel("Category", { exact: true }).selectOption("__manage");
+  await page.getByRole("combobox", { name: "Category", exact: true }).selectOption("__manage");
   await sheet.getByLabel("New category").fill(name);
   await sheet.getByRole("button", { name: "Add", exact: true }).click();
   check(`stockroom ${label}: W6 add a category`, (await created) && (await toast(page, `Added ${name}`)));
   const fetched = await reloaded;
   await page.keyboard.press("Escape");
   await sheet.waitFor({ state: "hidden" });
-  const option = page.getByLabel("Category", { exact: true }).locator("option", { hasText: name });
+  const option = page.getByRole("combobox", { name: "Category", exact: true }).locator("option", { hasText: name });
   await option.first().waitFor({ state: "attached", timeout: 5000 }).catch(() => {});
   const options = await option.count();
   check(`stockroom ${label}: W6 the new category is in the filter`, fetched && options === 1, `list reloaded after the POST: ${fetched}; "${name}" options: ${options}`);
@@ -165,7 +165,7 @@ export async function addCategoryChecks(page, label, check, name = "Garden") {
 
 /** W1: Review drops any search and category, and lists the most urgent first. Exported so it can be run alone. */
 export async function reviewChecks(page, label, check) {
-  const category = page.getByLabel("Category", { exact: true });
+  const category = page.getByRole("combobox", { name: "Category", exact: true });
   await page.getByRole("searchbox").fill("tape");
   await category.selectOption({ index: 1 });
   await page.waitForURL((u) => u.searchParams.get("q") === "tape" && u.searchParams.has("category"), { timeout: 5000 }).catch(() => {});
@@ -482,7 +482,21 @@ export async function tableChecks(browser, url, { check, withPage }) {
   });
 }
 
-export async function stockroomChecks(browser, url, { check, withPage, session }) {
+/** Puts Stockroom's shared demo data back, as its own reset button does. */
+export const resetStockroom = (url, session) => resetAll(client(url, session));
+
+/** Stockroom's reliability groups, all of them or the ones named, then a reset. The long part of the suite. */
+export async function stockroomReliability(browser, url, { check, withPage, session }, groups) {
+  await stockroomReliabilityChecks(browser, url, { check, withPage, call: client(url, session) }, groups);
+  await resetStockroom(url, session);
+}
+
+/**
+ * Stockroom's basic checks: the API, each workflow at each size and theme,
+ * states, transitions, the table and the overview. Then, unless `reliability`
+ * is false, every reliability group, as one run always did.
+ */
+export async function stockroomChecks(browser, url, { check, withPage, session }, { reliability = true } = {}) {
   const call = client(url, session);
   const reset = async () => {
     await resetAll(call);
@@ -495,6 +509,6 @@ export async function stockroomChecks(browser, url, { check, withPage, session }
   await transitionChecks(browser, url, { check, withPage });
   await tableChecks(browser, url, { check, withPage });
   await overviewChecks(browser, url, { check, withPage });
-  await stockroomReliabilityChecks(browser, url, { check, withPage, call });
+  if (reliability) await stockroomReliabilityChecks(browser, url, { check, withPage, call });
   await reset();
 }

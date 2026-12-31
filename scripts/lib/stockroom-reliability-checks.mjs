@@ -287,7 +287,7 @@ async function lostAnswerChecks(open, other, check) {
     const same = (await other.data()).products.filter((p) => p.sku === "RTY-1");
     check(say("a product is added once, and the retry isn't told its own SKU is taken"), lost.saved === 1 && added && same.length === 1 && same[0].level === 8, JSON.stringify(same.map((p) => p.level)));
 
-    await page.getByLabel("Category", { exact: true }).selectOption("__manage");
+    await page.getByRole("combobox", { name: "Category", exact: true }).selectOption("__manage");
     const lostCategory = await loseAnswers(page, "/categories");
     await d.sheet.getByLabel("New category").fill("Garden");
     await d.button("Add").click();
@@ -669,7 +669,7 @@ async function resetChecks(open, other, check) {
   await open(MOBILE, async (page, d) => {
     const garden = await other.addCategory("Garden");
     await d.visit();
-    await page.getByLabel("Category", { exact: true }).selectOption(garden.id);
+    await page.getByRole("combobox", { name: "Category", exact: true }).selectOption(garden.id);
     await page.getByText("No matches.").waitFor();
     await other.reset();
     await page.reload();
@@ -740,7 +740,7 @@ async function inputChecks(open, other, check) {
     check(say("Cancel discards it"), (await d.sheet.getByLabel("Name").inputValue()) === "");
     await d.close();
 
-    const manage = () => page.getByLabel("Category", { exact: true }).selectOption("__manage");
+    const manage = () => page.getByRole("combobox", { name: "Category", exact: true }).selectOption("__manage");
     await manage();
     await d.button("Rename Cleaning").click();
     await d.sheet.getByLabel("New name for Cleaning").fill("Janitorial");
@@ -868,7 +868,7 @@ async function overlapChecks(open, other, check) {
 
   await open(DESKTOP, async (page, d) => {
     await d.visit();
-    await page.getByLabel("Category", { exact: true }).selectOption("__manage");
+    await page.getByRole("combobox", { name: "Category", exact: true }).selectOption("__manage");
     const [office] = (await other.data()).categories.filter((c) => c.name === "Office");
     await d.button("Rename Office").click();
     await d.sheet.getByLabel("New name for Office").fill("Offices");
@@ -1094,7 +1094,7 @@ async function focusChecks(open, other, check) {
     check(say("saving returns it to Edit"), await d.focusBecomes("Edit"), await d.active());
     await d.close();
 
-    await page.getByLabel("Category", { exact: true }).selectOption("__manage");
+    await page.getByRole("combobox", { name: "Category", exact: true }).selectOption("__manage");
     await d.button("Rename Office").focus();
     await page.keyboard.press("Enter");
     check(say("Rename moves it to the name"), await d.focusBecomes("New name for Office"), await d.active());
@@ -1190,7 +1190,7 @@ async function displayChecks(open, other, check) {
     check(say("an unbroken name wraps clear of Close"), fits);
     await page.goto(`${page.url().split("?")[0]}?category=c_99`);
     const all = await settles(page.getByText(/^\d+ products$/).first().waitFor({ timeout: 5000 }));
-    check(say("a category that doesn't exist shows every product, as its filter says"), all && (await page.getByLabel("Category", { exact: true }).inputValue()) === "");
+    check(say("a category that doesn't exist shows every product, as its filter says"), all && (await page.getByRole("combobox", { name: "Category", exact: true }).inputValue()) === "");
   });
 
   await open(MOBILE, async (page, d) => {
@@ -1435,7 +1435,7 @@ async function unreadableChecks(open, other, check) {
     const same = (await other.data()).products.filter((p) => p.sku === "CUT-1");
     check(say("a new product is added once, under one id"), same.length === 1 && same[0].level === 8 && added.length === 2 && added[0].requestId === added[1].requestId && (await d.sheet.count()) === 0, `${added.length} sent`);
 
-    await page.getByLabel("Category", { exact: true }).selectOption("__manage");
+    await page.getByRole("combobox", { name: "Category", exact: true }).selectOption("__manage");
     const made = writes(page, "/categories");
     await garble(page, "/categories", "a 408");
     await d.sheet.getByLabel("New category").fill("Garden");
@@ -1453,7 +1453,7 @@ async function unreadableChecks(open, other, check) {
     await d.button("Save").click();
     await quiet(page);
     await d.close();
-    await page.getByLabel("Category", { exact: true }).selectOption("__manage");
+    await page.getByRole("combobox", { name: "Category", exact: true }).selectOption("__manage");
     const claims = await d.sheet.getByText("It may have been saved").count();
     await d.button("Save").click();
     await quiet(page);
@@ -1611,7 +1611,7 @@ async function refusedEditChecks(open, other, check) {
     const name = async () => (await other.category(safety)).name;
     const sent = writes(page, `/categories/${safety}`, "PATCH");
     await d.visit();
-    await page.getByLabel("Category", { exact: true }).selectOption("__manage");
+    await page.getByRole("combobox", { name: "Category", exact: true }).selectOption("__manage");
     await loseAnswers(page, `/categories/${safety}`, { method: "PATCH", arrive: false });
     await d.button("Rename Safety").click();
     await d.sheet.getByLabel("New name for Safety").fill("Tools");

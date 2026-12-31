@@ -23,7 +23,10 @@ npm run start:lan                the same, reachable from other devices (needs T
 npm run password                 generate the shared password, TRAIL_PASSWORD_HASH and TRAIL_SESSION_SECRET
 npm run check:access             fail if a page or API route lacks its own access check
 npm run test:access              gate tests: units, plus leak tests on real fixture builds (about a minute)
-npm run check:ui                 browser checks on a production build (add -- --no-build to reuse the last build, -- --only review for Review Mode alone)
+npm run check:fast               while working: static checks, unit and tool tests, a build, and the browser groups the change reaches. PARTIAL, never evidence
+npm run check:full               before a release or after a shared change: everything CI runs, with the whole browser suite
+npm run check:ui                 the whole browser suite on a production build (add -- --no-build to reuse the last build)
+npm run check:ui -- --only <groups>   only those groups, or -- --skip-reliability: a PARTIAL run, labelled so
 npm run touch -- <slug>          bump updatedAt for a prototype
 npm run number -- <slug>         give a new prototype its permanent entry number (also --retire <slug>, --rename <old> <new>)
 npm run routes                   write app/p from metadata.json (dev and build run it too)
@@ -31,7 +34,7 @@ npm run check:routes             fail if app/p is out of date
 npm run test:routes              public route tests, with real builds of fixtures (about 30 s)
 npm run check:metadata           validate every metadata.json + updatedAt bump check (add -- --base origin/main for the whole branch)
 npm run test:metadata            tests for check:metadata, in throwaway git repos
-npm run test:tools               tests for the finish command and the HOW_IT_WORKS.md reader
+npm run test:tools               tests for the finish command, the HOW_IT_WORKS.md reader and the browser checks' selection and summary
 npm run test:units               every prototype's *.test.mjs (node --test); CI also runs it on Node 20.11
 npm run thumbnails -- <slug>     capture light/dark thumbnails (also: several slugs, --only a,b, --missing, --no-build, --port)
 ```
@@ -268,7 +271,7 @@ The in-app reader (`lib/markdown.mjs`) shows headings, paragraphs, nested lists,
 - When a prototype's behaviour changes, change its plan in the same commit. A task's `id` is saved in reviews: keep it only while the task still asks for the same thing, and never reuse one.
 - Reviews live in the browser only (`trail:review:<slug>`). Never send them anywhere, record anything while a prototype is used, or read or write a prototype's own keys from the review page.
 - Never add a score, a rating, a percentage or a pass mark. Findings are a person's observations, not verified defects, and a finished review does not approve anything: keep those sentences on the page.
-- `npm run check:ui -- --only review` runs Review Mode's browser checks alone. Its list of plans (`scripts/lib/review-checks.mjs`) names each slug and its number of tasks: update it with the plan.
+- `npm run check:ui -- --only review` runs Review Mode's browser checks alone (a partial run). Its list of plans (`scripts/lib/review-checks.mjs`) names each slug and its number of tasks: update it with the plan.
 
 ### Covers
 
@@ -324,6 +327,15 @@ The in-app reader (`lib/markdown.mjs`) shows headings, paragraphs, nested lists,
 - Record significant implementation decisions in `docs/DECISIONS.md`. `ROADMAP.md` is the central tracker; propose changes to it, but don't make them without the owner's approval.
 - When something goes wrong and gets fixed, add the lesson to this file under "Lessons". This file should grow over time.
 - Scope: follow [docs/SCOPE.md](docs/SCOPE.md). Anything under `docs/future/` is research, not a requirement (D-18).
+
+### Two levels of checking
+
+- **`npm run check:fast`** is for the loop while you work. It reads which files changed (since the last commit, or `-- --base origin/main`), always runs the static checks, the unit and tool tests, a production build, and the browser groups `platform`, `sign-in` and `stockroom` (Stockroom's basic checks), and adds the groups the change reaches (`scripts/lib/fast-selection.mjs`). It leaves out Stockroom's reliability groups, the LAN checks and the fixture-build tests, and says so. A changed file it doesn't know, or anything shared (`lib/`, `scripts/`, `components/ui/`, styles, access, packages, Stockroom's API), makes it run `check:full` instead.
+- **`npm run check:full`** is everything CI runs, in CI's order, with the whole browser suite. It is required before a release, after any shared change, and whenever `check:fast` would have been partial for something risky. `npm run finish` always runs the whole browser suite too.
+- **A partial run is never evidence.** Only a run whose last line starts `check:ui passed:` covers the suite; a partial one starts `check:ui PARTIAL` and lists what it skipped. Never quote a partial line in `ROADMAP.md`, a PR or a report as if it were whole, and say "focused" or "full" whenever you report a check.
+- **CI is always full.** The workflow runs `check:ui -- --no-build` with no selection. `check:fast`, `--only` and `--skip-reliability` are refused when `CI` is set; never add them to the workflow.
+- A new browser group is added to `GROUPS` in `scripts/lib/check-groups.mjs` and to `runners` in `scripts/check-ui.mjs`, in the suite's order. Never remove a group, a check or a wait to make a run shorter. A new shared area gets a rule in `fast-selection.mjs` only when its reach is known; otherwise leave it to mean "full".
+- Groups run one after another on one server and one browser. Don't run them in parallel: Stockroom's data is shared by every page.
 
 ### Authorship
 
@@ -437,4 +449,6 @@ Add these only when a prototype needs them, installed at the repo root:
 - News shown only in a toast goes with the page. Stockroom said "Received" in a toast and emptied the form after Sign out had been pressed; the sign-out failed, and the page came back empty and silent. Keep what only the user can be told with the data that outlives the page, and let the rule that clears that data decide who may see it.
 - Playwright reads nothing from a page while a route is holding its navigation: `locator.count()` waits without a timeout. Watch such a page from outside, by its requests (`page.waitForRequest`).
 - A file that a server component imports from must not also import a client-only API. Shared card class names lived in `prototype-card.tsx` (which uses `useLinkStatus`); the server-rendered project card imported them and the page failed to compile, though lint and `tsc` passed. Put shared constants in a file of their own (`components/gallery/card-styles.ts`).
+- A check runner that stops at the first thrown error hides every group after it, and one that carries on regardless turns a dead server into a hundred false failures. Catch per group, then ask whether the server and browser still answer before going on (`runGroups`).
+- A summary line that looks the same for a partial run and a whole one will be quoted as evidence sooner or later. Give the partial one a different first word.
 - A check that takes the first `[aria-expanded]` on the page breaks when the header gains a menu: Motion Tuner's measured its drawer against the theme button. Look inside `main`, or by the control's name.
