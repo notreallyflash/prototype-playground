@@ -4,14 +4,15 @@ How to keep Trail running for the supervisor demonstration on Thursday 31 Decemb
 
 | | |
 |---|---|
-| **Open** | `http://localhost:3100` (not `127.0.0.1`, and not port 3000) |
-| **Runs from** | `C:\Users\HP\Projects\Trail\worktrees\kuwait-localization-lead` |
-| **Version** | The 31 December release: branch `feat/trail-kuwait-localization`, build ID `dLnvqzic5IyEOVPpjSdK2` (in `.next\BUILD_ID`) |
+| **Open** | `http://localhost:3120` (not `127.0.0.1`, and not port 3000) |
+| **Runs from** | `C:\Users\HP\Projects\Trail\worktrees\stockroom-signout-feedback` |
+| **Version** | The 31 December release: commit `38d6c96` of branch `feat/trail-kuwait-localization`, build ID `2NG9X4-yO-hgE63_5jt5V` (in `.next\BUILD_ID`) |
 | **Settings** | `C:\Users\HP\Projects\Trail\main\.env.local`, for the password hash and session secret only |
-| **Address Trail accepts changes from** | `http://localhost:3100`, set when it is started. The settings file still names port 3000, so it must be set again at every start |
+| **Window** | A PowerShell window titled "Trail demo - port 3120". Closing it stops Trail |
+| **Address Trail accepts changes from** | `TRAIL_ORIGIN`, which must be exactly `http://localhost:3120`. It is set when Trail is started. The settings file still names port 3000, so it must be set again at every start |
 | **Start command** | See [Start Trail after a restart](#start-trail-after-a-restart). Plain `npm start` is wrong here: it uses port 3000 |
 
-The release has not been merged, so `Trail\main` still holds the earlier version. Nothing is started there, and nothing listens on port 3000.
+The release has not been merged, so `Trail\main` still holds the earlier version. Nothing is started there, and nothing listens on port 3000 or 3100. Earlier on 31 December the demonstration ran on port 3100 from another folder; that server has stopped and is not to be started again. Only one Trail runs.
 
 All commands below are for PowerShell.
 
@@ -20,7 +21,7 @@ All commands below are for PowerShell.
 1. **Plug the computer in and stop it sleeping.** On 29 December, Windows was set to sleep and turn the screen off after 3 minutes idle, even when plugged in, and to sleep when the lid closes. In Settings > System > Power & battery, set the screen and sleep times to **Never** while plugged in. Keep the lid open. Put the settings back afterwards.
 2. **Pause Windows updates** until after the presentation (Settings > Windows Update). No restart was waiting on 29 December, but Windows can restart overnight, outside its active hours of 07:00 to 01:00.
 3. **Check that Trail is running** (next section). Don't start it again if it is.
-4. **Open `http://localhost:3100` and sign in** in the browser you will present with. Every page but the sign-in page needs it. A sign-in lasts seven days, and survives a server restart.
+4. **Open `http://localhost:3120` and sign in** in the browser you will present with. Every page but the sign-in page needs it. A sign-in lasts seven days, and survives a server restart.
 5. **Reset the demo data** (see "Demo data").
 
 ## Is Trail already running?
@@ -28,20 +29,20 @@ All commands below are for PowerShell.
 Run this before starting Trail. It changes nothing:
 
 ```powershell
-$c = Get-NetTCPConnection -LocalPort 3100 -State Listen -ErrorAction SilentlyContinue
-if ($c) { Get-CimInstance Win32_Process -Filter "ProcessId=$($c.OwningProcess)" | Format-List ProcessId, CreationDate, CommandLine } else { "Port 3100 is free: Trail is not running" }
+$c = Get-NetTCPConnection -LocalPort 3120 -State Listen -ErrorAction SilentlyContinue
+if ($c) { Get-CimInstance Win32_Process -Filter "ProcessId=$($c.OwningProcess)" | Format-List ProcessId, CreationDate, CommandLine } else { "Port 3120 is free: Trail is not running" }
 ```
 
-- **The command line contains `next start` and `-p 3100`:** Trail is running. Just open the address.
-- **"Port 3100 is free":** start Trail.
+- **The command line contains `next start` and `-p 3120`:** Trail is running. Just open the address.
+- **"Port 3120 is free":** start Trail.
 - **Anything else:** another program has the port. Find out what it is before closing it.
 
-The server may be running in the background with **no window**, so a missing window doesn't mean it has stopped. Its process ID changes at every start.
+The server was started in its own window, titled "Trail demo - port 3120". If it is ever started another way it may have **no window**, so go by this check, not by the window. Its process ID changes at every start.
 
 To check that it answers, this should print `200`:
 
 ```powershell
-(Invoke-WebRequest http://localhost:3100/login -UseBasicParsing).StatusCode
+(Invoke-WebRequest http://localhost:3120/login -UseBasicParsing).StatusCode
 ```
 
 ## Start Trail after a restart
@@ -49,19 +50,19 @@ To check that it answers, this should print `200`:
 Trail does not start with Windows. Once the check above says the port is free:
 
 ```powershell
-cd C:\Users\HP\Projects\Trail\worktrees\kuwait-localization-lead
-$env:TRAIL_ORIGIN = "http://localhost:3100"
-node --env-file=C:\Users\HP\Projects\Trail\main\.env.local .\node_modules\next\dist\bin\next start -H 127.0.0.1 -p 3100
+cd C:\Users\HP\Projects\Trail\worktrees\stockroom-signout-feedback
+$env:TRAIL_ORIGIN = "http://localhost:3120"
+node --env-file=C:\Users\HP\Projects\Trail\main\.env.local .\node_modules\next\dist\bin\next start -H 127.0.0.1 -p 3120
 ```
 
 Wait for `Ready`, a few seconds. Leave that window open: closing it stops Trail. No build is needed.
 
 - **The second line matters.** A value set in the window wins over the one in the settings file. Without it, Trail takes port 3000's address from the file: pages open, but signing in and every Stockroom change are refused.
-- The command was rehearsed on 31 December on a spare port, with the same build and settings file: the sign-in page answered, and changes were accepted from the address given and refused from port 3000's.
+- The server now running was started with these three lines on 31 December. The sign-in page answered, and changes were accepted from `http://localhost:3120` and refused from `127.0.0.1:3120` and from ports 3000 and 3100.
 
 ### "EADDRINUSE: address already in use"
 
-Something is already using port 3100, almost always Trail itself. The second copy stops and the first keeps running. Open `http://localhost:3100`; if it works, there is nothing to fix. Don't use another port without also changing `$env:TRAIL_ORIGIN` to match it: sign-in accepts only the address given at the start.
+Something is already using port 3120, almost always Trail itself. The second copy stops and the first keeps running. Open `http://localhost:3120`; if it works, there is nothing to fix. Don't use another port without also changing `$env:TRAIL_ORIGIN` to match it: sign-in accepts only the address given at the start.
 
 ## Demo data
 
@@ -74,9 +75,9 @@ Something is already using port 3100, almost always Trail itself. The second cop
 | Motion Tuner | This browser | Kept | **Reset**. Also clears the compared curve. Saved curves stay: remove them one by one |
 
 - **Stockroom's dates start from the day of its last reset or restart.** Reset it on the morning of the presentation so its recent activity is current. It should then say **10 need attention**.
-- Stockroom's reset is a change, so it works only at `http://localhost:3100`, signed in.
+- Stockroom's reset is a change, so it works only at `http://localhost:3120`, signed in.
 - Atrium's reset removes only bookings made in this browser and restores ones cancelled there. It doesn't touch the live Atrium.
-- What a browser keeps belongs to the address. Anything rehearsed at another address or port isn't there at `http://localhost:3100`, and the other way round.
+- What a browser keeps belongs to the address. Anything rehearsed at another address or port isn't there at `http://localhost:3120`, and the other way round.
 - Don't clear the browser's site data to reset: it also signs you out.
 
 ## Don't change before the presentation
@@ -84,7 +85,7 @@ Something is already using port 3100, almost always Trail itself. The second cop
 This applies while the server is running.
 
 - **`Trail\main\.env.local`:** don't edit, move, replace or share it. It holds the password hash and session secret. Don't run `npm run password`.
-- **The worktree `kuwait-localization-lead`:** don't switch branch, pull, or delete `.next` or `node_modules`. Editing a document is safe; the server reads only the build.
+- **The worktree `stockroom-signout-feedback`:** don't switch branch, pull, or delete `.next` or `node_modules`. Editing a document is safe; the server reads only the build.
 - **The build:** don't run `npm run build`, `npm run verify`, `npm run typecheck`, `npm run finish`, `npm run thumbnails` or `npm run check:ui` there. They can replace the files the running server is using. `npm run check:ui -- --no-build` and the checks that don't build (`check:metadata`, `check:routes`, `check:access`, `lint`, `test:units`) leave them alone.
 - **Dependencies:** don't run `npm install`, `npm ci` or `npm update` there.
 - **Node.js and the browser:** don't update them.
@@ -96,15 +97,27 @@ On 30 December, on the release's own production builds (branch `feat/trail-kuwai
 - **Every group of browser checks passed, 1,685 checks in all, but one group at a time and not in one run**, to spare this computer's memory. Seven failed at first because of a mistake in a new check, not in the page: it took words meant for screen readers for cut-off text. They passed once the check was corrected.
 - **The unit, metadata, public route and access tests passed** as well.
 
-On 31 December, on commit `3d3b684`, the one being served:
+On the morning of 31 December, on commit `3d3b684`, served then:
 
 - **The checks that don't build passed:** metadata against `main`, public routes, access (20 server entry points), lint, and all 339 unit tests.
 - **A walk through the demonstration passed,** on a second copy of the same build on a spare port: the gallery, More projects, search, the three themes, the way into and out of all five prototypes at 1280 and 375px, and each prototype's steps from the guide. No page reported an error.
 - **Not repeated that day:** the 1,685 browser checks, the typecheck and the build, because they would have written over the build in use.
 
+Later on 31 December, on commit `38d6c96`, the one being served:
+
+- **Stockroom while signing out:** 28 browser checks passed on the build being served, on a second copy of it on a spare port: 16 new ones for a delivery saved while Sign out is pressed, and the 12 for a sign-out that fails. Before that, the other sign-out checks (17) and three neighbouring groups (66) passed on a build of the same code.
+- **The checks that don't build passed again,** with all 339 unit tests and the typecheck.
+- **The gallery's changes** (Pebble's card, Motion Tuner's thumbnail) were checked on their own build, of commit `65bc540`.
+- **Signed out, the server now running** shows the sign-in page, sends `/` there and refuses Stockroom's data. Signing in was not checked: do it in the browser you will present with.
+- **Not repeated:** the 1,685 browser checks and the walk through the demonstration.
+
 Still true:
 
-- **Known and intermittent:** if signing out of Stockroom fails while a delivery is still being saved, the page can come back without saying that it was recorded. The delivery is counted once and the level is right. It didn't happen in the last run, but nothing was changed to fix it. The version before this release does the same. To avoid it, wait for the "Received" message before signing out, reloading or leaving.
+- **Signing out of Stockroom while a delivery is being saved** no longer loses its confirmation. This was the known gap of earlier builds, fixed in `38d6c96`:
+  - If the answer comes before the page has gone and the sign-out then fails, the page that comes back says "Recorded: Received …" with the level, in the product's form, or on the page if the product is closed, until **Done** is pressed. Pressing Record meanwhile sends nothing.
+  - If the page has gone before the answer, it comes back saying that no answer came and that the delivery may have been recorded. Pressing Record checks, and it is never counted twice.
+  - **What remains:** if the sign-out works, the person who pressed it is not told afterwards. Everyone shares one password, so Trail can't tell who signs in next and keeps nothing for them. The delivery is counted once and is in the product's history.
+  - It is still simplest to wait for the "Received" message before signing out, reloading or leaving.
 - **On GitHub, no check has run.** The job on the release's pull request (#38) was not started: GitHub reports that recent account payments have failed or the spending limit needs to be increased. It shows as failed after four seconds, with no steps. Everything above is local evidence. The release is not to be merged until that job has run and passed.
 - **Not tested:** Firefox, Safari, a screen reader and physical phones. Everything was checked in Chromium, with phones simulated.
 
@@ -112,9 +125,9 @@ Still true:
 
 Work down the list and stop when it works.
 
-1. **Reload the page.** Check that the address is exactly `http://localhost:3100`.
+1. **Reload the page.** Check that the address is exactly `http://localhost:3120`.
 2. **Run the check above.** If the port is free, start Trail.
-3. **If Trail is listed but doesn't answer,** stop that process and start it again. This resets Stockroom. Use the ID from the check, and only if its command line contains `next start` and `-p 3100`:
+3. **If Trail is listed but doesn't answer,** stop that process and start it again. This resets Stockroom. Use the ID from the check, and only if its command line contains `next start` and `-p 3120`:
 
    ```powershell
    Stop-Process -Id <ProcessId>
@@ -125,9 +138,9 @@ Work down the list and stop when it works.
 | What you see | Cause | What to do |
 |---|---|---|
 | "This site can't be reached" | The server isn't running, or the address has port 3000 | Check the address, then start Trail |
-| Sign-in or a Stockroom change is refused | Wrong address, such as `127.0.0.1`, or Trail was started without `$env:TRAIL_ORIGIN` | Open `http://localhost:3100`. If it is still refused, stop Trail and start it with all three lines |
+| Sign-in or a Stockroom change is refused | Wrong address, such as `127.0.0.1`, or Trail was started without `$env:TRAIL_ORIGIN` | Open `http://localhost:3120`. If it is still refused, stop Trail and start it with all three lines |
 | "Trail is not configured, so it is closed." | The settings weren't loaded | Check the path after `--env-file=` and that the file is there. Don't recreate it |
-| "Could not find a production build" | Wrong folder, or `.next` is missing | Check you are in `worktrees\kuwait-localization-lead`. Only if `.next` is really gone, and Trail is stopped: `npm run build` there (allow two minutes), then start Trail |
+| "Could not find a production build" | Wrong folder, or `.next` is missing | Check you are in `worktrees\stockroom-signout-feedback`. Only if `.next` is really gone, and Trail is stopped: `npm run build` there (allow two minutes), then start Trail |
 | Pages load without styling, or show errors after a rebuild | The build changed under the running server | Stop Trail and start it again |
 
 **Last resort:** if it can't be recovered within a couple of minutes, present from the pictures in `thumbnails\` and `docs\readme\`, which open without the server.

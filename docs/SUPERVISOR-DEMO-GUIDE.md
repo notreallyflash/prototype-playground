@@ -1,8 +1,8 @@
 # Supervisor demonstration guide
 
-**For Thursday 31 December 2026,** and the release of that day (branch `feat/trail-kuwait-localization`). The main steps below were rehearsed in Chromium at 1280 × 800, dark theme, with the browser's clock set to Thursday 10:10 Kuwait time. That was before the release moved to dinars and Kuwait's day throughout. On 31 December every sequence below was walked through again on the build being served, and the steps and figures are as written here.
+**For Thursday 31 December 2026,** and the release of that day (branch `feat/trail-kuwait-localization`). The main steps below were rehearsed in Chromium at 1280 × 800, dark theme, with the browser's clock set to Thursday 10:10 Kuwait time. That was before the release moved to dinars and Kuwait's day throughout. On the morning of 31 December every sequence below was walked through again on that day's build (`3d3b684`), and the steps and figures are as written here. The build now served (`38d6c96`) adds Pebble's updated card, a new Motion Tuner thumbnail and a Stockroom fix for signing out while saving. None of them changes a step.
 
-**Trail is at `http://localhost:3100`,** served from the release's own folder (`worktrees\kuwait-localization-lead`), not from `Trail\main` and not on port 3000.
+**Trail is at `http://localhost:3120`,** served from the folder `worktrees\stockroom-signout-feedback`, in a window titled "Trail demo - port 3120". Not from `Trail\main`, and not on port 3000 or 3100.
 
 **This guide covers what to show and say.** Starting, checking and recovering Trail is in [DEMO-OPERATIONS.md](DEMO-OPERATIONS.md), beside this file. Keep it open on the day.
 
@@ -15,12 +15,12 @@ Allow ten minutes, on the computer and browser you will present with. Do the pow
 1. **Check whether Trail is already running** before starting anything. The server can run in the background with no window, so not seeing one doesn't mean it has stopped. In PowerShell, this changes nothing:
 
    ```powershell
-   Get-NetTCPConnection -LocalPort 3100 -State Listen -ErrorAction SilentlyContinue
+   Get-NetTCPConnection -LocalPort 3120 -State Listen -ErrorAction SilentlyContinue
    ```
 
-   - **It prints a line:** port 3100 is in use, almost always by Trail. Don't start another server; go to step 2.
+   - **It prints a line:** port 3120 is in use, almost always by Trail. Don't start another server; go to step 2.
    - **It prints nothing:** Trail isn't running. Start it with the three lines in `DEMO-OPERATIONS.md`, not with `npm start`, which uses port 3000.
-2. **Open `http://localhost:3100` exactly.** Not `127.0.0.1` and not port 3000: Trail accepts changes only from the address it was started with, so signing in and Stockroom would be refused. Sign in before the supervisor joins: every page but the sign-in page needs it.
+2. **Open `http://localhost:3120` exactly.** Not `127.0.0.1` and not port 3000: Trail accepts changes only from the address it was started with, so signing in and Stockroom would be refused. Sign in before the supervisor joins: every page but the sign-in page needs it.
 3. **Start clean:** reset each prototype on the morning itself, as the table under "Demo data" in `DEMO-OPERATIONS.md` says. Stockroom should then say **10 need attention**.
 4. **Set the theme to Dark** in the menu at the top right, browser zoom to 100% and the window to at least 1280px wide.
 5. **Check that reduced motion is off** in Windows (Settings > Accessibility > Visual effects > Animation effects on). Otherwise Motion Tuner's cards change instantly, by design.
@@ -88,7 +88,7 @@ If someone asks why Stockroom is first: it was updated last.
 
 **If asked about reliability:** if the connection drops while recording, retrying counts the delivery once, not twice.
 
-**Avoid** signing out, reloading or leaving the page before that message appears. There is one known gap: if signing out fails while a delivery is still being saved, the page can come back without saying that it was recorded. The stock is still right. Trust the level and the history, and don't enter the delivery again.
+**Wait for that message** before signing out, reloading or leaving the page. If Sign out is pressed while a delivery is still being saved and the sign-out fails, the page that comes back now says "Recorded: Received …" until **Done** is pressed, or that no answer came and Record will check. Either way it is counted once. Only after a sign-out that works is nothing said: Trail keeps nothing for whoever signs in next, and the delivery is in the product's history.
 
 ## 3. Nightwire
 
@@ -170,11 +170,13 @@ Say "connected" only for what is: the prototypes share a home, a standard and a 
 
 | What you see | What to do |
 |---|---|
-| Stockroom refuses a change | Check the address is `http://localhost:3100`, then sign in there |
+| Stockroom refuses a change | Check the address is `http://localhost:3120`, then sign in there |
 | "Booking has finished for today" | Press **Go to Sun 3 January** and book there |
 | Nightwire has odd colours or shapes | Nightwire Tuner, then **Reset** |
 | Stockroom's numbers don't match this guide | **Reset demo data**, then **Reset** |
-| Stockroom doesn't say whether a delivery was recorded | Look at the product's level and history. If the delivery is there, go on; don't enter it again |
+| Stockroom says "Recorded: Received …" when the page comes back | It was saved while you were signing out. Press **Done** |
+| Stockroom says no answer came | Press **Record** once: it checks, and never counts the delivery twice |
+| You signed out and back in, and nothing says whether a delivery was recorded | Look at the product's level and history. If the delivery is there, go on; don't enter it again |
 | Nightwire's list is empty | The samples were cleared. Type two or three tasks and carry on |
 | Motion Tuner's card jumps instead of moving | Reduced motion is on in Windows. **Play** still animates |
-| The page doesn't load | Reload, and check the address. Then follow `DEMO-OPERATIONS.md`. A missing window doesn't mean the server has stopped, so check port 3100 before starting another. A restart resets Stockroom |
+| The page doesn't load | Reload, and check the address. Then follow `DEMO-OPERATIONS.md`. A missing window doesn't mean the server has stopped, so check port 3120 before starting another. A restart resets Stockroom |
