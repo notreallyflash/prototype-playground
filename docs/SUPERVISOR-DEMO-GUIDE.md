@@ -1,6 +1,8 @@
 # Supervisor demonstration guide
 
-**For Thursday 31 December 2026,** and the release of that day (branch `feat/trail-kuwait-localization`). The main steps below were rehearsed in Chromium at 1280 × 800, dark theme, with the browser's clock set to Thursday 10:10 Kuwait time. That was before the release moved to dinars and Kuwait's day throughout, which changed none of the steps. If you present from the earlier version (`cd75da1`) instead, use the guide from the branch `docs/supervisor-demo-guide`: names and buttons differ.
+**For Thursday 31 December 2026,** and the release of that day (branch `feat/trail-kuwait-localization`). The main steps below were rehearsed in Chromium at 1280 × 800, dark theme, with the browser's clock set to Thursday 10:10 Kuwait time. That was before the release moved to dinars and Kuwait's day throughout. On 31 December every sequence below was walked through again on the build being served, and the steps and figures are as written here.
+
+**Trail is at `http://localhost:3100`,** served from the release's own folder (`worktrees\kuwait-localization-lead`), not from `Trail\main` and not on port 3000.
 
 **This guide covers what to show and say.** Starting, checking and recovering Trail is in [DEMO-OPERATIONS.md](DEMO-OPERATIONS.md), beside this file. Keep it open on the day.
 
@@ -13,12 +15,12 @@ Allow ten minutes, on the computer and browser you will present with. Do the pow
 1. **Check whether Trail is already running** before starting anything. The server can run in the background with no window, so not seeing one doesn't mean it has stopped. In PowerShell, this changes nothing:
 
    ```powershell
-   Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue
+   Get-NetTCPConnection -LocalPort 3100 -State Listen -ErrorAction SilentlyContinue
    ```
 
-   - **It prints a line:** port 3000 is in use, almost always by Trail. Don't start another server; go to step 2.
-   - **It prints nothing:** Trail isn't running. Start it as `DEMO-OPERATIONS.md` describes.
-2. **Open `http://localhost:3000` exactly.** Not `127.0.0.1`: Trail accepts changes only from its configured address, so Stockroom would refuse them. Sign in before the supervisor joins.
+   - **It prints a line:** port 3100 is in use, almost always by Trail. Don't start another server; go to step 2.
+   - **It prints nothing:** Trail isn't running. Start it with the three lines in `DEMO-OPERATIONS.md`, not with `npm start`, which uses port 3000.
+2. **Open `http://localhost:3100` exactly.** Not `127.0.0.1` and not port 3000: Trail accepts changes only from the address it was started with, so signing in and Stockroom would be refused. Sign in before the supervisor joins: every page but the sign-in page needs it.
 3. **Start clean:** reset each prototype on the morning itself, as the table under "Demo data" in `DEMO-OPERATIONS.md` says. Stockroom should then say **10 need attention**.
 4. **Set the theme to Dark** in the menu at the top right, browser zoom to 100% and the window to at least 1280px wide.
 5. **Check that reduced motion is off** in Windows (Settings > Accessibility > Visual effects > Animation effects on). Otherwise Motion Tuner's cards change instantly, by design.
@@ -139,7 +141,7 @@ If a change goes wrong, press **Undo**: it takes back any change, Reset and Rand
 
 - **One way in:** one gallery, one sign-in, one way back, light and dark throughout.
 - **More projects**, below the prototypes, is a list and not part of Trail: those projects don't run here. Each says its stage. LaunchPad's picture is a mock-up; Loop's is a screenshot.
-- **One standard:** every prototype works on a phone-sized screen and by keyboard, and has a "How it works" page. Automated checks run on every proposed change.
+- **One standard:** every prototype works on a phone-sized screen and by keyboard, and has a "How it works" page. Automated checks are set to run on every proposed change. For this release they ran on this computer only: on GitHub the job was not started, because of a billing restriction on the account.
 - **One way to add more:** a coding agent builds a prototype as a folder from an idea, and Trail finds it. The owner reviews and approves it before it is added.
 
 Say "connected" only for what is: the prototypes share a home, a standard and a process, and Nightwire Tuner restyles Nightwire. They don't share data.
@@ -150,7 +152,8 @@ Say "connected" only for what is: the prototypes share a home, a standard and a 
 
 - Trail runs on this computer. It isn't hosted, and hosting needs HTTPS and more sign-in protection first.
 - Everyone signs in with one shared password. There are no individual accounts.
-- It was tested in Chromium, with phones simulated: not on a physical phone, in Safari or with a screen reader.
+- It was tested in Chromium, with phones simulated: not on a physical phone, in Safari or Firefox, or with a screen reader.
+- The release is not merged. GitHub has run no check on it, because of a billing restriction on the account; it was checked on this computer.
 - All data is invented.
 
 ## Likely questions
@@ -167,11 +170,11 @@ Say "connected" only for what is: the prototypes share a home, a standard and a 
 
 | What you see | What to do |
 |---|---|
-| Stockroom refuses a change | Check the address is `http://localhost:3000`, then sign in there |
+| Stockroom refuses a change | Check the address is `http://localhost:3100`, then sign in there |
 | "Booking has finished for today" | Press **Go to Sun 3 January** and book there |
 | Nightwire has odd colours or shapes | Nightwire Tuner, then **Reset** |
 | Stockroom's numbers don't match this guide | **Reset demo data**, then **Reset** |
 | Stockroom doesn't say whether a delivery was recorded | Look at the product's level and history. If the delivery is there, go on; don't enter it again |
 | Nightwire's list is empty | The samples were cleared. Type two or three tasks and carry on |
 | Motion Tuner's card jumps instead of moving | Reduced motion is on in Windows. **Play** still animates |
-| The page doesn't load | Reload, and check the address. Then follow `DEMO-OPERATIONS.md`. A missing window doesn't mean the server has stopped, so check port 3000 before starting another. A restart resets Stockroom |
+| The page doesn't load | Reload, and check the address. Then follow `DEMO-OPERATIONS.md`. A missing window doesn't mean the server has stopped, so check port 3100 before starting another. A restart resets Stockroom |
