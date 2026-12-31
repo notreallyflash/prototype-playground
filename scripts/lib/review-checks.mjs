@@ -35,7 +35,9 @@ const start = async (page, title) => {
 };
 const task = (page, id) => page.locator(`[data-task="${id}"]`);
 /** Radios are hidden inputs under their labels, so press the label as a person does. */
-const mark = (page, id, status) => task(page, id).locator("label", { hasText: status }).click();
+const mark = (page, id, status) => task(page, id).locator("label").filter({ hasText: new RegExp(`^${status}$`) }).click();
+/** What has focus, by the mark its button carries, and where the page is scrolled to. */
+const focused = (page) => page.evaluate(() => { const el = document.activeElement; return el === document.body ? "body" : (["add", "edit", "delete", "discard", "deleteAll", "deleteReview"].find((name) => name in el.dataset) ?? el.id ?? el.tagName); });
 
 /** @param {{ check: Function, withPage: Function, slugs: string[] }} tools */
 export async function reviewChecks(browser, url, { check, withPage, slugs }) {
@@ -134,6 +136,14 @@ export async function reviewChecks(browser, url, { check, withPage, slugs }) {
     await editor.getByLabel("What you saw").fill("The confirmation closed before I could read it.");
     await page.keyboard.press("Control+Enter");
     await editor.getByRole("button", { name: "Save finding" }).click();
+    check("review: saving a new finding puts focus back on Add a finding, where it began", (await focused(page)) === "add" && (await page.evaluate(() => document.activeElement.closest("[data-task]")?.dataset.task)) === ids[4], await focused(page));
+    await task(page, ids[4]).getByRole("button", { name: /Add a finding/ }).click();
+    await page.keyboard.press("Tab");
+    await task(page, ids[4]).getByRole("button", { name: "Cancel", exact: true }).click();
+    check("review: cancelling a new finding puts focus back on Add a finding", (await focused(page)) === "add" && (await task(page, ids[4]).locator("[data-finding]").count()) === 1, await focused(page));
+    await task(page, ids[4]).getByRole("button", { name: /^Edit finding/ }).click();
+    await task(page, ids[4]).getByRole("button", { name: "Cancel", exact: true }).click();
+    check("review: cancelling an edit puts focus back on that finding's Edit button", (await focused(page)) === "edit", await focused(page));
     const noted = task(page, ids[4]).locator("[data-finding]");
     check("review: a saved issue shows its severity in words", (await noted.count()) === 1 && /Issue.*High/.test(await noted.first().textContent()), await noted.first().textContent().catch(() => ""));
 
@@ -148,6 +158,7 @@ export async function reviewChecks(browser, url, { check, withPage, slugs }) {
     await general.getByRole("group", { name: "Severity" }).locator("label", { hasText: "Critical" }).click();
     await general.getByLabel("What you saw").fill("The first screen never finished loading.");
     await general.getByRole("button", { name: "Save changes" }).click();
+    check("review: saving an edit puts focus back on that finding's Edit button", (await focused(page)) === "edit" && (await page.evaluate(() => document.activeElement.closest("[data-task]")?.dataset.task)) === "general", await focused(page));
     const edited = (await stored(page, slug)).sessions[0].findings.find((f) => f.taskId === null);
     check("review: editing changes the finding's text, kind and severity, and keeps one finding", edited.kind === "issue" && edited.severity === "critical" && edited.text === "The first screen never finished loading." && (await general.locator("[data-finding]").count()) === 1, JSON.stringify(edited));
 
@@ -159,15 +170,19 @@ export async function reviewChecks(browser, url, { check, withPage, slugs }) {
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => document.activeElement?.textContent === "Keep");
     await page.keyboard.press("Enter");
+    check("review: keeping a finding puts focus back on its Delete button", (await focused(page)) === "delete", await focused(page));
     check("review: deleting a finding asks first, and a second Enter keeps it", (await task(page, ids[0]).locator("[data-finding]").count()) === 1 && (await stored(page, slug)).sessions[0].findings.length === 3);
     await task(page, ids[0]).getByRole("button", { name: /^Delete finding: To delete/ }).click();
     await task(page, ids[0]).getByRole("button", { name: "Delete finding", exact: true }).click();
+    check("review: after a finding is deleted, focus is on Add a finding in the same task", (await focused(page)) === "add" && (await page.evaluate(() => document.activeElement.closest("[data-task]")?.dataset.task)) === ids[0], await focused(page));
     check("review: confirming deletes that finding only", (await task(page, ids[0]).locator("[data-finding]").count()) === 0 && (await stored(page, slug)).sessions[0].findings.length === 2);
 
-    // Refresh: everything is still there.
+    // Refresh: everything is still there. The browser puts the page back where it was scrolled to, and nothing else moves it.
+    const scrolledTo = await page.evaluate(() => scrollY);
     await page.reload({ waitUntil: "networkidle" });
     await page.getByRole("heading", { name: "Walkthrough <b>one</b>", level: 2 }).waitFor();
     const afterReload = await page.locator("li[data-task]").evaluateAll((items) => items.map((item) => item.dataset.status));
+    check("review: a stored review appearing after a refresh moves neither focus nor the page", scrolledTo > 400 && (await focused(page)) === "body" && Math.abs((await page.evaluate(() => scrollY)) - scrolledTo) <= 2, `${await focused(page)} at ${await page.evaluate(() => scrollY)}, was at ${scrolledTo}`);
     check("review: after a refresh the statuses and findings are as they were", afterReload.join() === ["done", "blocked", "na", "todo", "done", ...Array(tasks - 5).fill("todo")].join() && (await page.locator("[data-finding]").count()) === 2, afterReload.join());
 
     // Finish: the summary counts what was recorded, and claims nothing more.
@@ -182,16 +197,23 @@ export async function reviewChecks(browser, url, { check, withPage, slugs }) {
     check("review: the summary says findings are a person's observations, not verified defects", /not verified defects/.test(words));
     check("review: it says a finished review doesn't approve the prototype, and gives no score", /does not approve the prototype for production/.test(words) && !/\d\s*%|\bscore:|\brating\b|out of 10|\bpassed\b/i.test(words));
     check("review: the blocked task is named", await page.getByRole("heading", { name: "Blocked tasks" }).isVisible());
-    await page.getByRole("button", { name: "Copy summary as text" }).click();
+    await page.getByRole("button", { name: "Copy as Markdown" }).click();
     await page.getByText("Copied.", { exact: true }).waitFor();
     const copied = await page.evaluate(() => navigator.clipboard.readText());
-    check("review: the summary can be copied as text, with the same caution", copied.includes("[Critical] The first screen never finished loading.") && copied.includes("does not approve the prototype for production") && copied.includes("2 completed, 1 blocked, 1 not applicable"), copied.slice(0, 300));
+    const md = copied.split(/\r?\n/); // Windows puts \r\n on the clipboard
+    check("review: the copied summary is Markdown: a title, the review's facts, and a list of results", md[0] === "# Walkthrough \\<b\\>one\\</b\\>" && md.includes(`- **Prototype:** ${title}`) && md.includes("## Task results") && md.some((line) => /^- \*\*Started:\*\* \d{1,2} \w{3} \d{4}, \d{2}:\d{2}$/.test(line)) && md.includes("- **Completed:** 2") && md.includes("- **Blocked:** 1") && md.includes(`- **In the plan:** ${tasks}`), md.slice(0, 16).join(" / "));
+    const firstTask = md.findIndex((line) => line.startsWith("1. **Completed:** "));
+    check("review: it gives every task's result under its scenario, with the findings noted on it", md.filter((line) => /^\d+\. \*\*(Completed|Blocked|Not applicable|Not started):\*\* /.test(line)).length === tasks && md.filter((line) => line.startsWith("### ")).length >= 3 && firstTask > 0 && md.some((line) => line === "   - Issue, High: The confirmation closed before I could read it."), md.slice(firstTask - 2, firstTask + 8).join(" / "));
+    check("review: it lists findings by severity and ends with what the record is not", md.indexOf("### Critical issues") > md.indexOf("## Findings") && md.indexOf("### High issues") > md.indexOf("### Critical issues") && md.some((line) => line.startsWith("- The first screen never finished loading. (")) && md.includes("## What this record is") && /not confirmed defects/.test(copied) && /does not approve the prototype for production/.test(copied), md.slice(-12).join(" / "));
+    check("review: what a person typed can't break the Markdown", !/<b>/.test(copied) && !md.some((line) => /^\s*[-#>|].*\n/.test(line)));
 
     // Reopen, finish again, then the list of reviews and deleting one.
     await page.getByRole("button", { name: "Reopen review" }).click();
     await page.getByText("Review in progress", { exact: true }).waitFor();
     check("review: a reopened review has its statuses and findings", (await page.getByRole("progressbar").getAttribute("aria-valuenow")) === "4" && (await page.locator("[data-finding]").count()) === 2);
+    check("review: reopening puts focus on the review's heading", (await focused(page)) === "review-session");
     await page.getByRole("button", { name: "Finish review" }).click();
+    await page.getByText("Review summary", { exact: true }).waitFor();
     await page.getByRole("button", { name: `All reviews of ${title}` }).click();
     await page.getByRole("heading", { name: "Start a review" }).waitFor();
     check("review: a finished review is listed, with its counts", (await page.locator("[data-session]").count()) === 1 && /4 of \d+ tasks marked/.test(await page.locator("[data-session]").textContent()) && /2 findings/.test(await page.locator("[data-session]").textContent()));
@@ -214,6 +236,113 @@ export async function reviewChecks(browser, url, { check, withPage, slugs }) {
     await page.reload({ waitUntil: "networkidle" });
     check("review: unreadable storage gives the empty state", await page.getByRole("heading", { name: "Start a review" }).isVisible());
     check("review: no page or console error in a whole review", errors.length === 0, errors.join(" | "));
+  });
+
+  // Discarding a review in progress asks first. Then: the keyboard alone, another tab, and notes of several lines in the Markdown.
+  await withPage(browser, { viewport: { width: 1280, height: 800 }, reducedMotion: "reduce", permissions: ["clipboard-read", "clipboard-write"] }, async (page, errors) => {
+    await page.goto(`${url}/review/${slug}`, { waitUntil: "networkidle" });
+    check("review: arriving moves neither focus nor the page", (await focused(page)) === "body" && (await page.evaluate(() => scrollY)) === 0);
+    check("review: the page says reviews stay after signing out", /stay here after you sign out/.test(await page.locator("[data-local-note]").textContent()));
+
+    await start(page, "To discard");
+    const [firstId, secondId] = await page.locator("li[data-task]").evaluateAll((items) => items.map((item) => item.dataset.task));
+    await mark(page, firstId, "Blocked");
+    await page.getByRole("button", { name: "Discard this review" }).click();
+    await page.waitForFunction(() => document.activeElement?.textContent === "Keep reviewing");
+    check("review: discarding asks first, saying what would be lost", /Discard "To discard"\? Its 1 marked task and 0 findings can't be brought back\./.test(await page.locator("[data-confirm]").textContent()));
+    await page.keyboard.press("Enter");
+    check("review: a second Enter keeps the review, with focus back on Discard", (await stored(page, slug)).sessions.length === 1 && (await focused(page)) === "discard" && (await page.locator("[data-confirm]").count()) === 0);
+    await page.goto(`${url}/prototypes/${slug}`, { waitUntil: "networkidle" });
+    await page.goBack({ waitUntil: "networkidle" });
+    check("review: leaving the page and coming back discards nothing", (await stored(page, slug)).sessions[0]?.title === "To discard" && (await task(page, firstId).getAttribute("data-status")) === "blocked");
+    await page.getByRole("button", { name: "Discard this review" }).click();
+    await page.getByRole("button", { name: "Discard review", exact: true }).click();
+    await page.getByRole("heading", { name: "Start a review" }).waitFor();
+    check("review: confirming discards it: nothing is kept, and focus is on Start a review", (await stored(page, slug)).sessions.length === 0 && (await page.locator("[data-session]").count()) === 0 && (await focused(page)) === "review-start");
+
+    // The keyboard alone: add, save, change, delete. Enter pressed again never saves or deletes a second time.
+    await start(page, "Notes *with* #marks");
+    const here = task(page, firstId);
+    const findings = async () => (await stored(page, slug)).sessions[0].findings;
+    await here.getByRole("button", { name: /^Add a finding/ }).focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.activeElement?.tagName === "TEXTAREA");
+    await page.keyboard.insertText("First line, with *stars* and a | bar.\n- [ ] not a list\n\n2. nor a number\n# nor a heading <b>");
+    await here.getByRole("button", { name: "Save finding" }).focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => "add" in document.activeElement.dataset);
+    check("review: saved from the keyboard, a finding returns focus to Add a finding in its task", (await findings()).length === 1 && (await page.evaluate(() => document.activeElement.closest("[data-task]")?.dataset.task)) === firstId);
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.activeElement?.tagName === "TEXTAREA");
+    check("review: Enter pressed again saves nothing more: it opens an empty editor", (await findings()).length === 1 && (await page.evaluate(() => document.activeElement.value)) === "");
+    await page.keyboard.press("Escape");
+    await here.getByRole("button", { name: "Cancel", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => "add" in document.activeElement.dataset);
+    check("review: cancelled from the keyboard, focus is back on Add a finding and nothing was saved", (await findings()).length === 1 && (await here.locator("textarea").count()) === 0);
+    await here.getByRole("button", { name: /^Delete finding/ }).focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.activeElement?.textContent === "Keep");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => "delete" in document.activeElement.dataset);
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.activeElement?.textContent === "Keep");
+    check("review: Enter held on Delete never deletes: each press lands on Keep", (await findings()).length === 1);
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => "add" in document.activeElement.dataset);
+    check("review: deleted from the keyboard, focus is on Add a finding in the same task", (await findings()).length === 0 && (await page.evaluate(() => document.activeElement.closest("[data-task]")?.dataset.task)) === firstId);
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.activeElement?.tagName === "TEXTAREA");
+    check("review: and Enter pressed again deletes nothing: it opens an editor", (await page.locator("[data-confirm]").count()) === 0);
+    await page.keyboard.insertText("First line, with *stars* and a | bar.\n- [ ] not a list\n\n2. nor a number\n# nor a heading <b>");
+    await here.getByRole("button", { name: "Save finding" }).click();
+
+    // Another tab changes the review: this one shows it, and neither focus nor the page moves.
+    await page.getByRole("button", { name: "Finish review" }).scrollIntoViewIfNeeded();
+    await page.getByRole("button", { name: "Finish review" }).focus();
+    const before = await page.evaluate(() => scrollY);
+    const other = await page.context().newPage();
+    await other.goto(`${url}/review/${slug}`, { waitUntil: "networkidle" });
+    await mark(other, secondId, "Completed");
+    await other.close();
+    await page.bringToFront();
+    await page.waitForFunction((id) => document.querySelector(`li[data-task="${id}"]`)?.dataset.status === "done", secondId);
+    check("review: a change made in another tab shows here without taking focus or moving the page", before > 400 && (await page.evaluate(() => document.activeElement?.textContent?.trim())) === "Finish review" && Math.abs((await page.evaluate(() => scrollY)) - before) <= 2, `${await page.evaluate(() => document.activeElement?.textContent?.trim())} at ${await page.evaluate(() => scrollY)}, was at ${before}`);
+
+    // Markdown: what was typed is shown as typed, and a note of several lines stays one list item.
+    await page.getByRole("button", { name: "Finish review" }).click();
+    await page.getByRole("button", { name: "Copy as Markdown" }).click();
+    await page.getByText("Copied.", { exact: true }).waitFor();
+    const md = (await page.evaluate(() => navigator.clipboard.readText())).split(/\r?\n/);
+    const at = md.findIndex((line) => line.startsWith("   - Observation: First line"));
+    check("review: the Markdown's title keeps typed punctuation as text", md[0] === "# Notes \\*with\\* \\#marks", md[0]);
+    check(
+      "review: a note of several lines stays one list item, line by line, and none of it becomes a list, a number or a heading",
+      at > 0 &&
+        md[at] === "   - Observation: First line, with \\*stars\\* and a \\| bar.\\" &&
+        md[at + 1] === "     \\- \\[ \\] not a list\\" &&
+        md[at + 2] === "     2\\. nor a number\\" &&
+        md[at + 3] === "     \\# nor a heading \\<b\\>" &&
+        !md.some((line) => /^\s*(- \[ \]|2\. nor|# nor)/.test(line)),
+      md.slice(at, at + 5).join(" / "),
+    );
+    check("review: the same note is whole under Findings too", md.some((line, n) => line.startsWith("- First line, with") && md[n + 3]?.startsWith("  \\# nor a heading \\<b\\> (")), md.slice(-14).join(" / "));
+    await page.getByRole("button", { name: `All reviews of ${title}` }).click();
+    await page.getByRole("button", { name: /^Delete review/ }).click();
+    await page.getByRole("button", { name: "Delete review", exact: true }).click();
+    check("review: no page or console error while discarding, typing and copying", errors.length === 0, errors.join(" | "));
+  });
+
+
+  // Signing out leaves a review where it is, as the page says it will.
+  await withPage(browser, { viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" }, async (page) => {
+    await page.goto(`${url}/review/${slug}`, { waitUntil: "networkidle" });
+    await start(page, "Kept past sign-out");
+    await page.goto(url, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await page.waitForURL("**/login**");
+    check("review: signing out leaves the review in the browser, as the page says", (await stored(page, slug))?.sessions?.[0]?.title === "Kept past sign-out");
   });
 
   // Storage that refuses to save: the review goes on in the tab, and says so.

@@ -4,7 +4,7 @@ import { useState, type RefObject } from "react";
 import { CopyIcon, RotateCcwIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BUTTON, HumanNote, PANEL, SeverityTag, StatusMark, statusLabel } from "./parts";
-import { placeOf, summarize, summaryText } from "./session";
+import { placeOf, summarize, summaryMarkdown } from "./session";
 import type { Finding, Plan, Session, TaskStatus } from "./types";
 
 type Props = {
@@ -35,7 +35,7 @@ export function Summary({ session, plan, prototype, heading, when, onReopen, onC
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(summaryText(session, plan, prototype, when));
+      await navigator.clipboard.writeText(summaryMarkdown(session, plan, prototype, when));
       setCopied("yes");
     } catch {
       setCopied("no");
@@ -110,7 +110,7 @@ export function Summary({ session, plan, prototype, heading, when, onReopen, onC
       <div className="flex flex-col gap-2 border-t pt-6 sm:flex-row sm:flex-wrap">
         <Button type="button" className={BUTTON} onClick={copy}>
           <CopyIcon aria-hidden />
-          Copy summary as text
+          Copy as Markdown
         </Button>
         {onReopen && (
           <Button type="button" variant="outline" className={BUTTON} onClick={onReopen}>

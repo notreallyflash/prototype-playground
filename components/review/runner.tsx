@@ -1,10 +1,10 @@
 "use client";
 
-import type { RefObject } from "react";
+import { useState, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import { Findings } from "./findings";
 import type { Draft } from "./finding-editor";
-import { BUTTON, Choices, HumanNote, PANEL, StatusMark } from "./parts";
+import { BUTTON, Choices, Confirm, HumanNote, PANEL, StatusMark } from "./parts";
 import { FINDINGS_MAX, STATUSES, statusOf, summarize } from "./session";
 import type { Plan, Session, TaskStatus } from "./types";
 
@@ -18,10 +18,12 @@ type Props = {
   onChange: (id: string, draft: Draft) => void;
   onDelete: (id: string) => void;
   onFinish: () => void;
+  onDiscard: () => void;
 };
 
 /** A review under way: the plan's scenarios and tasks, a status for each, findings where they were seen, and progress. */
-export function Runner({ session, plan, heading, when, onStatus, onAdd, onChange, onDelete, onFinish }: Props) {
+export function Runner({ session, plan, heading, when, onStatus, onAdd, onChange, onDelete, onFinish, onDiscard }: Props) {
+  const [discarding, setDiscarding] = useState(false);
   const { total, marked, todo } = summarize(session, plan);
   const canAdd = session.findings.length < FINDINGS_MAX;
 
@@ -126,6 +128,24 @@ export function Runner({ session, plan, heading, when, onStatus, onAdd, onChange
           <StatusMark status="done" />
           Finish review
         </Button>
+        <div className="mt-5 border-t border-dashed pt-4">
+          <p className="text-sm leading-relaxed text-pretty text-muted-foreground">Or throw this review away: its results and findings are deleted from this browser, and nothing is kept.</p>
+          <Button type="button" variant="outline" data-discard className={`${BUTTON} mt-3`} onClick={() => setDiscarding(true)}>
+            Discard this review
+          </Button>
+          {discarding && (
+            <Confirm
+              question={`Discard "${session.title}"? Its ${marked} marked ${marked === 1 ? "task" : "tasks"} and ${session.findings.length} ${session.findings.length === 1 ? "finding" : "findings"} can't be brought back.`}
+              keep="Keep reviewing"
+              confirm="Discard review"
+              onKeep={() => {
+                setDiscarding(false);
+                document.querySelector<HTMLElement>("[data-discard]")?.focus();
+              }}
+              onConfirm={onDiscard}
+            />
+          )}
+        </div>
       </section>
     </div>
   );

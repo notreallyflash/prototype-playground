@@ -97,3 +97,33 @@ export function HumanNote({ className }: { className?: string }) {
     </p>
   );
 }
+
+/**
+ * Asks before something is deleted for good. Focus goes to the button that
+ * keeps it, so a second Enter never deletes, and `data-confirm` lets a
+ * check find it.
+ */
+export function Confirm({ question, keep = "Keep", confirm, onKeep, onConfirm }: { question: ReactNode; keep?: string; confirm: string; onKeep: () => void; onConfirm: () => void }) {
+  return (
+    <Reveal>
+      <div data-confirm className="mt-3 flex flex-wrap items-center gap-2 border-t border-dashed pt-3">
+        <p className="mr-auto min-w-0 basis-full text-sm text-pretty sm:basis-auto">{question}</p>
+        <button
+          type="button"
+          autoFocus
+          onClick={onKeep}
+          className="inline-flex h-11 items-center rounded-lg border px-4 text-sm font-medium transition-colors hover:bg-muted active:bg-muted"
+        >
+          {keep}
+        </button>
+        <button
+          type="button"
+          onClick={onConfirm}
+          className="inline-flex h-11 items-center rounded-lg bg-destructive/10 px-4 text-sm font-medium text-destructive transition-colors hover:bg-destructive/20 active:bg-destructive/20"
+        >
+          {confirm}
+        </button>
+      </div>
+    </Reveal>
+  );
+}

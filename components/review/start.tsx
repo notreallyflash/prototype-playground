@@ -4,7 +4,7 @@ import { useId, useState, type RefObject } from "react";
 import { Trash2Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { BUTTON, PANEL, Reveal } from "./parts";
+import { BUTTON, Confirm, PANEL } from "./parts";
 import { SESSIONS_MAX, TITLE_MAX, summarize } from "./session";
 import type { Plan, Session } from "./types";
 
@@ -138,7 +138,7 @@ export function Start({ prototype, plan, sessions, heading, today, when, onStart
                         </span>
                       </p>
                     </div>
-                    <Button type="button" variant="ghost" className="-mt-1 -mr-2 size-11 shrink-0" aria-label={`Delete review: ${session.title}`} onClick={() => setDeleting(session.id)}>
+                    <Button type="button" variant="ghost" className="-mt-1 -mr-2 size-11 shrink-0" data-delete-review={session.id} aria-label={`Delete review: ${session.title}`} onClick={() => setDeleting(session.id)}>
                       <Trash2Icon aria-hidden />
                     </Button>
                   </div>
@@ -146,17 +146,15 @@ export function Start({ prototype, plan, sessions, heading, today, when, onStart
                     View summary<span className="sr-only">: {session.title}</span>
                   </Button>
                   {deleting === session.id && (
-                    <Reveal>
-                      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-dashed pt-3">
-                        <p className="mr-auto text-sm">Delete this review and its findings? It can&apos;t be brought back.</p>
-                        <Button type="button" variant="outline" className={BUTTON} autoFocus onClick={() => setDeleting(null)}>
-                          Keep
-                        </Button>
-                        <Button type="button" variant="destructive" className={BUTTON} onClick={() => (setDeleting(null), onDelete(session.id))}>
-                          Delete review
-                        </Button>
-                      </div>
-                    </Reveal>
+                    <Confirm
+                      question="Delete this review and its findings? It can't be brought back."
+                      confirm="Delete review"
+                      onKeep={() => {
+                        setDeleting(null);
+                        document.querySelector<HTMLElement>(`[data-delete-review="${session.id}"]`)?.focus();
+                      }}
+                      onConfirm={() => (setDeleting(null), onDelete(session.id))}
+                    />
                   )}
                 </li>
               );

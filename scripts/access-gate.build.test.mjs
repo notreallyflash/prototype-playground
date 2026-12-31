@@ -165,6 +165,25 @@ describe("access gate", { concurrency: true }, () => {
         for (const slug of ["priv-one", "no-such-one"]) assert.equal((await get(`/p/${slug}`)).status, 404);
       });
 
+      await t.test("review: signed out, every address is sent to sign-in alike, and says nothing", async () => {
+        // Private, public or made up: the answer is the same, so it can't be used to learn which slugs exist.
+        for (const slug of ["priv-one", "pub-one", "no-such-one"]) {
+          for (const headers of [{}, { RSC: "1" }, { RSC: "1", "Next-Router-Prefetch": "1" }, { RSC: "1", "Next-Router-Segment-Prefetch": "/_tree" }]) {
+            const response = await get(`/review/${slug}`, headers);
+            assert.equal(response.status, 307, `${slug} ${JSON.stringify(headers)}`);
+            assert.equal(response.headers.get("location"), `/login?next=%2Freview%2F${slug}`);
+            assert.deepEqual(leaks(response), [], `${slug} ${JSON.stringify(headers)}`);
+          }
+          for (const method of ["HEAD", "POST", "PUT", "OPTIONS"]) {
+            const response = await get(`/review/${slug}`, {}, { method });
+            assert.ok([307, 401, 403].includes(response.status), `${method} ${slug}: ${response.status}`);
+            assert.deepEqual(leaks(response), [], `${method} ${slug}`);
+          }
+        }
+        // Signed in, a prototype without a test plan has no review page, like a slug that doesn't exist.
+        for (const slug of ["priv-one", "no-such-one"]) assert.equal((await get(`/review/${slug}`, {}, { signedIn: true })).status, 404, slug);
+      });
+
       await t.test("documentation: signed in only, for public prototypes too, and never in a built file", async () => {
         const doc = /MARK_[A-Z0-9]+_DOC/;
         // Signed out: every address is sent to sign-in alike, whether the slug is private, public or made up.
@@ -396,7 +415,7 @@ describe("access gate", { concurrency: true }, () => {
     fs.rmSync(path.join(app.dir, "proxy.ts"));
     await app.build();
     await app.serve(async (get) => {
-      for (const url of ["/", "/prototypes/priv-one", "/prototypes/priv-two", "/how-it-works/priv-one", "/how-it-works/pub-one"]) {
+      for (const url of ["/", "/prototypes/priv-one", "/prototypes/priv-two", "/how-it-works/priv-one", "/how-it-works/pub-one", "/review/priv-one", "/review/pub-one"]) {
         for (const headers of [{}, { RSC: "1" }]) {
           const response = await get(url, headers);
           assert.deepEqual(leaks(response), [], `${url} ${JSON.stringify(headers)}`);

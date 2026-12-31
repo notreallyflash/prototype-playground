@@ -187,7 +187,9 @@ export function summarize({ results, stopped, plan, version, at, totalMs }) {
   if (plan.absent.length > 0) lines.push("", "Not in this build:", ...plan.absent.map((s) => `  ${s.name} (${s.reason})`));
   if (plan.skipped.length > 0) lines.push("", `Skipped, ${plan.skipped.length} ${plan.skipped.length === 1 ? "group" : "groups"}:`, ...plan.skipped.map((s) => `  ${s.name} (${s.reason})`));
   const tail = `Chromium ${version}, ${at}`;
-  const counts = `${checks - failed}/${checks} checks`;
+  // A group that stopped ran only some of its checks: the count alone would read as a clean score.
+  const cut = stoppedGroups.length + notRun.length;
+  const counts = `${checks - failed}/${checks} checks${cut > 0 ? `, ${cut} ${cut === 1 ? "group" : "groups"} stopped or not run` : ""}`;
   if (plan.partial) {
     lines.push("", `check:ui PARTIAL ${ok ? "passed" : "FAILED"}: ${counts} in ${results.length - notRun.length} of ${results.length + plan.skipped.length} groups, ${seconds(totalMs)}, ${tail}`);
     lines.push("This is not the whole suite and is not release evidence. Run `npm run check:ui` with no selection for that.");

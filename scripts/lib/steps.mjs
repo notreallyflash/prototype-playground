@@ -45,3 +45,25 @@ export function stepTable(results) {
     `  ${"".padEnd(8)} ${"total".padEnd(width)} ${seconds(total).padStart(12)}`,
   ];
 }
+
+/**
+ * check:full's steps: the commands CI's workflow runs, in its order
+ * (.github/workflows/ci.yml; check-groups.test.mjs compares the two). `base`
+ * is what the branch is compared with for the metadata step: CI's checkout is
+ * the merge commit, whose first parent is the base branch (HEAD^1); here it
+ * is the branch the pull request targets. Two CI steps have no counterpart:
+ * installing Chromium, and the unit tests again on Node 20.11, which needs
+ * that Node installed.
+ */
+export const fullSteps = (base) => [
+  { label: "prototype unit tests", ci: "npm run test:units", ...npm("test:units") },
+  { label: "metadata check tests", ci: "npm run test:metadata", ...npm("test:metadata") },
+  { label: "tool tests", ci: "npm run test:tools", ...npm("test:tools") },
+  { label: `metadata, compared with ${base}`, ci: "npm run check:metadata -- --base HEAD^1", ...node("check-metadata.mjs", "--base", base) },
+  { label: "metadata, routes, access, lint, types, build", ci: "npm run verify", ...npm("verify") },
+  { label: "public route tests (builds fixtures)", ci: "npm run test:routes", ...npm("test:routes") },
+  { label: "access gate tests (builds fixtures)", ci: "npm run test:access", ...npm("test:access") },
+  { label: "browser checks, whole suite", ci: "npm run check:ui -- --no-build", ...node("check-ui.mjs", "--no-build") },
+];
+/** CI's steps that check:full can't repeat on this computer, said at the end of every run. */
+export const CI_ONLY = ["npx playwright install --with-deps chromium", "node --version && npm run test:units"];

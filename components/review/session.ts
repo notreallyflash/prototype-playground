@@ -133,26 +133,73 @@ export function placeOf(finding: Finding, plan: Plan): string {
   return "The prototype as a whole";
 }
 
-/** The summary as plain text, to paste into a message or a document. */
-export function summaryText(session: Session, plan: Plan, prototype: string, when: (instant: string) => string): string {
+/** A line a person typed, shown by Markdown as they typed it: nothing in it starts a list, a heading, a table or a tag. */
+const plain = (line: string) =>
+  line
+    .trim()
+    .replace(/([\\`*_|<>#[\]~])/g, "\\$1")
+    .replace(/^(\d+)([.)])/, "$1\\$2")
+    .replace(/^([-+])/, "\\$1");
+/** One line: a title, a task. */
+const inline = (text: string) => plain(text.replace(/\s*\n\s*/g, " "));
+/**
+ * A note of several lines, inside a list item: each line stays a line (a
+ * hard break), and the later ones are indented to stay in the item. Empty
+ * lines go, as one would end the list.
+ */
+const note = (text: string, indent: string) =>
+  text
+    .split("\n")
+    .map(plain)
+    .filter(Boolean)
+    .join("\\\n" + indent);
+const label = (status: TaskStatus) => STATUSES.find((s) => s.id === status)?.label ?? "";
+
+/**
+ * The summary as Markdown, to paste into a document or an issue: the review's
+ * title and dates, the result of every task under its scenario with the
+ * findings noted on it, the findings by severity, and what the record is not.
+ */
+export function summaryMarkdown(session: Session, plan: Plan, prototype: string, when: (instant: string) => string): string {
   const s = summarize(session, plan);
+  const known = new Set(plan.scenarios.flatMap((scenario) => scenario.tasks.map((task) => task.id)));
+  const tag = (f: Finding) => (f.kind === "issue" ? `Issue, ${SEVERITIES.find((x) => x.id === f.severity)?.label ?? "Medium"}` : "Observation");
   const lines = [
-    `${session.title}`,
-    `Prototype: ${prototype}`,
-    `Started: ${when(session.startedAt)}`,
-    session.finishedAt ? `Finished: ${when(session.finishedAt)}` : "Not finished",
-    session.build ? `Build: ${session.build}` : "",
+    "# " + inline(session.title),
     "",
-    `Tasks: ${s.done} completed, ${s.blocked} blocked, ${s.na} not applicable, ${s.todo} not started (of ${s.total})`,
-    ...s.blockedTasks.map((task) => `  Blocked: ${task.instruction}`),
+    "- **Prototype:** " + inline(prototype),
+    "- **Started:** " + when(session.startedAt),
+    "- **Finished:** " + (session.finishedAt ? when(session.finishedAt) : "not finished"),
+    ...(session.build ? ["- **Build:** " + inline(session.build)] : []),
     "",
-    `Issues (${s.issueCount}):`,
-    ...s.issues.flatMap((group) => group.findings.map((f) => `  [${group.severity.label}] ${f.text} (${placeOf(f, plan)})`)),
+    "## Task results",
     "",
-    `Observations (${s.observations.length}):`,
-    ...s.observations.map((f) => `  ${f.text} (${placeOf(f, plan)})`),
-    "",
-    "These are one reviewer's observations. They were not verified automatically, and a finished review does not approve the prototype for production.",
+    "- **Completed:** " + s.done,
+    "- **Blocked:** " + s.blocked,
+    "- **Not applicable:** " + s.na,
+    "- **Not started:** " + s.todo,
+    "- **In the plan:** " + s.total,
   ];
-  return lines.filter((line, i) => line !== "" || lines[i - 1] !== "").join("\n");
+  for (const scenario of plan.scenarios) {
+    lines.push("", "### " + inline(scenario.title), "");
+    scenario.tasks.forEach((task, index) => {
+      lines.push(index + 1 + ". **" + label(statusOf(session, task.id)) + ":** " + inline(task.instruction));
+      for (const f of session.findings.filter((x) => x.taskId === task.id)) lines.push("   - " + tag(f) + ": " + note(f.text, "     "));
+    });
+  }
+  lines.push("", "## Findings", "");
+  if (session.findings.length === 0) lines.push("None were recorded. That says nothing was written down, not that nothing is wrong.");
+  const placed = (f: Finding) => "- " + note(f.text, "  ") + " (" + inline(placeOf(f, plan)) + ")";
+  for (const group of s.issues) lines.push("### " + group.severity.label + " issues", "", ...group.findings.map(placed), "");
+  if (s.observations.length > 0) lines.push("### Observations", "", ...s.observations.map(placed), "");
+  const general = session.findings.filter((f) => f.taskId === null || !known.has(f.taskId));
+  if (general.length > 0) lines.push("### On the prototype as a whole", "", ...general.map((f) => "- " + tag(f) + ": " + note(f.text, "  ")), "");
+  if (lines.at(-1) !== "") lines.push("");
+  lines.push(
+    "## What this record is",
+    "",
+    "> These are one reviewer's observations. They were not verified automatically, and they are not confirmed defects.",
+    "> A finished review does not approve the prototype for production, and nothing here is a score.",
+  );
+  return lines.join("\n") + "\n";
 }

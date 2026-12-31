@@ -73,7 +73,7 @@ export function ReviewPage({ prototype }: { prototype: GalleryPrototype }) {
         </div>
         <p data-local-note className="mt-5 rounded-xl border border-dashed p-3 text-sm leading-relaxed text-pretty text-muted-foreground sm:p-4">
           <span className="font-medium text-foreground">Kept in this browser only.</span> Reviews are not sent to Trail&apos;s server or anywhere else, and nothing is recorded while you use the
-          prototype. Anyone who signs in to Trail on this browser can read them; clearing the browser&apos;s data deletes them.
+          prototype. <span className="font-medium text-foreground">They stay here after you sign out,</span> so anyone who signs in to Trail on this browser afterwards can read them. Delete a review from its list when you are done with it, or clear the browser&apos;s data.
         </p>
         <ReviewMode slug={slug} prototype={title} plan={PLANS[slug]} build={build} today={requestDay()} />
       </main>

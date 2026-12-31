@@ -3,10 +3,14 @@
 //
 //   npm run test:tools
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { GROUPS, RELIABILITY, parseCheckArgs, planRun, runGroups, summarize } from "./lib/check-groups.mjs";
+import { branchChange } from "./lib/fast-baseline.mjs";
 import { ALWAYS, selectForChange } from "./lib/fast-selection.mjs";
 import { runSteps, stepTable } from "./lib/steps.mjs";
 
@@ -211,4 +215,120 @@ test("the command line's mistakes are reported with the usage, before a build or
   assert.equal(run.status, 1);
   assert.match(run.stderr, /Unknown group "everything"/);
   assert.match(run.stderr, /Usage: npm run check:ui/);
+});
+
+// check:full and CI.
+test("check:full runs CI's commands, in CI's order, and says which of CI's it can't", async () => {
+  const { fullSteps, CI_ONLY } = await import("./lib/steps.mjs");
+  const yml = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
+  const ci = [...yml.matchAll(/^\s+run: (.+)$/gm)].map((match) => match[1].trim()).filter((run) => run !== "npm ci");
+  const steps = fullSteps("origin/main");
+  assert.deepEqual([...steps.map((step) => step.ci), ...CI_ONLY].sort(), [...ci].sort(), "every command in ci.yml is a step of check:full, or named as CI's alone");
+  const order = steps.map((step) => ci.indexOf(step.ci));
+  assert.deepEqual(order, [...order].sort((a, b) => a - b), "in the workflow's order");
+  const metadata = steps.find((step) => step.ci.includes("--base"));
+  assert.deepEqual(metadata.args.slice(-2), ["--base", "origin/main"], "the metadata step compares with the base branch, not with HEAD");
+  assert.ok(steps.at(-1).args.includes("--no-build") && !steps.at(-1).args.some((arg) => arg === "--only" || arg === "--skip-reliability"), "the browser step is the whole suite");
+});
+
+test("check:full refuses arguments it doesn't know, before running anything", () => {
+  const run = spawnSync(process.execPath, [fileURLToPath(new URL("./check-full.mjs", import.meta.url)), "--only", "review"], { encoding: "utf8" });
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /Usage: npm run check:full/);
+});
+
+// What check:fast compares with: real repositories, thrown away afterwards.
+function repo() {
+  const dir = mkdtempSync(path.join(tmpdir(), "trail-fast-"));
+  const git = (...args) => execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", ...args], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  const write = (file, text = file) => {
+    mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    writeFileSync(path.join(dir, file), text);
+  };
+  const commit = (message, ...files) => {
+    for (const file of files) write(file, message + file);
+    git("add", "-A");
+    git("commit", "-q", "-m", message);
+    return git("rev-parse", "HEAD");
+  };
+  git("init", "-q", "-b", "main");
+  const start = commit("start", "README.md", "app/prototypes/motion-tuner/prototype.tsx");
+  git("checkout", "-q", "-b", "feature");
+  return { dir, git, write, commit, start, done: () => rmSync(dir, { recursive: true, force: true }) };
+}
+
+test("check:fast on a clean branch of several commits compares with where it left the base, not with the last commit", () => {
+  const r = repo();
+  try {
+    r.commit("one", "app/prototypes/motion-tuner/prototype.tsx");
+    r.commit("two", "components/review/plans.ts");
+    r.commit("three", "docs/NOTES.md");
+    const change = branchChange(r.dir, "main");
+    assert.equal(change.full, false);
+    assert.equal(change.sha, r.start, "the resolved base is the commit the branch left");
+    assert.equal(change.commits, 3);
+    assert.deepEqual(change.files, ["app/prototypes/motion-tuner/prototype.tsx", "components/review/plans.ts", "docs/NOTES.md"], "all three commits, not only the last");
+    assert.deepEqual(change.uncommitted, []);
+    assert.deepEqual(selectForChange(change.files).groups, ["platform", "sign-in", "stockroom", "motion-tuner", "motion-tuner-workbench", "review"]);
+  } finally {
+    r.done();
+  }
+});
+
+test("staged, unstaged and untracked files all count, with the commits", () => {
+  const r = repo();
+  try {
+    r.commit("one", "components/review/plans.ts");
+    r.write("docs/staged.md");
+    r.git("add", "docs/staged.md");
+    r.write("README.md", "changed, not staged");
+    r.write("new-folder/untracked.txt");
+    const change = branchChange(r.dir, "main");
+    assert.deepEqual(change.uncommitted.sort(), ["README.md", "docs/staged.md", "new-folder/untracked.txt"]);
+    assert.deepEqual(change.files, ["README.md", "components/review/plans.ts", "docs/staged.md", "new-folder/untracked.txt"]);
+    const choice = selectForChange(change.files);
+    assert.equal(choice.full, true, "an untracked file nobody knows means the whole verification");
+    assert.deepEqual(choice.because, ["new-folder/untracked.txt"]);
+  } finally {
+    r.done();
+  }
+});
+
+test("a committed file check:fast doesn't know means the whole verification, even three commits back", () => {
+  const r = repo();
+  try {
+    r.commit("one", "lib/region.mjs");
+    r.commit("two", "docs/a.md");
+    r.commit("three", "docs/b.md");
+    const choice = selectForChange(branchChange(r.dir, "main").files);
+    assert.equal(choice.full, true);
+    assert.deepEqual(choice.because, ["lib/region.mjs"]);
+  } finally {
+    r.done();
+  }
+});
+
+test("a base that can't be resolved, and a branch with nothing changed, both mean the whole verification", () => {
+  const r = repo();
+  try {
+    const none = branchChange(r.dir, "main");
+    assert.equal(none.full, true, "no changed file is not proof that little needs checking");
+    assert.match(none.why, new RegExp("no file differs from the base " + r.start));
+    const missing = branchChange(r.dir, "origin/main");
+    assert.equal(missing.full, true);
+    assert.match(missing.why, /"origin\/main" can't be resolved/);
+    assert.equal(branchChange(path.join(r.dir, "no-such-folder"), "main").full, true, "not a repository");
+  } finally {
+    r.done();
+  }
+});
+
+test("check:fast passes the base on to check:full, and never drops it", () => {
+  const run = spawnSync(process.execPath, [fileURLToPath(new URL("./check-fast.mjs", import.meta.url)), "--dry-run", "--base", "no-such-branch"], { encoding: "utf8", env: { ...process.env, CI: "" } });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /"no-such-branch" can't be resolved.*so this runs check:full/s);
+  assert.match(run.stdout, /Would run: node scripts\/check-full\.mjs --base no-such-branch/);
+  const source = readFileSync(new URL("./check-fast.mjs", import.meta.url), "utf8");
+  assert.match(source, /node\("check-full\.mjs", "--base", base\)/, "the fallback always names the base");
+  assert.doesNotMatch(source, /HEAD~1/, "never the last commit alone");
 });

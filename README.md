@@ -60,7 +60,7 @@ There is no database. Settings live in the browser's `localStorage`, and Stockro
 
 ## Getting started
 
-You need Git and Node 20.11 or newer, with npm. Development and the checks run on Node 22; CI also runs the unit tests on Node 20.11.
+You need Git and Node 20.11 or newer, with npm. Development and the checks run on Node 22. CI's workflow also runs the unit tests on Node 20.11; nothing run on this computer does.
 
 ```
 git clone https://github.com/notreallyflash/prototype-playground.git
@@ -116,8 +116,8 @@ A few things follow from that rule:
 | `npm run password` | Generate the password and the two secrets |
 | `npm run finish -- <slug>` | Finish a prototype, new or edited: entry number, `updatedAt`, routes, every check, thumbnails and browser checks, in order. `--check` is a dry run |
 | `npm run verify` | Metadata, route and access checks, lint, typecheck and a production build. Run it before finishing a change outside a prototype |
-| `npm run check:fast` | While working: static checks, unit and tool tests, a build, and the browser groups the change reaches. A partial run, never release evidence; anything shared or unknown makes it run `check:full` |
-| `npm run check:full` | Everything CI runs, with the whole browser suite. For a release or a shared change |
+| `npm run check:fast` | While working: static checks, unit and tool tests, a build, and the browser groups reached by everything this branch changed since it left `origin/main` (it prints that commit), uncommitted files included. A partial run, never release evidence. Anything shared or unknown, a base it can't resolve or no changed file makes it run `check:full` |
+| `npm run check:full` | CI's commands in CI's order, with the whole browser suite and metadata compared with `origin/main` (`-- --base <branch>` for another). For a release or a shared change. It matches CI's commands, not its machine: CI runs on Ubuntu with Node 22 and repeats the unit tests on Node 20.11.0, and `check:full` does neither |
 | `npm run check:ui` | The whole browser suite against a production build; add `-- --no-build` to reuse the last one. `-- --only <groups>` or `-- --skip-reliability` make a partial run, labelled so. Each group is timed |
 | `npm run test:units` | Each prototype's pure logic |
 | `npm run test:access` | The gate, including leak tests on real builds (about two minutes) |
