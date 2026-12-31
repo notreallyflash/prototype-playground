@@ -75,9 +75,13 @@ export async function galleryChecks(browser, url, { check, withPage, prototypes 
       stated: [...section.querySelectorAll("article")].every((a) => a.querySelector("h3") && /Status: \S/.test(a.textContent)),
       numbered: section.querySelectorAll("[data-entry-number]").length,
       links: [...section.querySelectorAll("a")].map((a) => a.href),
+      details: [...section.querySelectorAll("article")].map((a) => [...a.querySelectorAll("a")].filter((l) => /^View project details: \S/.test(l.textContent)).map((l) => new URL(l.href).pathname)),
     }));
     check("more projects: below every prototype, each with a status, none with an entry number", layout.below > 0 && layout.cards > 0 && layout.stated && layout.numbered === 0, JSON.stringify(layout));
-    check("more projects: links leave Trail over HTTPS, never to a page of its own", layout.links.every((href) => href.startsWith("https://") && !href.startsWith(url)), layout.links.join(", "));
+    // C-36: each card opens a page about the project. Any other link leaves Trail, and none opens a prototype.
+    const inside = layout.links.filter((href) => href.startsWith(url));
+    check("more projects: each card has one way to its own details page", layout.details.every((d) => d.length === 1 && /^\/projects\/[a-z0-9-]+$/.test(d[0])) && new Set(layout.details.flat()).size === layout.cards, JSON.stringify(layout.details));
+    check("more projects: every other link leaves Trail over HTTPS, and none opens a prototype", layout.links.every((href) => (href.startsWith(url) ? new URL(href).pathname.startsWith("/projects/") : href.startsWith("https://"))) && inside.length === layout.cards, layout.links.join(", "));
     const count = () => page.locator("[data-entry-count]").textContent();
     const all = await count();
     await search(page).fill("LaunchPad");

@@ -1,11 +1,12 @@
 /* eslint-disable @next/next/no-img-element -- the pictures are small, pre-sized
    WebP files, and the image optimizer is off (next.config.ts). */
-import { ArrowUpRightIcon } from "lucide-react";
+import Link from "next/link";
+import { ArrowRightIcon, ArrowUpRightIcon } from "lucide-react";
 import type { Project } from "./projects";
 
-/** Not a link itself, so it has no hover state: only a project with a public address has something to press. */
+/** Not a link itself: "View project details" opens the page that describes the project (C-36), and a public address, if there is one, leaves Trail. */
 export function ProjectCard({ project }: { project: Project }) {
-  const { name, description, category, status, preview, link } = project;
+  const { slug, name, description, category, status, preview, link } = project;
 
   return (
     <article className="flex overflow-hidden rounded-2xl border bg-card">
@@ -14,6 +15,15 @@ export function ProjectCard({ project }: { project: Project }) {
         <h3 className="font-display text-xl leading-tight font-[650]">{name}</h3>
         <p className="text-sm leading-relaxed text-pretty text-muted-foreground">{description}</p>
         <div className="mt-auto flex flex-col items-start pt-1">
+          <Link
+            href={`/projects/${slug}`}
+            className="flex min-h-11 items-center gap-1.5 rounded-lg text-sm font-medium underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground active:decoration-foreground"
+          >
+            <span>
+              View project details<span className="sr-only">: {name}</span>
+            </span>
+            <ArrowRightIcon aria-hidden className="size-4 shrink-0" />
+          </Link>
           {link && (
             <a
               href={link.href}

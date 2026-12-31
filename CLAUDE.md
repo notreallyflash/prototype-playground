@@ -51,11 +51,12 @@ app/
 ├── api/auth/                 sign-in and sign-out (open)
 ├── thumbnails/[file]/        serves thumbnails after an access check
 ├── how-it-works/[slug]/      shows a prototype's HOW_IT_WORKS.md, signed in only
+├── projects/[slug]/          describes one project from More projects, signed in only; it runs nothing (C-36)
 ├── page.tsx                  gallery
 └── layout.tsx                root layout + ThemeProvider
 components/ui/                shadcn components (only the ones in use)
 components/control-panel/     shared ControlPanelLayout, SliderControl, usePersistentState
-components/gallery/           gallery UI; more-projects/ is the hand-written list of work outside Trail
+components/gallery/           gallery UI; more-projects/ is the hand-written list of work outside Trail, and the page about each
 components/nightwire/         Nightwire's theme and components, shared with Nightwire Tuner
 components/prototype-doc/     the HOW_IT_WORKS.md page and its Markdown elements
 components/theme-selector.tsx the theme menu: Light, Dark, Match device
