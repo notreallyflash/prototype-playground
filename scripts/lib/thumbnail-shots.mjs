@@ -11,7 +11,7 @@ const DEFAULT = { width: 640 };
 
 /** @type {Record<string, { width: number, prepare?: (page: import("playwright").Page) => Promise<void> }>} */
 const SHOTS = {
-  // Its curve and its controls, with the object on its way.
+  // Its curve and its controls, with the object on its way: past the middle of the track, where its name is written.
   "motion-tuner": {
     width: 1024,
     async prepare(page) {
@@ -21,7 +21,7 @@ const SHOTS = {
         for (const animation of document.getAnimations()) {
           if (!(animation.effect instanceof KeyframeEffect) || animation instanceof CSSTransition) continue;
           animation.pause();
-          animation.currentTime = Number(animation.effect.getComputedTiming().duration) * 0.55;
+          animation.currentTime = Number(animation.effect.getComputedTiming().duration) * 0.7;
         }
       });
     },

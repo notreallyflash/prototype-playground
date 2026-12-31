@@ -45,9 +45,9 @@ export const PROJECTS: Project[] = [
   },
   {
     name: "Pebble",
-    description: "Designed to make spending, saving and account information easier to scan.",
-    category: "Personal finance",
-    status: "Paused",
+    description: "Keeps your own money private, and shares only chosen wallets and expenses with your family. The backend is being built; the apps aren't yet.",
+    category: "Personal and family finance",
+    status: "In development",
   },
   {
     name: "Veridian",
