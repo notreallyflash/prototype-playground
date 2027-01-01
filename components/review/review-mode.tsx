@@ -120,6 +120,7 @@ export function ReviewMode({
           session={viewed}
           plan={plan}
           prototype={prototype}
+          slug={slug}
           heading={heading}
           when={when}
           onClose={() => (setViewing(null), go())}

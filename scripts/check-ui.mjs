@@ -37,7 +37,9 @@ import { motionTunerWorkbenchChecks } from "./lib/motion-tuner-checks.mjs";
 import { nightwireChecks } from "./lib/nightwire-checks.mjs";
 import { nightwireDailyChecks } from "./lib/nightwire-daily-checks.mjs";
 import { nightwireTunerChecks } from "./lib/nightwire-tuner-checks.mjs";
+import { recordChecks } from "./lib/record-checks.mjs";
 import { reviewChecks } from "./lib/review-checks.mjs";
+import { signInDesignChecks } from "./lib/sign-in-checks.mjs";
 import { startGatedServer } from "./lib/server.mjs";
 import { resetStockroom, stockroomChecks, stockroomReliability } from "./lib/stockroom-checks.mjs";
 import { RELIABILITY_GROUPS } from "./lib/stockroom-reliability-checks.mjs";
@@ -186,8 +188,8 @@ async function signInChecks(browser, url) {
       check(`${label}: sign-in has no horizontal overflow`, await noOverflow(page));
       const small = await smallTargets(page);
       check(`${label}: sign-in tap targets ≥ 44px`, small.length === 0, JSON.stringify(small));
-      check(`${label}: sign-in password field is labelled`, (await page.getByLabel("Password").count()) === 1);
-      await page.getByLabel("Password").fill("not-the-password");
+      check(`${label}: sign-in password field is labelled`, (await page.getByLabel("Password", { exact: true }).count()) === 1);
+      await page.getByLabel("Password", { exact: true }).fill("not-the-password");
       await page.getByRole("button", { name: "Sign in" }).click();
       await page.waitForURL(/error=invalid/);
       // By id: Next's route announcer also has role="alert".
@@ -414,14 +416,18 @@ async function motionTunerChecks(browser, url) {
 }
 
 /** Each group of GROUPS (scripts/lib/check-groups.mjs), by name. The reliability group runs one part at a time. */
-function runners(browser, url, { prototypes, slugs, port }) {
+function runners(browser, url, { prototypes, slugs, port, password }) {
   const tools = { check, withPage };
   return {
     platform: () => platformChecks(browser, url, prototypes),
-    "sign-in": () => signInChecks(browser, url),
+    "sign-in": async () => {
+      await signInChecks(browser, url);
+      await signInDesignChecks(browser, url, { ...tools, slugs, password, titles: prototypes.map((p) => p.metadata.title) });
+    },
     identity: () => identityChecks(browser, url, { ...tools, slugs }),
     "gallery-links": () => galleryLinkChecks(browser, url, { ...tools, slugs }),
     review: () => reviewChecks(browser, url, { ...tools, slugs }),
+    records: () => recordChecks(browser, url, { ...tools, slugs }),
     "motion-tuner": () => motionTunerChecks(browser, url),
     "motion-tuner-workbench": () => motionTunerWorkbenchChecks(browser, url, tools),
     nightwire: () => nightwireChecks(browser, url, tools),
@@ -460,11 +466,11 @@ async function main() {
   }
 
   const started = performance.now();
-  const { server, url, cookie } = await startGatedServer({ root: ROOT, port: args.port });
+  const { server, url, cookie, password } = await startGatedServer({ root: ROOT, port: args.port });
   session = cookie;
   const browser = await chromium.launch();
   const version = browser.version();
-  const run = runners(browser, url, { prototypes, slugs, port: args.port });
+  const run = runners(browser, url, { prototypes, slugs, port: args.port, password });
   let counted = 0;
   const tools = {
     begin: (entry) => {

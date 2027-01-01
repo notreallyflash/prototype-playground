@@ -4,7 +4,7 @@
 import { chooseTheme } from "./theme-checks.mjs";
 
 /** The prototypes with a test plan, with their titles and how many tasks each plan has. */
-const PLANS = [
+export const PLANS = [
   ["meeting-room", "Atrium", 7],
   ["stockroom", "Stockroom", 6],
   ["nightwire", "Nightwire", 6],

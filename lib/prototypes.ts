@@ -5,6 +5,7 @@ import path from "node:path";
 import { notFound } from "next/navigation";
 import { requireAccess } from "@/lib/access/server";
 import { readRegister } from "@/lib/entry-numbers.mjs";
+import type { Stage } from "@/lib/lifecycle.mjs";
 import type { PrototypeMetadata } from "@/lib/metadata.mjs";
 import {
   DOC_FILE,
@@ -14,6 +15,7 @@ import {
   thumbnailsDir,
 } from "@/lib/prototype-discovery.mjs";
 import { assertPublicRoutesCurrent } from "@/lib/public-routes.mjs";
+import { RECORD_FILE, recordStage } from "@/lib/records.mjs";
 
 export type { PrototypeMetadata };
 
@@ -25,9 +27,11 @@ export type Prototype = PrototypeMetadata & {
 /**
  * A prototype as the signed-in gallery sees it: with its permanent entry
  * number (D-19), or null if it has none yet (`check:metadata` fails then).
- * Public code paths use Prototype, which has no number.
+ * `stage` is the one its RECORD.md states, or null without a sound record
+ * (`test:units` fails then). Public code paths use Prototype, which has
+ * neither: a record is private, like the number.
  */
-export type GalleryPrototype = Prototype & { entry: number | null };
+export type GalleryPrototype = Prototype & { entry: number | null; stage: Stage | null };
 
 const ROOT = process.cwd();
 
@@ -70,6 +74,15 @@ function readPrototypes(): Prototype[] {
     .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
 }
 
+/** A prototype's RECORD.md, read by the slug discovery found, never by one asked for. */
+function readRecord(slug: string): string | null {
+  try {
+    return fs.readFileSync(path.join(prototypesDir(ROOT), slug, RECORD_FILE), "utf8");
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Every prototype, for signed-in visitors only (private data). The only
  * reader of the entry-number register: the public functions below never
@@ -81,6 +94,7 @@ export async function getPrototypes(): Promise<GalleryPrototype[]> {
   return readPrototypes().map((p) => ({
     ...p,
     entry: Object.hasOwn(entries, p.slug) ? entries[p.slug] : null,
+    stage: recordStage(readRecord(p.slug) ?? ""),
   }));
 }
 
@@ -105,6 +119,18 @@ export async function getPrototypeDoc(
   } catch {
     return { prototype, source: null };
   }
+}
+
+/**
+ * A prototype with the text of its RECORD.md, for signed-in visitors only:
+ * getPrototype checks access. A record is never public. Read by the slug
+ * discovery found, like the documentation.
+ */
+export async function getPrototypeRecord(
+  slug: string,
+): Promise<{ prototype: GalleryPrototype; source: string | null } | undefined> {
+  const prototype = await getPrototype(slug);
+  return prototype ? { prototype, source: readRecord(prototype.slug) } : undefined;
 }
 
 /**

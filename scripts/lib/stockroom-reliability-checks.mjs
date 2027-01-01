@@ -924,7 +924,7 @@ async function signOutChecks(open, other, check) {
     await d.alert("signed out").waitFor();
     await d.sheet.getByRole("link", { name: "Sign in" }).click();
     await page.waitForURL(/\/login/);
-    await page.getByLabel("Password").waitFor();
+    await page.getByLabel("Password", { exact: true }).waitFor();
     const shown = await page.evaluate(() => document.documentElement.outerHTML + [...document.querySelectorAll("input")].map((i) => i.value).join());
     check(say("after a session expires, the sign-in page shows nothing that was typed"), !shown.includes("SECRET-PO"));
     await signIn();
@@ -1030,7 +1030,7 @@ async function signOutChecks(open, other, check) {
       note.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await page.waitForURL(/\/login/);
-    await page.getByLabel("Password").waitFor();
+    await page.getByLabel("Password", { exact: true }).waitFor();
     await page.context().addCookies(cookies);
     await d.visit("p_044");
     check(say("what is typed while leaving is cleared too"), (await d.sheet.getByLabel("Note").inputValue()) === "");
@@ -3970,7 +3970,7 @@ async function leavingChecks(open, other, check) {
     await answered;
     leave();
     await page.waitForURL(/\/login/);
-    await page.getByLabel("Password").waitFor();
+    await page.getByLabel("Password", { exact: true }).waitFor();
     const kept = await page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.includes(":draft:")).map((k) => sessionStorage.getItem(k)).join());
     check(say("signed out after the answer: the sign-in page keeps none of it"), kept === "" && (await levelOf("p_055")) === start + 24, `kept "${kept}"`);
     await page.context().addCookies(cookies.filter((c) => c.name !== "trail_signed_out"));

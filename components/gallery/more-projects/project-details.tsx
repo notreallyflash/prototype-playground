@@ -28,7 +28,7 @@ const PANEL = "rounded-2xl border bg-card p-5 sm:p-6";
  */
 export function ProjectDetails({ project }: { project: Project }) {
   const { slug, name, description, about, category, status, preview, link, exists, missing, extras = [] } = project;
-  const at = STAGE_STRIP.indexOf(status as (typeof STAGE_STRIP)[number]);
+  const at = STAGE_STRIP.findIndex((stage) => stage === status);
   const next = PROJECTS[(PROJECTS.indexOf(project) + 1) % PROJECTS.length];
 
   return (

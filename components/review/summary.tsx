@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type RefObject } from "react";
-import { CopyIcon, RotateCcwIcon } from "lucide-react";
+import Link from "next/link";
+import { ArrowRightIcon, CopyIcon, RotateCcwIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BUTTON, HumanNote, PANEL, SeverityTag, StatusMark, statusLabel } from "./parts";
 import { placeOf, summarize, summaryMarkdown } from "./session";
@@ -11,6 +12,8 @@ type Props = {
   session: Session;
   plan: Plan;
   prototype: string;
+  /** The prototype's slug, for the way to its record. */
+  slug: string;
   heading: RefObject<HTMLHeadingElement | null>;
   when: (instant: string) => string;
   /** Absent when another review is under way: only one can be open. */
@@ -23,7 +26,7 @@ type Props = {
  * what was blocked, and the findings by severity. Counts only: no score, no
  * rating, and no word about whether the prototype is good enough.
  */
-export function Summary({ session, plan, prototype, heading, when, onReopen, onClose }: Props) {
+export function Summary({ session, plan, prototype, slug, heading, when, onReopen, onClose }: Props) {
   const s = summarize(session, plan);
   const [copied, setCopied] = useState<"" | "yes" | "no">("");
   const counts: { status: TaskStatus; n: number }[] = [
@@ -105,6 +108,24 @@ export function Summary({ session, plan, prototype, heading, when, onReopen, onC
             {s.observations.length > 0 && <FindingGroup title="Observations" findings={s.observations} plan={plan} />}
           </div>
         )}
+      </section>
+
+      {/* From a review to the record: by hand, through a person (C-40). */}
+      <section aria-labelledby="summary-next" data-summary-next className={PANEL}>
+        <h2 id="summary-next" className="font-display text-xl leading-tight font-[650]">
+          From this review to the record
+        </h2>
+        <p className="mt-2 leading-relaxed text-pretty text-muted-foreground">
+          Nothing here reaches {prototype}&apos;s record by itself. Copy the summary as Markdown and read it with the prototype&apos;s owner. What is agreed is written into the record as a dated
+          entry, with the decision and its reason. A finding does not change the prototype&apos;s stage.
+        </p>
+        <Link
+          href={`/record/${slug}`}
+          className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg font-medium underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground active:decoration-foreground"
+        >
+          Open {prototype}&apos;s record
+          <ArrowRightIcon aria-hidden className="size-4 shrink-0" />
+        </Link>
       </section>
 
       <div className="flex flex-col gap-2 border-t pt-6 sm:flex-row sm:flex-wrap">

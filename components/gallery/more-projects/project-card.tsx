@@ -3,7 +3,8 @@ import { ArrowRightIcon, ArrowUpRightIcon } from "lucide-react";
 import { Cover } from "@/components/covers/cover";
 import { cn } from "@/lib/utils";
 import { CARD, COVER_MOTION } from "../card-styles";
-import { STAGE_STRIP, type Project } from "./projects";
+import { StageMark } from "@/components/lifecycle/stage-mark";
+import type { Project } from "./projects";
 
 /**
  * A project that is described here, not run: its cover, what it is and where
@@ -13,7 +14,6 @@ import { STAGE_STRIP, type Project } from "./projects";
  */
 export function ProjectCard({ project }: { project: Project }) {
   const { slug, name, description, category, status, link } = project;
-  const stage = STAGE_STRIP.indexOf(status as (typeof STAGE_STRIP)[number]);
 
   return (
     <article className={cn(CARD, "relative")}>
@@ -23,18 +23,7 @@ export function ProjectCard({ project }: { project: Project }) {
       <div className="flex min-w-0 flex-1 flex-col gap-2.5 p-5 sm:p-6">
         <div className="annotation flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-muted-foreground">
           <span>{category}</span>
-          <span className="flex shrink-0 items-center gap-2 text-foreground">
-            {/* Five stages, this far along. The words beside it say which. */}
-            <span aria-hidden className="flex gap-1">
-              {STAGE_STRIP.map((name, index) => (
-                <span key={name} className={cn("h-1.5 w-3 rounded-full", index <= stage ? "bg-foreground" : "bg-border")} />
-              ))}
-            </span>
-            <span>
-              <span className="sr-only">Status: </span>
-              {status}
-            </span>
-          </span>
+          <StageMark stage={status} label="Status" />
         </div>
         <h3 className="font-display text-2xl leading-tight font-[650] text-balance">{name}</h3>
         <p className="text-[0.95rem] leading-relaxed text-pretty text-muted-foreground">{description}</p>

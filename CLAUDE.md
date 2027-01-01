@@ -48,12 +48,14 @@ app/
 │   ├── page.tsx              thin internal page: metadata + <Prototype header={…} />
 │   ├── metadata.json
 │   ├── HOW_IT_WORKS.md
+│   ├── RECORD.md             why it exists, its stage, decisions, iterations, next action (C-40)
 │   └── ...                   types.ts, data.ts, pure logic, one file per component
 ├── p/<slug>/page.tsx         GENERATED public routes, one per public prototype; never edit
-├── login/page.tsx            sign-in page (open)
+├── login/                    sign-in page (open): the page, its form and its artwork (C-41)
 ├── api/auth/                 sign-in and sign-out (open)
 ├── thumbnails/[file]/        serves thumbnails after an access check
 ├── how-it-works/[slug]/      shows a prototype's HOW_IT_WORKS.md, signed in only
+├── record/[slug]/            shows a prototype's RECORD.md and its stage, signed in only (C-40)
 ├── review/[slug]/            Review Mode for one prototype, signed in only; kept in the browser (C-38)
 ├── projects/[slug]/          describes one project from More projects, signed in only; it runs nothing (C-36)
 ├── page.tsx                  gallery
@@ -62,6 +64,7 @@ components/ui/                shadcn components (only the ones in use)
 components/control-panel/     shared ControlPanelLayout, SliderControl, usePersistentState
 components/gallery/           gallery UI; more-projects/ is the hand-written list of work outside Trail, and the page about each
 components/review/            Review Mode: the test plans (plans.ts), the session logic and the screens (C-38)
+components/lifecycle/         the stage on a card and on a record's page: one drawing for prototypes and projects
 components/covers/            the cover of every prototype and project: drawn SVG, one per slug (C-37)
 components/nightwire/         Nightwire's theme and components, shared with Nightwire Tuner
 components/prototype-doc/     the HOW_IT_WORKS.md page and its Markdown elements
@@ -72,6 +75,8 @@ lib/public-routes.mjs         the rules for generated public routes
 lib/prototype-props.ts        props every prototype.tsx takes
 lib/region.mjs                Trail's region: Kuwait's days and times, dinars, reading typed numbers (C-34)
 lib/metadata.mjs              the metadata rules, shared by app and scripts
+lib/lifecycle.mjs             Trail's one lifecycle: the five stages and what each means (C-40)
+lib/records.mjs               the rules for RECORD.md, and how its stage is read
 lib/markdown.mjs              the small Markdown reader for HOW_IT_WORKS.md (no dependency)
 lib/prototypes.ts             app-side wrapper: getPrototypes() (signed in) / requirePublicPrototype()
 lib/unsaved.ts                unsaved input kept in a tab (`trail:<slug>:draft:…`), forgotten after any sign-out
@@ -95,7 +100,7 @@ idea (owner) → agent creates app/prototypes/<slug>/ → Trail discovers metada
 The folder is the prototype. The one thing to register is its permanent entry number (D-19), which `check:metadata` requires: `npm run number -- <slug>` when it is added, `npm run number -- --retire <slug>` when its folder is deleted, `--rename <old> <new>` when its slug changes. Never edit `lib/entry-numbers.json` by hand: numbers are never changed or reused. A renamed prototype's old slug can't be numbered again in the same PR.
 
 1. Pick a kebab-case slug and create `app/prototypes/<slug>/`. Every folder there must be a valid prototype: a non-kebab name, a missing `metadata.json` or invalid metadata fails the build. Next's reserved folders (`_private`, `(group)`, `[dynamic]`) are skipped.
-2. Add `metadata.json` (exact shape below), `prototype.tsx`, `page.tsx` (see "Entry point") and `HOW_IT_WORKS.md`, plus any assets the prototype imports.
+2. Add `metadata.json` (exact shape below), `prototype.tsx`, `page.tsx` (see "Entry point"), `HOW_IT_WORKS.md` and `RECORD.md` (see "Records"), plus any assets the prototype imports.
 3. Split the code as described under "Self-contained and decomposed".
 4. If it has tunable parameters, use `ControlPanelLayout` + `SliderControl` + `usePersistentState`.
 5. Check it at 375px and at desktop width, in light and dark.
@@ -176,6 +181,18 @@ Every prototype has a `HOW_IT_WORKS.md`, kept current with every change. Signed-
 - **Key Dependencies**, **Component Tree**, **Error Handling**, **File Structure**.
 
 The in-app reader (`lib/markdown.mjs`) shows headings, paragraphs, nested lists, fenced code blocks, tables, `code`, bold, emphasis and `https` links. Anything else, HTML and images included, appears as plain text, so keep to those. Diagrams go in fenced code blocks, which keep their line breaks and scroll sideways inside their own box.
+
+### Records
+
+- Every prototype has a `RECORD.md` beside its `HOW_IT_WORKS.md` (C-40), read in the app at `/record/<slug>`. HOW_IT_WORKS says how it is built; the record says why it exists, where it stands and what was decided.
+- Ten `## ` sections, in this order: **Purpose**, **Problem or question**, **Requested by**, **Success test**, **Stage**, **What exists**, **Decisions**, **Guided review**, **Iterations**, **Next action**. `npm run test:units` fails if one is missing, empty or out of order (`lib/records.mjs`).
+- **Never invent.** No request, user finding, measurement or outcome that is not documented. Write "Not asked yet" where nobody asked, and say a success test is proposed when the owner has not agreed it. Copy a new record's facts from the code, `docs/DECISIONS.md` and the commit history.
+- **Stage:** the first line under `## Stage` is exactly one of Research, Concept, In development, Working prototype, Deployed (`lib/lifecycle.mjs`), and nothing else on that line. Use those five words and their meanings everywhere a stage is shown; never a second list. A prototype that runs in Trail is a Working prototype. **Nothing is Deployed** until it is hosted with the owner's approval; running on this computer is not deployment.
+- **Changing a stage, promoting or archiving a prototype is the owner's decision.** Never do it because a review finished or a finding was written. There is no control for it in the app, and none may be added.
+- **Iterations** are dated entries (`### YYYY-MM-DD What changed`): what changed, what was learned if anything was, and what is still open. Add one in the same commit as a change a visitor would notice.
+- **From a review to the record, by hand:** a reviewer copies the summary as Markdown; the owner reads it; what is agreed goes under Iterations with the decision and its reason. A finding is one person's observation until then. Nothing in the app may write to a record.
+- A record is private, like the documentation: nothing public may read it. `metadata.json` keeps its seven keys (D-08); a record adds none.
+- Editing a record is an edit to the prototype's folder: bump `updatedAt`.
 
 ### Self-contained and decomposed
 
@@ -275,7 +292,14 @@ The in-app reader (`lib/markdown.mjs`) shows headings, paragraphs, nested lists,
 - The summary is copied as Markdown (`summaryMarkdown` in `session.ts`). Text a person typed is escaped and a note of several lines stays one list item; keep both when the format changes.
 - Reviews live in the browser only (`trail:review:<slug>`). Never send them anywhere, record anything while a prototype is used, or read or write a prototype's own keys from the review page.
 - Never add a score, a rating, a percentage or a pass mark. Findings are a person's observations, not verified defects, and a finished review does not approve anything: keep those sentences on the page.
+- A finished review says how its findings reach the record and links to it (`summary.tsx`); keep that panel, and keep it saying that a finding does not change the stage.
 - `npm run check:ui -- --only review` runs Review Mode's browser checks alone (a partial run). Its list of plans (`scripts/lib/review-checks.mjs`) names each slug and its number of tasks: update it with the plan.
+
+### Sign-in page
+
+- `app/login/` is open to signed-out visitors, and so is every file it loads. Nothing there may name or show a prototype, a project, a count, an entry number or a cover, and it must not import from `components/covers/` or `components/gallery/` (C-41). Its artwork is its own (`trail-art.tsx`).
+- It is an ordinary form posting `password` and `next` to `/api/auth/login`, and must sign in with scripts off. Never move sign-in into a client fetch, a server action or another route, and never keep the password in state or storage.
+- A control added there must not contain the word "password" alone in its name without the checks finding the field by its exact label (`{ exact: true }`).
 
 ### Covers
 
@@ -329,6 +353,7 @@ The in-app reader (`lib/markdown.mjs`) shows headings, paragraphs, nested lists,
 - Before finishing a prototype, run `npm run finish -- <slug>`. For changes outside a prototype (shared components, `lib/`, scripts, docs), run `npm run verify` (metadata, lint, typecheck, production build) and `npm run check:ui -- --no-build`, plus the test suite for what you touched.
 - End every task with a short summary: what changed, how you checked it, and once hosting exists, the preview link so the owner can open it on their phone.
 - Record significant implementation decisions in `docs/DECISIONS.md`. `ROADMAP.md` is the central tracker; propose changes to it, but don't make them without the owner's approval.
+- A sprint's checklist lives in `docs/SPRINT-2027-01.md`: four states (Complete, In progress, Blocked, Deferred), each completed item with its evidence.
 - When something goes wrong and gets fixed, add the lesson to this file under "Lessons". This file should grow over time.
 - Scope: follow [docs/SCOPE.md](docs/SCOPE.md). Anything under `docs/future/` is research, not a requirement (D-18).
 
@@ -460,3 +485,5 @@ Add these only when a prototype needs them, installed at the repo root:
 - Content that arrives after hydration moves the page twice: the browser restores the scroll position against the short first page and stops short, and scroll anchoring then follows whatever stayed mounted. Review Mode holds the height until storage is read and turns anchoring off (`[overflow-anchor:none]`). Check a reload from a scrolled position, not from the top.
 - `String.replace(a, b)` reads `` $` ``, `$'` and `$&` in `b`. A script that pastes code into a file must pass a function: `replace(a, () => b)`.
 - A check that takes the first `[aria-expanded]` on the page breaks when the header gains a menu: Motion Tuner's measured its drawer against the theme button. Look inside `main`, or by the control's name.
+- Playwright's `getByLabel("Password")` also matches a button whose `aria-label` is "Show password": a label is matched as a substring, on any element. The sign-in redesign would have broken three Stockroom waits with a strict-mode error. Find a field by its exact label.
+- `preserveAspectRatio="xMidYMid slice"` in a wide, short box shows only the middle of the drawing: a band 768 wide and 160 tall showed a fifth of the sign-in artwork's height and cut its subject off. Keep the subject in the middle quarter, and look at the narrowest and the widest box before deciding it is composed.

@@ -18,6 +18,7 @@ export const GROUPS = [
   { name: "identity", needs: [], about: "Field Notes: focus, contrast, type, states" },
   { name: "gallery-links", needs: [], about: "the way back to the gallery, and Trail's frame" },
   { name: "review", needs: [], about: "Review Mode" },
+  { name: "records", needs: [], about: "each prototype's record, and the stage on every card" },
   { name: "motion-tuner", needs: ["motion-tuner"], about: "Motion Tuner's controls" },
   { name: "motion-tuner-workbench", needs: ["motion-tuner"], about: "Motion Tuner's workbench" },
   { name: "nightwire", needs: ["nightwire", "nightwire-tuner"], about: "Nightwire with its look" },

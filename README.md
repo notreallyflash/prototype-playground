@@ -1,6 +1,6 @@
 # Trail
 
-Try ideas before they're built for real. Trail is a private gallery of working prototypes: one Next.js app that holds many small, self-contained ones, so an idea can be used and judged before anyone commits to building it.
+Try ideas before they're built for real. Trail is a private prototype lab: ideas become prototypes, prototypes are tested, and findings become decisions. It is one Next.js app that holds many small, self-contained prototypes, so an idea can be used and judged before anyone commits to building it.
 
 ![The Trail gallery in dark mode, with an introduction above its apps, Stockroom first](docs/readme/gallery-dark.webp)
 
@@ -13,7 +13,9 @@ Trail was built to a brief titled "Designers, you need a prototype playground". 
 - **A prototype is a folder.** `app/prototypes/<slug>/` holds a `metadata.json`, an entry component, a thin page and a `HOW_IT_WORKS.md`. There is no registry to edit and no "new prototype" button. Invalid metadata fails the build.
 - **The gallery finds it.** Cards show a cover drawn for the prototype (original artwork about its idea, not a picture of its screen), the title, tags and a permanent entry number, in two sections worked out from the tags: apps and design tools. Search and tag filters animate with view transitions, and update instantly when reduced motion is on. Below them, **More projects** lists work outside Trail at its real stage; each has a cover and a page that says what exists and what doesn't. It is written by hand (`components/gallery/more-projects/projects.ts`) and isn't part of the count or the search.
 - **Each prototype explains itself.** The title in a prototype's header opens its `HOW_IT_WORKS.md` as a page in the app, at `/how-it-works/<slug>`, so a colleague can read what it does and how it is built without opening GitHub. Signed in only, like everything else.
-- **Review Mode.** From a prototype's header, start a guided review: follow its test plan, mark each task completed, blocked or not applicable, write down observations and issues with a severity, and finish with a summary. Reviews stay in your browser; nothing is sent anywhere, and nothing is scored (C-38).
+- **Each prototype keeps a record.** Beside how it works, every prototype has a `RECORD.md`, read in the app at `/record/<slug>`: why it exists, who asked (or "Not asked yet"), its success test, its stage, what was decided, dated iterations and the next action. Nothing is invented: the five records written on 1 January 2027 say that no colleague has asked for or tried any of them yet (C-40).
+- **One lifecycle.** Research, Concept, In development, Working prototype, Deployed, with one meaning each (`lib/lifecycle.mjs`). Every card shows its stage the same way. The five prototypes are working prototypes: they run on the computer Trail is built on. Nothing is deployed.
+- **Review Mode.** From a prototype's header, start a guided review: follow its test plan, mark each task completed, blocked or not applicable, write down observations and issues with a severity, and finish with a summary. Reviews stay in your browser; nothing is sent anywhere, and nothing is scored (C-38). A finished review reaches a prototype's record only by hand: copy it as Markdown, read it with the owner, and write down what was agreed.
 - **Thumbnails are captured, not drawn.** `npm run thumbnails` runs a production build in headless Chromium and screenshots each prototype in light and dark.
 - **Private by default.** A production build is always behind a shared-password sign-in. A prototype marked `"public": true` gets its own page at `/p/<slug>`. Nothing is public today.
 - **Shared parts stay shared.** Design tokens, a small set of UI components and a control panel keep prototypes consistent. The panel sits at the side on desktop and in a bottom sheet on phones, with Reset and Randomize built in. Everything is designed for a 375px screen first, in both themes.
@@ -140,6 +142,8 @@ app/
   p/<slug>/                generated public routes, one per public prototype (none today)
   api/                     sign-in and sign-out, and a prototype's own API
   login/, thumbnails/      the sign-in page; the route that serves thumbnails
+  how-it-works/, record/   a prototype's documentation and its record, as pages
+  review/, projects/       Review Mode; the pages that describe projects outside Trail
 components/                shared UI: gallery, control panel, headers, shadcn components
 lib/
   access/                  sessions, passwords, rate limiting, the build-time allowlist
@@ -170,6 +174,7 @@ CLAUDE.md is written as instructions for the agent, but it is also the most comp
 | What was decided and why, including where Trail departs from the brief | [docs/DECISIONS.md](docs/DECISIONS.md) |
 | What is in scope, and what is deliberately not | [docs/SCOPE.md](docs/SCOPE.md) |
 | Requirements, milestones and the evidence for each | [ROADMAP.md](ROADMAP.md) |
+| The sprint of 1–3 January 2027: what is complete, in progress, blocked and deferred, with evidence | [docs/SPRINT-2027-01.md](docs/SPRINT-2027-01.md) |
 | What to show in the 31 December demonstration, and in what order | [docs/SUPERVISOR-DEMO-GUIDE.md](docs/SUPERVISOR-DEMO-GUIDE.md) |
 | How to run, switch and recover Trail for it, and what was tested | [docs/DEMO-OPERATIONS.md](docs/DEMO-OPERATIONS.md) |
 | The state on 23 December 2026, known limitations and the hosting work that remains | [docs/HANDOVER.md](docs/HANDOVER.md) |
@@ -186,4 +191,5 @@ Trail runs locally. The limits below are known and recorded; [docs/HANDOVER.md](
 - **No CI result for the 31 December release.** The workflow is configured, but GitHub blocked the job from starting because of a billing restriction on the account. The release was verified locally and must not be merged until the job has run and passed.
 - **Tested in one browser engine.** The browser checks run in headless Chromium, with phone sizes emulated. There has been no test on a physical phone, in Safari, or with a screen reader.
 - **Public sharing is unfinished.** The public routes work, but Open Graph images and videos for public prototypes are not built, so nothing is public.
+- **No outside evidence yet.** No colleague has asked for a prototype or been watched using one. Each prototype's record says so, and its success test is a proposal until the owner agrees it.
 - **A shared password, not accounts.** That was the decision for this version (D-16); the session code is written so that single sign-on can replace it.

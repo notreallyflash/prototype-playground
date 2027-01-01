@@ -3,7 +3,7 @@
 The central tracker for Trail: milestones, requirements, priorities, dependencies, acceptance criteria, completed work and deferred items. **Changes need the owner's approval.**
 
 - **Sources:** the original brief ("Designers, you need a prototype playground"), especially its section 5 (Definition of Done), and the decisions in [docs/DECISIONS.md](docs/DECISIONS.md) (`D-` accepted, `C-` proposed, `P-` pending).
-- **Last updated:** 2026-12-31 (the project details pages now carry each project's documented facts; before that the same day, the pages recorded as built but not in the demonstration; before that the same day, the release position added, under [Release position, 31 December 2026](#release-position-31-december-2026); nothing in the milestones or the register below was changed). Before that, 2026-12-23 (M4, Internal Pilot Readiness, added as a proposed milestone with nothing in it started. Before that, `main` = `da600c7`, after PRs #1–#19: an independent read-only audit of `065239a`, and its corrections in PR #19: Stockroom on plain-HTTP LAN addresses, stale statuses, and the D-06 review recorded as partial). The state on 23 December in one place: [docs/HANDOVER.md](docs/HANDOVER.md).
+- **Last updated:** 2027-01-01 (the January 2027 section added, under [January 2027](#january-2027): the sprint of 1–3 January and what is proposed after it; nothing in the milestones, the register or the 31 December section was changed). Before that, 2026-12-31 (the project details pages now carry each project's documented facts; before that the same day, the pages recorded as built but not in the demonstration; before that the same day, the release position added, under [Release position, 31 December 2026](#release-position-31-december-2026); nothing in the milestones or the register below was changed). Before that, 2026-12-23 (M4, Internal Pilot Readiness, added as a proposed milestone with nothing in it started. Before that, `main` = `da600c7`, after PRs #1–#19: an independent read-only audit of `065239a`, and its corrections in PR #19: Stockroom on plain-HTTP LAN addresses, stale statuses, and the D-06 review recorded as partial). The state on 23 December in one place: [docs/HANDOVER.md](docs/HANDOVER.md).
 
 ## Legend
 
@@ -273,6 +273,58 @@ The milestones above and the register below record the state on 23 December and 
 - **Hosting, and everything in M4,** is as recorded above: proposed, not started, waiting on the approvals listed there. R22 and R07 / R39 remain deferred.
 - **Proposals for afterwards** are in [docs/POST-DEMO-ROADMAP.md](docs/POST-DEMO-ROADMAP.md). None is approved work.
 
+### January 2027
+
+Added on 1 January 2027 at the owner's request. Everything above is left as written. This section says where Trail is going next and what the sprint of 1–3 January did about it. The living checklist for that sprint, with the evidence for each item, is [docs/SPRINT-2027-01.md](docs/SPRINT-2027-01.md). **All of it is on branch `feat/trail-kuwait-localization` (pull request #38) and none of it is on `main`.**
+
+**Direction (owner, 2027-01-01): a private prototype lab.** Ideas become prototypes. Prototypes are tested. Findings become decisions. The gallery stays the way in; what Trail is for is the line from a question, to the prototype built to explore it, to a review of it, to a written decision.
+
+**January: the approved sprint and its foundation**
+
+| Item | Ref | Status |
+|---|---|---|
+| Sign-in page redesigned; signing in itself unchanged | C-41 | Built on the branch; see the checklist for its checks. Awaiting the independent review |
+| A record for each of the five prototypes (`RECORD.md`, read at `/record/<slug>`) | C-40 | Built on the branch. Each says "Not asked yet" where nobody asked; no success test has been agreed by the owner yet |
+| One lifecycle everywhere: Research, Concept, In development, Working prototype, Deployed | C-40 | Built on the branch. The five prototypes are Working prototype. Nothing is Deployed |
+| Review findings reach a record by hand, through the owner | C-40 | Built on the branch: a finished review says so and links to the record. Nothing writes to a record |
+| Review Mode v1 and its reliability fixes | C-38 | Built on the branch on 31 December; unchanged in this sprint except the link to the record |
+| Ten covers and the gallery reviewed | C-37 | See the checklist |
+| Fast and full verification | C-39 | Built on 31 December. A whole `check:full` in one command on the final code: see the checklist |
+| Independent product, accessibility and security review of the sprint | — | Not started: it is made by a separate session that did not build this, after the work is pushed |
+| A trial with colleagues | M4.5 | Blocked: only if the owner and the supervisor arrange it. Trail is not hosted, so it would be at the owner's computer |
+| Truthful GitHub and release status | D-15 | Holding: pull request #38 is open and unmerged; GitHub's "Checks" job is still blocked by the account's billing restriction, so the green-before-merge rule is not met |
+
+**February: proposed, not approved**
+- The whole path for one prototype, end to end: brief, prototype, review, decision, each written down.
+- An explicit way to promote or archive a prototype, as an owner's decision recorded in its record. Not a button.
+- Safer scaffolding for a new prototype through the agent workflow (`npm run finish` to require and check a record).
+- More projects moved towards the same record structure, from their own documents.
+- A trial with two or three colleagues, if approved.
+
+**March: proposed, not approved**
+- Preparing for hosting, only with the owner's explicit approval (M4.1's repository part).
+- A security review by someone who did not build Trail (M4.5).
+- A colleague trial on the local network or a host, subject to approval and to that review.
+- Whether collaboration would solve a need that has actually been seen.
+
+**Longer term**
+- A place where a colleague's problem becomes a prototype they can try within days, ending with a written decision.
+- Command discovery, comparing versions and single sign-on: only if real demand justifies them.
+
+**Nothing in February, March or "Longer term" is done, started or decided.** M4 and hosting stay as recorded above: proposed, with M4.1's deployment, M4.2 and the trial blocked on the approvals listed there.
+
+**Decisions that are the owner's to make** (none is made by this section)
+- [ ] Merge pull request #38, once the "Checks" job has run and passed on its latest commit (D-15). It cannot run until the billing restriction is lifted, which is the owner's to resolve.
+- [ ] Accept, change or reject C-36 to C-41, the choices made while building since 31 December. C-01 to C-35 also still await review; they are not approved by being listed here.
+- [ ] For each of the five prototypes: agree or replace the success test proposed in its record, and say what happens next (take it further, change it, or stop).
+- [ ] Nightwire and Nightwire Tuner: say what question each should answer. Their records say none is recorded.
+- [ ] Atrium: whether showing free times at rest should be proposed to the people who run the live product.
+- [ ] Whether a prototype's record should become a required file for `npm run finish` (proposed for February).
+- [ ] Whether and when to ask the supervisor for introductions to two or three colleagues (approved in principle on 29 December; not yet recorded as asked).
+- [ ] Hosting: P-02, the rate-limiting part of P-03, and everything under M4's "Unresolved until approved".
+- [ ] P-04 (how og:video is made), before anything is made public.
+- [ ] The sign-offs still open from December: the M1 foundation, the handover, and the owner's review of C-15.
+
 ---
 
 ## Requirements register
@@ -501,3 +553,4 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 | 2026-12-31 | Covers and the gallery redesign recorded (C-37): on the branch, not merged. The demonstration moved to port 3132 and the final build; the guides were updated to match | Owner asked for the redesign and for this update, 2026-12-31 |
 | 2026-12-31 | Project details pages recorded (C-36): built on the branch, not in the demonstration, their facts awaiting the independent inventory. The statement that later commits change documents only is corrected | Owner approved the screen and this update, 2026-12-31 |
 | 2026-12-31 | Project details pages: their facts now come from each project's own documents, after the independent inventory; the note that they awaited it is removed | Owner requested, 2026-12-31 |
+| 2027-01-01 | January 2027 section added: the direction (a private prototype lab), the sprint of 1–3 January with each item's state, February and March as proposals, and the decisions that are the owner's. Two decisions recorded as proposed: C-40 (records and one lifecycle) and C-41 (the sign-in redesign). No milestone, requirement or earlier entry changed; M4 and hosting stay proposed or blocked | Owner asked for the section and its framework, 2027-01-01; its contents await the owner's review |

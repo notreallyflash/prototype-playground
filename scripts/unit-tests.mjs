@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-const SHARED = [path.join("lib", "region.test.mjs"), path.join("components", "gallery", "dates.test.mjs")];
+const SHARED = [path.join("lib", "region.test.mjs"), path.join("lib", "records.test.mjs"), path.join("components", "gallery", "dates.test.mjs")];
 const dir = path.join(ROOT, "app", "prototypes");
 const files = fs
   .readdirSync(dir, { recursive: true })

@@ -80,7 +80,7 @@ test("reliability is in by default, out with --skip-reliability, and can be run 
 test("a group whose prototype isn't in the build is absent, which is not partial", () => {
   const plan = planRun(parseCheckArgs([], PARTS), ["motion-tuner"], PARTS);
   assert.equal(plan.partial, false);
-  assert.deepEqual(names(plan.run), ["platform", "sign-in", "identity", "gallery-links", "review", "motion-tuner", "motion-tuner-workbench"]);
+  assert.deepEqual(names(plan.run), ["platform", "sign-in", "identity", "gallery-links", "review", "records", "motion-tuner", "motion-tuner-workbench"]);
   assert.ok(names(plan.absent).includes("stockroom") && names(plan.absent).includes("lan"));
 });
 
@@ -122,7 +122,7 @@ test("a partial run never ends with the whole run's line, passing or failing", a
     const { summary } = await fake(plan, behaviour);
     const text = summary.lines.join("\n");
     assert.doesNotMatch(text, /^check:ui (passed|FAILED):/m);
-    assert.match(last(summary), /^check:ui PARTIAL (passed|FAILED): \d+\/\d+ checks in 13 of 16 groups, /);
+    assert.match(last(summary), /^check:ui PARTIAL (passed|FAILED): \d+\/\d+ checks in 14 of 17 groups, /);
     assert.match(last(summary, 1), /not release evidence/);
     assert.match(text, /Skipped, 3 groups:\n {2}stockroom-reliability \/ lostAnswerChecks \(--skip-reliability\)/);
   }
@@ -174,7 +174,10 @@ test("check:fast picks groups only for changes it knows, and always keeps Stockr
   assert.ok(ALWAYS.includes("stockroom") && !ALWAYS.includes(RELIABILITY));
   assert.deepEqual(selectForChange(["docs/DECISIONS.md", "README.md", "app/prototypes/nightwire/HOW_IT_WORKS.md"]), { full: false, groups: ALWAYS });
   assert.deepEqual(selectForChange(["app/prototypes/meeting-room/booking.ts"]).groups, [...ALWAYS, "atrium"]);
-  assert.deepEqual(selectForChange(["components/review/plans.ts", "app/review/[slug]/page.tsx"]).groups, [...ALWAYS, "review"]);
+  assert.deepEqual(selectForChange(["components/review/plans.ts", "app/review/[slug]/page.tsx"]).groups, [...ALWAYS, "review", "records"]);
+  assert.deepEqual(selectForChange(["app/prototypes/nightwire/RECORD.md"]).groups, [...ALWAYS, "records"]);
+  assert.ok(selectForChange(["components/lifecycle/stage-mark.tsx", "app/record/[slug]/page.tsx"]).groups.includes("records"));
+  assert.equal(selectForChange(["lib/lifecycle.mjs"]).full, true, "the lifecycle is shared code: the whole suite");
   assert.ok(selectForChange(["components/nightwire/theme.module.css"]).groups.includes("nightwire-tuner"));
   const known = new Set(GROUPS.map((group) => group.name));
   for (const file of ["app/prototypes/motion-tuner/x.ts", "app/prototypes/nightwire-tuner/x.ts", "app/prototypes/stockroom/x.ts", "components/gallery/gallery.tsx"]) {
@@ -269,7 +272,7 @@ test("check:fast on a clean branch of several commits compares with where it lef
     assert.equal(change.commits, 3);
     assert.deepEqual(change.files, ["app/prototypes/motion-tuner/prototype.tsx", "components/review/plans.ts", "docs/NOTES.md"], "all three commits, not only the last");
     assert.deepEqual(change.uncommitted, []);
-    assert.deepEqual(selectForChange(change.files).groups, ["platform", "sign-in", "stockroom", "motion-tuner", "motion-tuner-workbench", "review"]);
+    assert.deepEqual(selectForChange(change.files).groups, ["platform", "sign-in", "stockroom", "motion-tuner", "motion-tuner-workbench", "review", "records"]);
   } finally {
     r.done();
   }

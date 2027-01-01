@@ -1,4 +1,5 @@
 import type { StaticImageData } from "next/image";
+import { STAGES as LIFECYCLE, STAGE_MEANING, type Stage } from "@/lib/lifecycle.mjs";
 import launchpad from "./launchpad.webp";
 import loop from "./loop.webp";
 
@@ -13,7 +14,7 @@ export type Project = {
   description: string;
   category: string;
   /** Where it really is today, from the project's own documents. */
-  status: "Working prototype" | "In development" | "Research" | "Concept" | "Paused";
+  status: Exclude<Stage, "Deployed"> | "Paused";
   /** A picture that already existed. `kind` says on the card what it is; `note` says on its page what must not be read into it. */
   preview?: { image: StaticImageData; alt: string; kind: "Screenshot" | "Mock-up"; note?: string };
   /** Only an address that anyone can open. Private repositories are left out. */
@@ -28,14 +29,15 @@ export type Project = {
 };
 
 /** The stages every page shows, in order, with the project's own marked. None of these projects is deployed. */
-export const STAGE_STRIP = ["Research", "Concept", "In development", "Working prototype", "Deployed"] as const;
+export const STAGE_STRIP = LIFECYCLE;
 
-/** What each status means, the same words for every project that has it. */
+/**
+ * What each status means: Trail's one lifecycle (lib/lifecycle.mjs), the same
+ * words a prototype's record uses. "Paused" is not a stage: it says work on a
+ * project has stopped, wherever it had reached. No project is paused today.
+ */
 export const STAGES: Record<Project["status"], string> = {
-  "Working prototype": "It runs and can be used, outside Trail. It is a prototype, not a finished product.",
-  "In development": "It is being built, and is not finished.",
-  Research: "An investigation into a problem. It is not a product.",
-  Concept: "A defined idea. It is not an application yet.",
+  ...STAGE_MEANING,
   Paused: "Work on it has stopped for now.",
 };
 

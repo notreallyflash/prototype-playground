@@ -15,6 +15,7 @@ Each document has one job. Start with the [README](../README.md) for what Trail 
 | [SUPERVISOR-DEMO-GUIDE.md](SUPERVISOR-DEMO-GUIDE.md) | The 31 December demonstration: what to show, in what order, and what to say |
 | [DEMO-OPERATIONS.md](DEMO-OPERATIONS.md) | Running, checking and recovering Trail for that demonstration, and what was tested |
 | [HANDOVER.md](HANDOVER.md) | The state on 23 December 2026, kept as a record: what was done, known limitations, and the hosting work that remains |
+| [SPRINT-2027-01.md](SPRINT-2027-01.md) | The sprint of 1–3 January 2027: each item as Complete, In progress, Blocked or Deferred, with its evidence, and what is ready for independent review |
 | [POST-DEMO-ROADMAP.md](POST-DEMO-ROADMAP.md) | A proposal for what comes after the demonstration. Not approved work |
 
 Each prototype documents itself in its own folder: [Motion Tuner](../app/prototypes/motion-tuner/HOW_IT_WORKS.md), [Stockroom](../app/prototypes/stockroom/HOW_IT_WORKS.md), [Nightwire](../app/prototypes/nightwire/HOW_IT_WORKS.md), [Nightwire Tuner](../app/prototypes/nightwire-tuner/HOW_IT_WORKS.md), [Atrium](../app/prototypes/meeting-room/HOW_IT_WORKS.md).

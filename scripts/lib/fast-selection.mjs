@@ -18,14 +18,17 @@ const RULES = [
   // Text nobody runs.
   [/^(docs\/|ROADMAP\.md$|README\.md$|CLAUDE\.md$|\.github\/(?!workflows\/))/, []],
   [/^app\/prototypes\/[^/]+\/HOW_IT_WORKS\.md$/, []],
+  // A record is read by its page and by the gallery's cards (the stage).
+  [/^app\/prototypes\/[^/]+\/RECORD\.md$/, ["records"]],
   [/^thumbnails\//, []],
   // One prototype's own folder.
   [/^app\/prototypes\/([^/]+)\//, (m) => PROTOTYPES[m[1]] ?? null],
   [/^app\/p\//, []],
   // Shared pieces with a known reach.
-  [/^(components\/review\/|app\/review\/)/, ["review"]],
-  [/^(components\/gallery\/|components\/covers\/|app\/page\.tsx$|app\/projects\/)/, ["identity", "gallery-links"]],
-  [/^(components\/prototype-doc\/|app\/how-it-works\/)/, ["gallery-links"]],
+  [/^(components\/review\/|app\/review\/)/, ["review", "records"]],
+  [/^(components\/lifecycle\/|app\/record\/)/, ["records", "identity", "gallery-links"]],
+  [/^(components\/gallery\/|components\/covers\/|app\/page\.tsx$|app\/projects\/)/, ["identity", "gallery-links", "records"]],
+  [/^(components\/prototype-doc\/|app\/how-it-works\/)/, ["gallery-links", "records"]],
   [/^components\/nightwire\//, ["nightwire", "nightwire-tuner", "nightwire-daily"]],
 ];
 
