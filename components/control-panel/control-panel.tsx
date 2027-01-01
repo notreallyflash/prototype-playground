@@ -68,18 +68,22 @@ export function ControlPanelLayout({
         className="hidden w-80 shrink-0 flex-col border-l lg:flex"
       >
         <div className="flex-1 overflow-y-auto p-4">{controls}</div>
-        <div className={cn("grid gap-2 border-t p-4", onUndo ? "grid-cols-[auto_auto_1fr]" : "grid-cols-2")}>
+        {/* Three buttons have 287px between them. Their words are some 8px wider
+            on Linux than on Windows, which left Randomize 5px past the panel's
+            edge there: with Undo, the row's gaps and side padding are tighter, so
+            it fits with room to spare on both. Randomize takes what is left. */}
+        <div className={cn("grid border-t p-4", onUndo ? "grid-cols-[auto_auto_1fr] gap-1.5" : "grid-cols-2 gap-2")}>
           {onUndo && (
-            <Button variant="outline" className="h-11 px-2" disabled={!canUndo} focusableWhenDisabled onClick={onUndo}>
+            <Button variant="outline" className="h-11 px-1.5" disabled={!canUndo} focusableWhenDisabled onClick={onUndo}>
               <Undo2Icon />
               Undo
             </Button>
           )}
-          <Button className={cn("h-11", onUndo && "px-2")} onClick={onReset}>
+          <Button className={cn("h-11", onUndo && "px-1.5")} onClick={onReset}>
             <RotateCcwIcon />
             Reset
           </Button>
-          <Button variant="signal" className="h-11" onClick={onRandomize}>
+          <Button variant="signal" className={cn("h-11", onUndo && "px-1.5")} onClick={onRandomize}>
             <ShuffleIcon />
             Randomize
           </Button>
