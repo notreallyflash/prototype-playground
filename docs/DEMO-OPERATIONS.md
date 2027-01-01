@@ -129,7 +129,7 @@ Still true:
   - If the page has gone before the answer, it comes back saying that no answer came and that the delivery may have been recorded. Pressing Record checks, and it is never counted twice.
   - **What remains:** if the sign-out works, the person who pressed it is not told afterwards. Everyone shares one password, so Trail can't tell who signs in next and keeps nothing for them. The delivery is counted once and is in the product's history.
   - It is still simplest to wait for the "Received" message before signing out, reloading or leaving.
-- **On GitHub, no check has run.** The job on the release's pull request (#38) was not started: GitHub reports that recent account payments have failed or the spending limit needs to be increased. It shows as failed after four seconds, with no steps. Everything above is local evidence. The release is not to be merged until that job has run and passed.
+- **On GitHub, no check has run.** The job on the release's pull request (#38) was not started: GitHub reports that recent account payments have failed or the spending limit needs to be increased. It shows as failed after four seconds, with no steps. Everything above is local evidence. The release is not to be merged until that job has run and passed. *(Note added 1 January 2027: true when written. The job has since run: it failed one browser check on two commits, the fault was corrected, and run 53185139776 passed every step on `2592c39`, on Ubuntu, with the unit tests on Node 20.11.0. See [SPRINT-2027-01.md](SPRINT-2027-01.md#githubs-checks). Not merged.)*
 - **Not tested:** Firefox, Safari, a screen reader and physical phones. Everything was checked in Chromium, with phones simulated.
 
 ## If Trail becomes unavailable
