@@ -52,8 +52,9 @@ Curves saved during a review stay in Motion Tuner in this browser. Its example c
 Findings reach this record by hand. After a review, copy its summary as Markdown, read it with the owner, and add only what was agreed under Iterations, as a dated entry. A finding is one person's observation until then: it is not a verified defect, and it does not change the stage.
 
 ## Iterations
-### 2026-12-19 Foundation
-- Built as Trail's first prototype: one object, presets, duration and curve controls, replay, Reset and Randomize.
+### 2026-12-17 Foundation
+- Built as Trail's first prototype, on the day it was chosen (D-01): one object, presets, duration and curve controls, replay, Reset and Randomize.
+- First committed on 19 December 2026, with the rest of Trail's foundation, and merged that day (pull request #1).
 
 ### 2026-12-22 Fixes from the emulated phone check
 - Given a page heading for screen readers, and a slider that answers a press anywhere in its 44px row.

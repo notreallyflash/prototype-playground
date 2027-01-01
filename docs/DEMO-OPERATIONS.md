@@ -2,6 +2,8 @@
 
 How to keep Trail running for the supervisor demonstration on Thursday 31 December 2026, and what to do if it stops. What to show and say is in [SUPERVISOR-DEMO-GUIDE.md](SUPERVISOR-DEMO-GUIDE.md).
 
+> **State on 1 January 2027: Trail is not running.** Checked on this computer on 1 January 2027, twice: nothing was listening on port 3132 (or on any port from 3100 to 3160) and no Node process was running. The server described below was found stopped; when it stopped is not known. The table and steps below are kept as written for 31 December: they say how it was run and how to start it again, not that it is up. No replacement has been started, and there is no address to open until one is. Go by "Check whether Trail is running" below, never by this page.
+
 | | |
 |---|---|
 | **Open** | `http://localhost:3132` (not `127.0.0.1`, and not port 3000) |

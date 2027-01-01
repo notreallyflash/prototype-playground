@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { EyeIcon, EyeOffIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,6 +18,7 @@ export function SignInForm({ next, error }: { next: string; error?: string }) {
   const [shown, setShown] = useState(false);
   const [pending, setPending] = useState(false);
   const [capsLock, setCapsLock] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
 
   // A page restored by Back must not still say "Signing in…".
   useEffect(() => {
@@ -32,14 +33,18 @@ export function SignInForm({ next, error }: { next: string; error?: string }) {
       event.preventDefault();
       return;
     }
+    // The password leaves as a password field, whatever Show password was set
+    // to: hidden here, in the page itself, before the browser sends the form,
+    // so it is never offered back as ordinary text. Its value is not touched.
+    if (field.current) field.current.type = "password";
+    setShown(false);
     setPending(true);
   }
 
   const readCapsLock = (event: KeyboardEvent<HTMLInputElement>) => setCapsLock(event.getModifierState("CapsLock"));
-  const described = [error && "login-error", capsLock && "login-caps"].filter(Boolean).join(" ") || undefined;
 
   return (
-    <form method="post" action="/api/auth/login" onSubmit={submit} className="flex flex-col gap-5">
+    <form method="post" action="/api/auth/login" onSubmit={submit} className="flex flex-col gap-3">
       <input type="hidden" name="next" value={next} />
       <div className="flex flex-col gap-2">
         <Label htmlFor="password" className="text-sm font-medium">
@@ -47,6 +52,7 @@ export function SignInForm({ next, error }: { next: string; error?: string }) {
         </Label>
         <div className="relative">
           <Input
+            ref={field}
             id="password"
             name="password"
             type={shown ? "text" : "password"}
@@ -58,7 +64,7 @@ export function SignInForm({ next, error }: { next: string; error?: string }) {
             autoFocus
             readOnly={pending}
             aria-invalid={error ? true : undefined}
-            aria-describedby={described}
+            aria-describedby={error ? "login-error" : undefined}
             onKeyDown={readCapsLock}
             onKeyUp={readCapsLock}
             onBlur={() => setCapsLock(false)}
@@ -80,11 +86,10 @@ export function SignInForm({ next, error }: { next: string; error?: string }) {
             {error}
           </p>
         )}
-        {capsLock && (
-          <p id="login-caps" className="text-sm text-muted-foreground">
-            Caps Lock is on.
-          </p>
-        )}
+        {/* Always here, so the button below never moves: a status, announced when its words appear. */}
+        <p id="login-caps" role="status" className="min-h-5 text-sm text-muted-foreground">
+          {capsLock ? "Caps Lock is on." : ""}
+        </p>
       </div>
       <Button type="submit" aria-disabled={pending || undefined} className="h-12 rounded-xl text-base">
         {pending ? "Signing in…" : "Sign in"}

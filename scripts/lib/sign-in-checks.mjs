@@ -89,8 +89,30 @@ export async function signInDesignChecks(browser, url, { check, withPage, titles
     // send itself is stopped here, after the page has handled the press.
     await page.evaluate(() => {
       window.__submits = [];
-      window.addEventListener("submit", (event) => { window.__submits.push(event.defaultPrevented); event.preventDefault(); });
+      window.__sent = [];
+      window.addEventListener("submit", (event) => {
+        window.__submits.push(event.defaultPrevented);
+        // What the browser would send, read at the moment it would send it.
+        if (!event.defaultPrevented) window.__sent.push({ type: document.querySelector("#password").type, password: new FormData(event.target).get("password") });
+        event.preventDefault();
+      });
     });
+
+    // Caps Lock: said in a status that is always there, so nothing below it moves.
+    const caps = page.locator("#login-caps");
+    const before = { button: (await box(submit(page))).y, role: await caps.getAttribute("role"), text: await caps.innerText(), height: (await box(caps)).h };
+    const press = (on) => field(page).evaluate((el, on) => el.dispatchEvent(new KeyboardEvent("keydown", { key: "A", bubbles: true, modifierCapsLock: on })), on);
+    await press(true);
+    await page.waitForFunction(() => document.querySelector("#login-caps").textContent.trim() !== "");
+    const on = { button: (await box(submit(page))).y, text: (await caps.innerText()).trim() };
+    await press(false);
+    await page.waitForFunction(() => document.querySelector("#login-caps").textContent.trim() === "");
+    check("sign-in: Caps Lock is said in a status, and goes when it is off", before.role === "status" && before.text.trim() === "" && on.text === "Caps Lock is on.", JSON.stringify({ before, on }));
+    check("sign-in: the Caps Lock note has its line kept, so Sign in does not move", before.height >= 18 && on.button === before.button && (await box(submit(page))).y === before.button, JSON.stringify({ before, on }));
+
+    // Shown when Enter is pressed: it is sent as a password field, with what was typed.
+    await toggle(page).click();
+    check("sign-in: before sending, Show password has the field as text", (await field(page).getAttribute("type")) === "text");
     await field(page).focus();
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => document.querySelector("button[type=submit]").textContent.trim() === "Signing in…");
@@ -98,6 +120,9 @@ export async function signInDesignChecks(browser, url, { check, withPage, titles
     await page.keyboard.press("Enter");
     await submit(page).click({ force: true });
     const submits = await page.evaluate(() => window.__submits);
+    const sent = await page.evaluate(() => window.__sent);
+    const afterwards = { type: await field(page).getAttribute("type"), pressed: await toggle(page).getAttribute("aria-pressed"), value: await field(page).inputValue() };
+    check("sign-in: sent while shown, the password goes as a password field, whole, and Show password is off again", sent.length === 1 && sent[0].type === "password" && sent[0].password === "typed-by-keyboard" && afterwards.type === "password" && afterwards.pressed === "false" && afterwards.value === "typed-by-keyboard", JSON.stringify({ sent: sent.map((s) => s.type), afterwards: { ...afterwards, value: afterwards.value.length } }));
     check("sign-in: while signing in, the button says so and a second Enter or press sends nothing", waiting.disabled === "true" && waiting.readOnly && submits.length >= 2 && submits[0] === false && submits.slice(1).every(Boolean), JSON.stringify({ waiting, submits }));
     check("sign-in keyboard: no page or console error", errors.length === 0, errors.join(" | "));
   });
