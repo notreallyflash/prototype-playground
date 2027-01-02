@@ -95,7 +95,7 @@ export const PROJECTS: Project[] = [
       "A separate ESCO skill recognizer. It is not connected to the backend.",
     ],
     missing: [
-      "The Android client in the public repository: its Kotlin source exists but is not published, and it has not been built or run for this page.",
+      "The Android client in the public repository: its Kotlin source exists but is unpublished, and it has not been verified running.",
       "Saving anything to a database from the backend.",
       "Interview or cover-letter content written by an AI model: those endpoints return templates.",
       "A connection between the skill recognizer and the backend.",
