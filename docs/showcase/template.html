@@ -80,8 +80,14 @@ section > .head p { color: var(--muted); }
 .tags li { border: 1px solid var(--line); border-radius: 999px; padding: 0.125rem 0.5rem; }
 dl { display: grid; gap: 0.25rem; margin: 0.25rem 0 0; }
 dd { margin: 0 0 0.5rem; font-size: 0.9rem; }
+dd ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.25rem; }
+.mine { color: var(--fg); border-left: 2px solid var(--signal); padding-left: 0.75rem; }
+.mine .note { display: block; }
+.body p > a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 details { margin-top: 0.25rem; }
 summary { cursor: pointer; min-height: 2.75rem; display: inline-flex; align-items: center; font-size: 0.9rem; text-decoration: underline; text-underline-offset: 0.2em; }
+details img.tall { width: auto; max-width: 100%; max-height: 28rem; }
+details .note { margin-top: 0.5rem; }
 details img { display: block; width: 100%; height: auto; margin-top: 0.5rem; border: 1px solid var(--line); border-radius: 0.5rem; }
 
 .legend { display: grid; gap: 0.75rem; padding: 0; margin: 0; list-style: none; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
@@ -114,6 +120,8 @@ footer { padding: 2rem 0 3rem; border-top: 1px solid var(--line); color: var(--m
         <li><b>0</b><span class="note">deployed: nothing here is live</span></li>
       </ul>
     </div>
+
+<!--OWNER-->
 
     <section aria-labelledby="stages">
       <div class="head">

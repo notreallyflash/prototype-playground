@@ -619,7 +619,8 @@ The theme decision was accepted with a System option; see D-13.
 - **Decision:** no public route inside Trail. D-17's gate, the 404 for private names and the rule that public prototypes need an og:image and og:video all stay as they are, and nothing about them is needed for this. Instead, `docs/showcase/`: one static HTML file with no script, made by `docs/showcase/make.mjs` from each prototype's `metadata.json`, the stage in its record, the covers as drawn in the gallery, and the facts about the five other projects already written in `projects.ts`.
 - **What it never reads:** a review, a record's text, a decision, the roadmap, an entry number, a session. It links to nothing in the workspace.
 - **How it would be published, if the owner approves:** copy `index.html` and `shots/` into the portfolio repository as a folder, link to it from the portfolio's work section, and push that repository. That is a separate approval. Publishing changes nothing in Trail.
-- **For the owner to decide:** which projects may be shown; how the owner's own contribution is worded (the page makes no such claim yet); whether Trail's repository should stay public.
+- **Who did what:** the page says nothing unless `docs/showcase/owner.json` exists with `confirmedByOwner` true; the script refuses it otherwise. Only the owner writes it. `owner.example.json` holds drafts and is never read.
+- **For the owner to decide:** which projects may be shown; how the owner's own contribution is worded; whether Trail's repository should stay public.
 
 ### C-17: accepted as D-22
 The gallery card naming was accepted by the owner; see D-22.

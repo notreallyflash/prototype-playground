@@ -100,8 +100,14 @@ section > .head p { color: var(--muted); }
 .tags li { border: 1px solid var(--line); border-radius: 999px; padding: 0.125rem 0.5rem; }
 dl { display: grid; gap: 0.25rem; margin: 0.25rem 0 0; }
 dd { margin: 0 0 0.5rem; font-size: 0.9rem; }
+dd ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.25rem; }
+.mine { color: var(--fg); border-left: 2px solid var(--signal); padding-left: 0.75rem; }
+.mine .note { display: block; }
+.body p > a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 details { margin-top: 0.25rem; }
 summary { cursor: pointer; min-height: 2.75rem; display: inline-flex; align-items: center; font-size: 0.9rem; text-decoration: underline; text-underline-offset: 0.2em; }
+details img.tall { width: auto; max-width: 100%; max-height: 28rem; }
+details .note { margin-top: 0.5rem; }
 details img { display: block; width: 100%; height: auto; margin-top: 0.5rem; border: 1px solid var(--line); border-radius: 0.5rem; }
 
 .legend { display: grid; gap: 0.75rem; padding: 0; margin: 0; list-style: none; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
@@ -135,6 +141,8 @@ footer { padding: 2rem 0 3rem; border-top: 1px solid var(--line); color: var(--m
       </ul>
     </div>
 
+
+
     <section aria-labelledby="stages">
       <div class="head">
         <h2 id="stages">How to read a stage</h2>
@@ -161,8 +169,11 @@ footer { padding: 2rem 0 3rem; border-top: 1px solid var(--line); color: var(--m
         <p class="stage"><span class="steps" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><span class="sr">Stage: </span>Working prototype</p>
         <h3>Motion Tuner</h3>
         <p>Pick how a movement should feel, shape its curve while a card moves with it, compare and save versions, and copy the code.</p>
-        <ul class="tags"><li>React</li><li>SVG</li><li>CSS easing</li><li>Web Animations</li></ul>
-        <details><summary>Screenshot</summary><img src="shots/motion-tuner-dark.webp" alt="Screenshot of Motion Tuner as it runs in Trail." loading="lazy" width="1200" height="750"></details>
+        
+        <ul class="tags"><li>React</li><li>TypeScript</li><li>SVG</li><li>CSS easing</li></ul>
+        <dl><dt>Built</dt><dd><ul><li>A curve editor worked by dragging, by arrow keys or by typing the values.</li><li>A card that moves with the curve, and two curves side by side to compare.</li><li>Saved curves, and the code for a curve, ready to copy.</li></ul></dd><dt>Its limits</dt><dd>Easing curves only: no spring controls.</dd></dl>
+        <details><summary>Screenshot</summary><img src="shots/motion-tuner-dark.webp" alt="Screenshot of Motion Tuner as it runs in Trail." loading="lazy" width="1280" height="800"></details>
+        
       </div>
     </article>
 <article class="card">
@@ -171,8 +182,11 @@ footer { padding: 2rem 0 3rem; border-top: 1px solid var(--line); color: var(--m
         <p class="stage"><span class="steps" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><span class="sr">Stage: </span>Working prototype</p>
         <h3>Stockroom</h3>
         <p>Inventory for a small team: see what needs reordering, record deliveries, shipments and stocktakes, and keep the catalogue tidy.</p>
-        <ul class="tags"><li>Next.js route handlers</li><li>React</li><li>TypeScript</li><li>Optimistic locking</li><li>Idempotent requests</li></ul>
-        <details><summary>Screenshot</summary><img src="shots/stockroom-dark.webp" alt="Screenshot of Stockroom as it runs in Trail." loading="lazy" width="1200" height="750"></details>
+        
+        <ul class="tags"><li>Next.js route handlers</li><li>React</li><li>TypeScript</li></ul>
+        <dl><dt>Built</dt><dd><ul><li>Stock levels worked out from recorded movements: deliveries, shipments, corrections and stocktakes.</li><li>A first screen that lists what is out or running low, most urgent first.</li><li>Saving that stays correct when two people change the same product, or a request is sent twice.</li></ul></dd><dt>Its limits</dt><dd>Made-up products, shared by everyone signed in and reset when the server restarts. No durable storage, import or export.</dd></dl>
+        <details><summary>Screenshot</summary><img src="shots/stockroom-dark.webp" alt="Screenshot of Stockroom as it runs in Trail." loading="lazy" width="1280" height="800"></details>
+        
       </div>
     </article>
 <article class="card">
@@ -181,8 +195,11 @@ footer { padding: 2rem 0 3rem; border-top: 1px solid var(--line); color: var(--m
         <p class="stage"><span class="steps" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><span class="sr">Stage: </span>Working prototype</p>
         <h3>Nightwire</h3>
         <p>Plan your week: add a task in one line, see what's overdue and what's due today, and move work to a quieter day.</p>
-        <ul class="tags"><li>React</li><li>TypeScript</li><li>View Transitions</li><li>localStorage</li></ul>
-        <details><summary>Screenshot</summary><img src="shots/nightwire-dark.webp" alt="Screenshot of Nightwire as it runs in Trail." loading="lazy" width="1200" height="750"></details>
+        
+        <ul class="tags"><li>React</li><li>TypeScript</li><li>View Transitions</li></ul>
+        <dl><dt>Built</dt><dd><ul><li>A task typed in one line, with its day, priority and project read from the words.</li><li>Overdue work first, the week's load beside the list, and moving a task by dropping it on a day.</li><li>Search, undo and a short first-visit guide.</li></ul></dd><dt>Its limits</dt><dd>Tasks live in one browser. No accounts, syncing or reminders.</dd></dl>
+        <details><summary>Screenshot</summary><img src="shots/nightwire-dark.webp" alt="Screenshot of Nightwire as it runs in Trail." loading="lazy" width="1280" height="800"></details>
+        
       </div>
     </article>
 <article class="card">
@@ -191,8 +208,11 @@ footer { padding: 2rem 0 3rem; border-top: 1px solid var(--line); color: var(--m
         <p class="stage"><span class="steps" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><span class="sr">Stage: </span>Working prototype</p>
         <h3>Nightwire Tuner</h3>
         <p>Restyle Nightwire without code. Theme settings and shared shape, corner and height changes carry into Nightwire; other adjustments are preview-only.</p>
-        <ul class="tags"><li>React</li><li>Design tokens</li><li>CSS custom properties</li></ul>
-        <details><summary>Screenshot</summary><img src="shots/nightwire-tuner-dark.webp" alt="Screenshot of Nightwire Tuner as it runs in Trail." loading="lazy" width="1200" height="750"></details>
+        
+        <ul class="tags"><li>React</li><li>TypeScript</li><li>CSS custom properties</li></ul>
+        <dl><dt>Built</dt><dd><ul><li>A live preview of Nightwire's components: press one and change its shape, text, colour, spacing and border.</li><li>A change applied to every component of a kind, to one variant, or to one element.</li><li>Presets, saved looks, undo, and the result as CSS.</li></ul></dd><dt>Its limits</dt><dd>A look cannot be shared with another browser except as exported CSS.</dd></dl>
+        <details><summary>Screenshot</summary><img src="shots/nightwire-tuner-dark.webp" alt="Screenshot of Nightwire Tuner as it runs in Trail." loading="lazy" width="1280" height="800"></details>
+        
       </div>
     </article>
 <article class="card">
@@ -201,8 +221,11 @@ footer { padding: 2rem 0 3rem; border-top: 1px solid var(--line); color: var(--m
         <p class="stage"><span class="steps" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><span class="sr">Stage: </span>Working prototype</p>
         <h3>Atrium</h3>
         <p>Meeting-room booking for teams. This prototype runs on demo data and isn't connected to the live Atrium.</p>
-        <ul class="tags"><li>React</li><li>TypeScript</li><li>Kuwait time and week</li><li>localStorage</li></ul>
-        <details><summary>Screenshot</summary><img src="shots/meeting-room-dark.webp" alt="Screenshot of Atrium as it runs in Trail." loading="lazy" width="1200" height="750"></details>
+        
+        <ul class="tags"><li>React</li><li>TypeScript</li></ul>
+        <dl><dt>Built</dt><dd><ul><li>Every room's day side by side, and one room's week.</li><li>Booking a free half hour, a confirmation, and finding or cancelling a booking.</li><li>A phone layout that lists free times as buttons.</li></ul></dd><dt>Its limits</dt><dd>A copy of an existing booking app's screens on invented data, in one browser. It is not connected to that app, and no real room is booked.</dd></dl>
+        <details><summary>Screenshot</summary><img src="shots/meeting-room-dark.webp" alt="Screenshot of Atrium as it runs in Trail." loading="lazy" width="1280" height="800"></details>
+        
       </div>
     </article>
 <article class="card">
@@ -211,8 +234,11 @@ footer { padding: 2rem 0 3rem; border-top: 1px solid var(--line); color: var(--m
         <p class="stage"><span class="steps" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><span class="sr">Stage: </span>Working prototype</p>
         <h3>Prism</h3>
         <p>A small puzzle: turn the mirrors so a beam of light reaches the receiver. Five puzzles, played by mouse, touch or keyboard.</p>
-        <ul class="tags"><li>React</li><li>SVG</li><li>Pure game logic with tests</li></ul>
-        <details><summary>Screenshot</summary><img src="shots/prism-dark.webp" alt="Screenshot of Prism as it runs in Trail." loading="lazy" width="1200" height="750"></details>
+        
+        <ul class="tags"><li>React</li><li>TypeScript</li><li>SVG</li></ul>
+        <dl><dt>Built</dt><dd><ul><li>Five handmade puzzles, played by mouse, touch or keyboard.</li><li>A unit test that tries every position of every puzzle, so each is proven to have exactly one solution.</li><li>A sentence under the board that says where the beam ends, and progress kept in the browser.</li></ul></dd><dt>Its limits</dt><dd>Five puzzles and no more. No timer, sound or shared scores, on purpose.</dd></dl>
+        <details><summary>Screenshot</summary><img src="shots/prism-dark.webp" alt="Screenshot of Prism as it runs in Trail." loading="lazy" width="1280" height="800"></details>
+        
       </div>
     </article>
       </div>
@@ -231,7 +257,10 @@ footer { padding: 2rem 0 3rem; border-top: 1px solid var(--line); color: var(--m
         <p class="note">Household</p>
         <h3>Loop</h3>
         <p>Shows which food at home to use first, and keeps a record of what was used and what was thrown away.</p>
-        <dl><dt>Exists</dt><dd>A feature-complete MVP with eight screens, sign-in, and unit, database-access and end-to-end tests. Built with React and Supabase.</dd><dt>Not built yet</dt><dd>A deployment: it runs locally only.</dd></dl>
+        
+        <ul class="tags"><li>React</li><li>Supabase</li></ul>
+        <dl><dt>Exists</dt><dd><ul><li>A feature-complete MVP with eight screens: Today, Inventory, Add and edit item, Item details, Shopping list, Reminders, Insights and Account.</li><li>Sign-in with email and password, with each household's data kept apart from every other's.</li><li>Unit tests, database-access tests and end-to-end tests.</li></ul></dd><dt>Not built yet</dt><dd><ul><li>A deployment: it runs locally only.</li><li>Sharing a household between people: it is not part of the MVP.</li></ul></dd></dl>
+        <details><summary>Screenshot</summary><img class="tall" src="shots/loop.webp" alt="Loop's Today screen on a phone: eight items need attention, with the most urgent listed first." loading="lazy" width="394" height="721"></details>
         
       </div>
     </article>
@@ -242,7 +271,10 @@ footer { padding: 2rem 0 3rem; border-top: 1px solid var(--line); color: var(--m
         <p class="note">Careers</p>
         <h3>LaunchPad</h3>
         <p>Reads a PDF resume and shows the skills it finds, the keywords it misses and what to improve.</p>
-        <dl><dt>Exists</dt><dd>A Python backend: PDF text extraction, sector estimation from keyword lists, and resume feedback with a simple keyword score.</dd><dt>Not built yet</dt><dd>An Android app, and anything saved to a database. The score is a heuristic, not a validated ATS score.</dd></dl>
+        
+        <ul class="tags"><li>Python</li></ul>
+        <dl><dt>Exists</dt><dd><ul><li>A Python backend: PDF upload and text extraction.</li><li>Sector estimation from keyword lists, for Developer, Marketing and Finance roles.</li><li>Resume feedback: matched skills, missing keywords, a score and a short suggestion. The score is a simple keyword-based heuristic, not a validated ATS score.</li><li>Interview-preparation and cover-letter endpoints. They return templates.</li></ul></dd><dt>Not built yet</dt><dd><ul><li>An Android app.</li><li>Saving anything to a database.</li><li>Interview or cover-letter content written by an AI model.</li></ul></dd></dl>
+        <details><summary>Mock-up</summary><img class="tall" src="shots/launchpad.webp" alt="Mock-up of LaunchPad's phone app: a resume's score above the skills found in it." loading="lazy"><p class="note">A design, not a built app. The 28% in the picture is part of the design, not the result of a real resume.</p></details>
         <p><a href="https://github.com/notreallyflash/LaunchPad" rel="noopener noreferrer">Backend on GitHub</a></p>
       </div>
     </article>
@@ -252,8 +284,11 @@ footer { padding: 2rem 0 3rem; border-top: 1px solid var(--line); color: var(--m
         <p class="stage"><span class="steps" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span><span class="sr">Stage: </span>In development</p>
         <p class="note">Personal and family finance</p>
         <h3>Pebble</h3>
-        <p>Keeps your own money private, and shares only chosen wallets and expenses with your family.</p>
-        <dl><dt>Exists</dt><dd>A product definition, approved low-fidelity flows, one round of user research (10 questionnaire responses), and backend foundations: sign-in and sessions.</dd><dt>Not built yet</dt><dd>An Android app and a hosted service.</dd></dl>
+        <p>Keeps your own money private, and shares only chosen wallets and expenses with your family. The backend is being built; the apps aren't yet.</p>
+        
+        
+        <dl><dt>Exists</dt><dd><ul><li>A product definition, personas and user journeys.</li><li>Low-fidelity flows, approved.</li><li>One round of user research: a questionnaire with 10 responses, mostly from students.</li><li>Backend foundations: a local database stack, a backend skeleton, sign-in and sessions.</li></ul></dd><dt>Not built yet</dt><dd><ul><li>An Android app.</li><li>A hosted service.</li><li>Finished application tables: they are partly in progress.</li><li>Registration and password reset: they await review.</li></ul></dd></dl>
+        
         
       </div>
     </article>
@@ -264,7 +299,10 @@ footer { padding: 2rem 0 3rem; border-top: 1px solid var(--line); color: var(--m
         <p class="note">Sustainability</p>
         <h3>EcoDrop</h3>
         <p>Guides someone through preparing a used phone before they sell, donate, repair or recycle it.</p>
-        <dl><dt>Exists</dt><dd>Desk research, product decisions for a first version, and a clickable design prototype of five handover routes.</dd><dt>Not built yet</dt><dd>Application code, and research with real users.</dd></dl>
+        
+        
+        <dl><dt>Exists</dt><dd><ul><li>Desk research: the main research is done, with some questions open.</li><li>Product decisions: the scope of the first version is decided.</li><li>A clickable design prototype of five handover routes, for iPhone and Android. It is not yet accepted as finished.</li></ul></dd><dt>Not built yet</dt><dd><ul><li>Application code: there is no app to install.</li><li>Testing by hand, and research with real users. Neither has started.</li><li>A chosen technology, launch market or business model.</li></ul></dd></dl>
+        
         
       </div>
     </article>
@@ -275,7 +313,10 @@ footer { padding: 2rem 0 3rem; border-top: 1px solid var(--line); color: var(--m
         <p class="note">Health data</p>
         <h3>Veridian</h3>
         <p>Explores how to match and check scattered clinical records without losing track of where each value came from.</p>
-        <dl><dt>Exists</dt><dd>A research question, a specification, a research protocol, and architecture and database-design documents.</dd><dt>Not built yet</dt><dd>Any application capability: none has been implemented.</dd></dl>
+        
+        
+        <dl><dt>Exists</dt><dd><ul><li>A research question, a specification and a research protocol.</li><li>Architecture and database-design documents.</li></ul></dd><dt>Not built yet</dt><dd><ul><li>Any application capability: none has been implemented. It is not a medical system and is not for diagnosis or clinical decisions.</li></ul></dd></dl>
+        
         
       </div>
     </article>

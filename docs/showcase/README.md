@@ -4,15 +4,25 @@
 
 ## What is on it
 
-- The prototypes that run in Trail: each one's cover, title and description (from its `metadata.json`), its stage (from its record), what it is built with, and a real screenshot, labelled as one.
-- The five other projects: each one's cover, stage, what exists and what is not built yet, copied from `components/gallery/more-projects/projects.ts`.
+- **Six prototypes that run in Trail.** For each: its cover, title and description (from `metadata.json`), its stage (the one line under `## Stage` in its record), what it is built with, what is built, its limits, and a real screenshot, labelled as one.
+- **Five other projects.** For each: its cover, stage, what exists and what is not built yet, copied from `components/gallery/more-projects/projects.ts`. Loop has a real screenshot. LaunchPad has a design mock-up, labelled "Mock-up" with a note that it is not a built app.
 - What the five stages mean, and four short facts about how Trail is built.
 
 ## What is not on it
 
-No review or finding, no record's text, no decision, no roadmap, no entry number, nothing about a session, and no link into the workspace. Its two links are "Back to the portfolio" (`../`) and LaunchPad's public repository.
+No review or finding, no record's text, no decision, no roadmap, no entry number, nothing about a session, and no link into the workspace. Its links are "Back to the portfolio" (`../`) and LaunchPad's public repository.
 
-It makes **no statement about who did what**. How the owner's own contribution is described is for the owner to write.
+## Who did what: only the owner says
+
+Without a file called `owner.json` in this folder, the page makes **no statement about who did what**. That is how it is generated today.
+
+`owner.example.json` shows the file's shape with drafts marked DRAFT. To use it, the owner copies it to `owner.json`, rewrites every sentence, removes what is not true, and sets `"confirmedByOwner": true`. The script refuses the file until then. It can hold:
+
+- `trail`: a paragraph shown as "My part in it".
+- `projects`: one sentence for any project, shown on its card as "My part".
+- `links`: a link for a project, for instance Loop's or Pebble's repository, which are public on GitHub but not linked from Trail.
+
+What each repository's history can and cannot support was reported to the owner directly on 2 January 2027.
 
 ## Making it again
 
@@ -23,16 +33,20 @@ npm run build
 node docs/showcase/make.mjs
 ```
 
-The script starts a throwaway copy of Trail on this computer (port 3133, or `SHOWCASE_PORT`), copies the covers out of the gallery, writes `index.html` from `template.html`, copies the dark screenshots from `thumbnails/` into `shots/`, and stops the server. Change the wording in `template.html`, never in `index.html`.
+The script starts a throwaway copy of Trail on this computer (port 3133, or `SHOWCASE_PORT`), copies the covers out of the gallery, writes `index.html` from `template.html`, copies the screenshots into `shots/`, and stops the server. Change wording in `template.html` or in `make.mjs`, never in `index.html`.
 
 ## Publishing it, when the owner approves
 
-The portfolio is a static site on GitHub Pages, in the repository `notreallyflash.github.io`. Nothing there has been touched.
+The portfolio is a static site on GitHub Pages, in the repository `notreallyflash.github.io`, served from its `main` branch. Nothing there has been touched.
 
-1. Copy `index.html` and the `shots` folder into a new folder in that repository, for example `trail/`.
-2. In the portfolio's own `index.html`, add a project in the work section that links to `trail/`.
-3. Commit and push that repository. GitHub Pages serves it at `/trail/` a minute or two later.
+1. Copy `index.html` and the `shots` folder into a new folder `trail/` in that repository. "Back to the portfolio" then leads to the portfolio's first page.
+2. Paste `portfolio-entry.html` into the portfolio's `index.html`, after Pebble's `<article>` in the work section. It uses that page's own classes and adds no style or script. Copy `docs/readme/social-preview.png` to the portfolio as `assets/trail.png`, or leave the picture block out.
+3. Commit and push that repository. GitHub Pages serves the page at `/trail/` a minute or two later. No setting, domain or host changes.
 
-The page uses the fonts a visitor's device has unless the portfolio's own are loaded: add its font link to the `<head>` to match.
+The Trail page keeps Trail's own look and follows the visitor's light or dark setting; the portfolio is dark only. Its first typeface, Instrument Sans, is one the portfolio already loads: add the portfolio's font `<link>` to this page's `<head>` to match.
 
-Before publishing, the owner should decide which projects may be shown (EcoDrop's and Veridian's own repositories are private), and read every sentence on the page.
+## Before publishing, for the owner
+
+- Read every sentence on the page.
+- Decide which of the eleven may be shown. To leave one out, remove it from `FACTS` or `PROJECTS` in `make.mjs` and filter its slug.
+- Compare the page with what the portfolio already says about the same projects, so the two agree.

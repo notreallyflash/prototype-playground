@@ -1,0 +1,16 @@
+{
+  "confirmedByOwner": false,
+  "trail": "DRAFT, for the owner to rewrite: I own Trail. I decide what is built, write the rules it is built under, review every change and approve it. I build it with AI coding agents working to those rules.",
+  "projects": {
+    "stockroom": "DRAFT: one sentence on what you decided or designed here.",
+    "loop": "DRAFT: for example, whether you designed and built it alone.",
+    "launchpad": "DRAFT: your part in it, and whether anyone else worked on it.",
+    "pebble": "DRAFT: for example, product definition, research and backend.",
+    "ecodrop": "DRAFT: for example, research and design; say if the original college project was a group's.",
+    "veridian": "DRAFT: your part in the research plan."
+  },
+  "links": {
+    "loop": ["Code on GitHub", "https://github.com/notreallyflash/loop"],
+    "pebble": ["Code on GitHub", "https://github.com/notreallyflash/pebble"]
+  }
+}
