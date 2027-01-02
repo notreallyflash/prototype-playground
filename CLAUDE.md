@@ -209,7 +209,7 @@ The in-app reader (`lib/markdown.mjs`) shows headings, paragraphs, nested lists,
 - Never hardcode colours: no `bg-black`, hex values or inline colour styles.
 - Install shadcn components only when a prototype needs one: `npx shadcn@latest add <name>`. Remove any you stop using.
 - Trail's identity is Field Notes (D-19, `docs/design/IDENTITY.md`): warm ink and paper, one signal colour (Blaze), three typefaces.
-  - **Signal** (`bg-signal`, `text-signal`, `border-signal`, Button `variant="signal"`) marks selection, focus, the entry marker and "new" only, at most one signal action per screen (e.g. Randomize). Never decoration, never status.
+  - **Signal** (`bg-signal`, `text-signal`, `border-signal`, Button `variant="signal"`) marks selection, focus, the entry marker, "new" and Trail's own mark (the three dots and the blaze, in a header or enlarged on the sign-in page) only, at most one signal action per screen (e.g. Randomize). Never decoration, never status.
   - **Type:** `font-display` (Bricolage Grotesque) for headings and titles, the default sans (Instrument Sans) for text and controls, the `annotation` utility (JetBrains Mono, small, tabular) for numbers, dates, values and tags.
   - **Focus:** one style everywhere, the global 2px signal outline on `:focus-visible`. Don't add `focus-visible:ring-*` or `outline-none`; use `outline-hidden` only where something else shows focus.
   - **States:** hover always has an `active:` twin; selected uses the double signal border (as the tag chips); disabled uses `bg-muted text-muted-foreground`, never opacity alone.
