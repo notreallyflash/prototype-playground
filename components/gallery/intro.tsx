@@ -15,7 +15,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
  */
 export function Intro({ prototypes, projects }: { prototypes: number; projects: number }) {
   return (
-    <div className="flex flex-col gap-4 pt-5 pb-6 sm:pt-8 sm:pb-8">
+    <div className="flex flex-col gap-4 pt-5 pb-6 sm:pt-6 sm:pb-6">
       <h1 className="max-w-4xl font-display text-[clamp(2.25rem,5vw,3.5rem)] leading-[1.04] font-[650] text-balance">
         Try ideas before they’re built for real.
       </h1>

@@ -17,6 +17,7 @@ export async function galleryChecks(browser, url, { check, withPage, prototypes 
     const newestFirst = groups.every((g) => g.slugs.every((slug, i) => i === 0 || updated.get(g.slugs[i - 1]) >= updated.get(slug)));
     check("gallery: every prototype once, in a named section, newest update first, without hidden ones", newestFirst && groups.every((g) => g.title && g.slugs.length > 0) && groups.flatMap((g) => g.slugs).sort().join() === [...updated.keys()].sort().join(), JSON.stringify(groups));
     check("gallery: the tuners are design tools, the rest are apps", (groups.find((g) => g.title === "Design tools")?.slugs ?? []).sort().join() === "motion-tuner,nightwire-tuner", JSON.stringify(groups));
+    if (updated.has("prism")) check("gallery: the game has a section of its own, after the design tools", groups.at(-1)?.title === "Games" && groups.at(-1).slugs.join() === "prism" && !groups.find((g) => g.title === "Apps")?.slugs.includes("prism"), JSON.stringify(groups));
     const first = await page.locator("main li a").first().evaluate((card) => [...card.querySelectorAll("h3, p")].at(-1).getBoundingClientRect().bottom);
     check("gallery: the first card's title and description are in view at 1280 × 800", first <= 800, String(Math.round(first)));
     const cut = await page.locator("main li p").evaluateAll((all) => all.filter((p) => p.scrollHeight > p.clientHeight + 1).map((p) => p.textContent.slice(0, 40)));

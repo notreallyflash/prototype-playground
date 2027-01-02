@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 import { cn } from "@/lib/utils";
 import styles from "./covers.module.css";
 import { EcoDropCover, LaunchPadCover, LoopCover, PebbleCover, VeridianCover } from "./project-covers";
-import { AtriumCover, GenericCover, MotionTunerCover, NightwireCover, NightwireTunerCover, StockroomCover } from "./prototype-covers";
+import { AtriumCover, GenericCover, MotionTunerCover, NightwireCover, NightwireTunerCover, PrismCover, StockroomCover } from "./prototype-covers";
 
 type Art = { draw: () => ReactElement; tone: string };
 
@@ -16,6 +16,7 @@ const COVERS: Record<string, Art> = {
   nightwire: { draw: NightwireCover, tone: styles.nightwire },
   "nightwire-tuner": { draw: NightwireTunerCover, tone: styles.nightwireTuner },
   "motion-tuner": { draw: MotionTunerCover, tone: styles.motionTuner },
+  prism: { draw: PrismCover, tone: styles.prism },
   loop: { draw: LoopCover, tone: styles.loop },
   launchpad: { draw: LaunchPadCover, tone: styles.launchpad },
   ecodrop: { draw: EcoDropCover, tone: styles.ecodrop },

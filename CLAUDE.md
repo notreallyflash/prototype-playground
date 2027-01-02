@@ -84,6 +84,7 @@ lib/access/                   the gate: sessions, passwords, rate limit, allowli
 proxy.ts                      the gate's first layer: deny by default, every request
 thumbnails/                   <slug>-light.webp, <slug>-dark.webp (outside public/: served by a route)
 scripts/                      finish, thumbnails, metadata check, touch, check-ui
+docs/showcase/                a static page about Trail for the owner's public portfolio, and the script that makes it (C-43)
 ```
 
 ## Creating a new prototype
@@ -145,7 +146,7 @@ Every prototype has a `metadata.json` with exactly these keys and no others:
 - **Bump `updatedAt` on every edit** to anything in the prototype's folder: run `npm run touch -- <slug>`. The gallery sorts each section by it, and `npm run check:metadata` fails if files changed since HEAD without a newer `updatedAt`. CI makes the same check against the PR's base branch.
 - `updatedAt` is a full ISO timestamp (`new Date().toISOString()`); `createdAt` is a date only.
 - New prototypes start with `"hidden": false, "public": false`.
-- The tags also choose the gallery section: `design system`, `theming`, `motion` or `easing` puts a prototype under Design tools, anything else under Apps (`components/gallery/groups.ts`).
+- The tags also choose the gallery section: `design system`, `theming`, `motion` or `easing` puts a prototype under Design tools, `game` under Games, anything else under Apps (`components/gallery/groups.ts`).
 - Everywhere a visitor reads, call it a **prototype**, not an experiment or an entry.
 - Invalid metadata fails the build on purpose.
 

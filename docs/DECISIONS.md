@@ -604,6 +604,23 @@ The theme decision was accepted with a System option; see D-13.
 - **Alternatives:** the gallery's covers as a collage: it would show what is private. A theme menu on the page: one more control between a visitor and the field. Hiding the show-password button until scripts run: a flash for everyone to save a dead button for almost no one.
 - **Trade-offs:** with scripts off, the show-password button does nothing. The page loads a little more script than before (one small client component). A wrong address still gets the plain 403 from D-21, not this page.
 
+### C-42: Prism, a sixth prototype and Trail's first game
+- **Status:** proposed. Built on the branch on 2027-01-02.
+- **Who:** the owner asked for one additional, game-like experiment on 2027-01-02 and set its limits (small, self-contained, no multiplayer, leaderboards, accounts, analytics, engine or timer pressure); the owner's brief says the supervisor had allowed one more experiment, which is not recorded elsewhere. Claude chose the design.
+- **Decision:** `app/prototypes/prism`, entry № 006: five handmade puzzles of mirrors and a beam. The rules are pure code with unit tests that try every position of every puzzle, so each is proven to start unsolved and to have exactly one solution. It follows every rule the other prototypes follow: seven metadata keys, its own folder, a record, a review plan, a cover, both themes, a browser group.
+- **Decision, the gallery:** a third section, Games, for the tag `game` (`components/gallery/groups.ts`). A game is not an app for doing a task and should not lead the Apps section. The space above the first card is a little tighter (24px above and below the opening text, 20px under the filters) and the tags sit 6px apart, so that one more tag does not push the first card's text off a 1280 × 800 screen.
+- **Decision, records:** a record needs one dated iteration, not two; every iteration must be dated. A prototype built today has one.
+- **Not decided:** whether Prism stays. Its success test is a proposal.
+
+### C-43: A public page about Trail, made for the owner's portfolio; nothing published
+- **Status:** proposed. The page is made and sits in the repository; **it has not been published anywhere.**
+- **Who:** the owner, on 2027-01-02: a recruiter cannot see inside a private workspace. Claude found where recruiters are actually sent and made the page.
+- **What was found:** the address recruiters get is the owner's portfolio, a static site on GitHub Pages in its own repository, which does not mention Trail. Trail itself is not hosted. Trail's repository is public.
+- **Decision:** no public route inside Trail. D-17's gate, the 404 for private names and the rule that public prototypes need an og:image and og:video all stay as they are, and nothing about them is needed for this. Instead, `docs/showcase/`: one static HTML file with no script, made by `docs/showcase/make.mjs` from each prototype's `metadata.json`, the stage in its record, the covers as drawn in the gallery, and the facts about the five other projects already written in `projects.ts`.
+- **What it never reads:** a review, a record's text, a decision, the roadmap, an entry number, a session. It links to nothing in the workspace.
+- **How it would be published, if the owner approves:** copy `index.html` and `shots/` into the portfolio repository as a folder, link to it from the portfolio's work section, and push that repository. That is a separate approval. Publishing changes nothing in Trail.
+- **For the owner to decide:** which projects may be shown; how the owner's own contribution is worded (the page makes no such claim yet); whether Trail's repository should stay public.
+
 ### C-17: accepted as D-22
 The gallery card naming was accepted by the owner; see D-22.
 

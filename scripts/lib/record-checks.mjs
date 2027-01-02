@@ -60,7 +60,11 @@ export async function recordChecks(browser, url, { check, withPage, slugs }) {
         check(say("it is a working prototype, and nothing on the page calls it deployed or approved"), stage === "Working prototype" && !/\b(is|was|been) (deployed|approved)\b|production-ready/i.test((await page.locator("main").innerText()).replace(/not deployed|is not deployed/gi, "")));
         const text = await page.locator("main").innerText();
         check(say("it names the review plan's size, and says findings arrive by hand"), text.includes(`${WORDS[tasks]} tasks`) && /Findings reach this record by hand/.test(text) && /not a verified defect/.test(text), WORDS[tasks]);
-        check(say("iterations are dated"), (await page.locator("main h3").allInnerTexts()).filter((h) => /^\d{4}-\d{2}-\d{2} \S/.test(h)).length >= 2);
+        {
+          // A prototype built today has one entry; none may be undated.
+          const entries = await page.locator("main h3").allInnerTexts();
+          check(say("iterations are dated"), entries.length >= 1 && entries.every((h) => /^\d{4}-\d{2}-\d{2} \S/.test(h)), entries.join(" | "));
+        }
         const nav = page.getByRole("navigation", { name: `About ${title}` });
         const links = await nav.getByRole("link").evaluateAll((all) => all.map((a) => `${a.textContent.trim()} ${new URL(a.href).pathname} ${a.getAttribute("aria-current") ?? ""}`.trim()));
         check(say("How it works and Record sit side by side, with Record marked as this page"), links.join(" | ") === `How it works /how-it-works/${slug} | Record /record/${slug} page`, links.join(" | "));

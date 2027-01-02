@@ -1,0 +1,120 @@
+/*
+ * Prism's own look: an optical bench in one violet hue, with the beam as the
+ * only bright thing on it. Paper in the light theme, ink in the dark one.
+ * Trail's frame around it (header, buttons, text) stays Field Notes.
+ */
+.stage {
+  --bench: oklch(0.962 0.014 306);
+  --line: oklch(0.885 0.022 306);
+  --block: oklch(0.46 0.045 306);
+  --piece: oklch(0.29 0.06 306);
+  --fixed: oklch(0.54 0.045 306);
+  --beam: oklch(0.53 0.23 306);
+  --glow: oklch(0.53 0.23 306 / 0.2);
+  --lit: oklch(0.53 0.23 306 / 0.16);
+}
+
+:global(.dark) .stage {
+  --bench: oklch(0.205 0.022 306);
+  --line: oklch(0.295 0.03 306);
+  --block: oklch(0.42 0.04 306);
+  --piece: oklch(0.93 0.03 306);
+  --fixed: oklch(0.68 0.04 306);
+  --beam: oklch(0.83 0.15 306);
+  --glow: oklch(0.83 0.15 306 / 0.24);
+  --lit: oklch(0.83 0.15 306 / 0.2);
+}
+
+.bench {
+  background: var(--bench);
+  border-color: var(--line);
+}
+.grid {
+  stroke: var(--line);
+}
+.block {
+  fill: var(--block);
+}
+.piece {
+  stroke: var(--piece);
+}
+.pieceFill {
+  fill: var(--piece);
+}
+.fixed {
+  stroke: var(--fixed);
+}
+.fixedFill {
+  fill: var(--fixed);
+}
+.hollow {
+  fill: var(--bench);
+}
+.beam {
+  stroke: var(--beam);
+}
+.beamFill {
+  fill: var(--beam);
+}
+.glow {
+  stroke: var(--glow);
+}
+.lit {
+  fill: var(--lit);
+  stroke: var(--beam);
+}
+
+/* A mirror turns about its own middle, a quarter at a time. */
+.mirror {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 220ms cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+/* The beam is drawn again, from the source, each time it changes. */
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+.drawn {
+  stroke-dasharray: 1;
+  animation: draw 320ms cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+/* Solved: one ring opens from the receiver, once. */
+@keyframes arrive {
+  from {
+    opacity: 0.9;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+.ring {
+  fill: none;
+  stroke: var(--beam);
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: arrive 700ms cubic-bezier(0.25, 1, 0.5, 1) 200ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mirror {
+    transition: none;
+  }
+  .drawn,
+  .ring {
+    animation: none;
+  }
+}
+
+/* Windows High Contrast: the board is the game, so it keeps its colours. */
+@media (forced-colors: active) {
+  .stage {
+    forced-color-adjust: none;
+  }
+}

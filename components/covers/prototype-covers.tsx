@@ -1,4 +1,4 @@
-// Covers for the five prototypes that run in Trail. Each is drawn on a
+// Covers for the prototypes that run in Trail. Each is drawn on a
 // 640 × 400 plate; the frame in cover.tsx crops it without distorting it.
 // Colours are the cover's own tokens (covers.module.css), never fixed values.
 
@@ -136,6 +136,28 @@ export function MotionTunerCover() {
         <rect key={cx} x={cx - 19} y="335" width="38" height="38" rx="10" fill={X} opacity={opacity} />
       ))}
       <rect x="503" y="335" width="38" height="38" rx="10" fill={X} />
+    </>
+  );
+}
+
+/** Prism: a beam turned by three mirrors, through a lens, to the ring that receives it. */
+export function PrismCover() {
+  return (
+    <>
+      {Array.from({ length: 5 }, (_, row) =>
+        Array.from({ length: 8 }, (_, col) => <circle key={`${row}-${col}`} cx={110 + col * 60} cy={80 + row * 60} r="2.5" fill={P1} />),
+      )}
+      {/* The beam: a soft band, and the line inside it. */}
+      <path d="M122 290H250V110H470V250" fill="none" stroke={P1} strokeWidth="26" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M122 290H250V110H470V250" fill="none" stroke={X} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M360 84L386 110L360 136L334 110Z" fill={HI} stroke={INK} strokeWidth="5" strokeLinejoin="round" />
+      <path d="M216 324L284 256 M216 144L284 76 M436 76L504 144" fill="none" stroke={INK} strokeWidth="11" strokeLinecap="round" />
+      <circle cx="122" cy="290" r="24" fill={INK} />
+      <circle cx="122" cy="290" r="9" fill={X} />
+      <circle cx="470" cy="270" r="30" fill={HI} stroke={INK} strokeWidth="6" />
+      <circle cx="470" cy="270" r="13" fill={X} />
+      {/* A mirror left unturned, off the path. */}
+      <path d="M536 300L584 252" fill="none" stroke={P2} strokeWidth="9" strokeLinecap="round" />
     </>
   );
 }

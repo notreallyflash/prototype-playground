@@ -69,7 +69,7 @@ export function Gallery({ prototypes, now }: { prototypes: GalleryPrototype[]; n
   };
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           <div className="relative min-w-0 flex-1 sm:max-w-md">

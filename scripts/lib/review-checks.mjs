@@ -10,6 +10,7 @@ export const PLANS = [
   ["nightwire", "Nightwire", 6],
   ["nightwire-tuner", "Nightwire Tuner", 7],
   ["motion-tuner", "Motion Tuner", 6],
+  ["prism", "Prism", 6],
 ];
 const PROJECTS = ["loop", "launchpad", "ecodrop", "pebble", "veridian"];
 const SIZES = [

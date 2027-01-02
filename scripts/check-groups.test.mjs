@@ -16,7 +16,7 @@ import { runSteps, stepTable } from "./lib/steps.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const PARTS = ["lostAnswerChecks", "signOutChecks", "focusChecks"];
-const SLUGS = ["meeting-room", "motion-tuner", "nightwire", "nightwire-tuner", "stockroom"];
+const SLUGS = ["meeting-room", "motion-tuner", "nightwire", "nightwire-tuner", "prism", "stockroom"];
 const names = (list) => list.map((entry) => entry.name);
 const whole = planRun(parseCheckArgs([], PARTS), SLUGS, PARTS);
 
@@ -122,7 +122,7 @@ test("a partial run never ends with the whole run's line, passing or failing", a
     const { summary } = await fake(plan, behaviour);
     const text = summary.lines.join("\n");
     assert.doesNotMatch(text, /^check:ui (passed|FAILED):/m);
-    assert.match(last(summary), /^check:ui PARTIAL (passed|FAILED): \d+\/\d+ checks in 14 of 17 groups, /);
+    assert.match(last(summary), /^check:ui PARTIAL (passed|FAILED): \d+\/\d+ checks in 15 of 18 groups, /);
     assert.match(last(summary, 1), /not release evidence/);
     assert.match(text, /Skipped, 3 groups:\n {2}stockroom-reliability \/ lostAnswerChecks \(--skip-reliability\)/);
   }
@@ -174,6 +174,8 @@ test("check:fast picks groups only for changes it knows, and always keeps Stockr
   assert.ok(ALWAYS.includes("stockroom") && !ALWAYS.includes(RELIABILITY));
   assert.deepEqual(selectForChange(["docs/DECISIONS.md", "README.md", "app/prototypes/nightwire/HOW_IT_WORKS.md"]), { full: false, groups: ALWAYS });
   assert.deepEqual(selectForChange(["app/prototypes/meeting-room/booking.ts"]).groups, [...ALWAYS, "atrium"]);
+  // A new prototype brings its review plan and its record with it.
+  assert.deepEqual(selectForChange(["app/prototypes/prism/board.tsx"]).groups.sort(), [...ALWAYS, "prism", "review", "records"].sort());
   assert.deepEqual(selectForChange(["components/review/plans.ts", "app/review/[slug]/page.tsx"]).groups, [...ALWAYS, "review", "records"]);
   assert.deepEqual(selectForChange(["app/prototypes/nightwire/RECORD.md"]).groups, [...ALWAYS, "records"]);
   assert.ok(selectForChange(["components/lifecycle/stage-mark.tsx", "app/record/[slug]/page.tsx"]).groups.includes("records"));

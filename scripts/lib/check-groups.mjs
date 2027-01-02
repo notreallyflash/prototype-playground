@@ -24,6 +24,7 @@ export const GROUPS = [
   { name: "nightwire", needs: ["nightwire", "nightwire-tuner"], about: "Nightwire with its look" },
   { name: "nightwire-tuner", needs: ["nightwire-tuner"], about: "Nightwire Tuner" },
   { name: "atrium", needs: ["meeting-room"], about: "Atrium" },
+  { name: "prism", needs: ["prism"], about: "Prism: the five puzzles, keyboard, progress" },
   { name: "nightwire-daily", needs: ["nightwire"], about: "Nightwire, day to day" },
   { name: "stockroom", needs: ["stockroom"], about: "Stockroom's basic checks: API, workflows, states, table" },
   { name: "stockroom-reliability", needs: ["stockroom"], about: "Stockroom under lost answers, races and sign-out; the long one" },

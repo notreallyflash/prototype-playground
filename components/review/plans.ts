@@ -171,6 +171,38 @@ export const PLANS: Record<string, Plan> = {
       },
     ],
   },
+  prism: {
+    data: "Prism keeps which puzzle is open and your fewest turns in this browser only. Nothing else is stored, and no one else sees it.",
+    scenarios: [
+      {
+        id: "first",
+        title: "Solve the first puzzle",
+        goal: "Understand the game from the board and one line of text, without instructions.",
+        tasks: [
+          { id: "first-read", instruction: "Before pressing anything, read the line under the board.", expect: "It says where the beam ends now, such as \"The beam leaves the board at the bottom.\"" },
+          { id: "first-solve", instruction: "Press the mirror.", expect: "The mirror turns, the beam reaches the receiver, and the line says \"Solved in 1 turn. That is the fewest possible.\" Pressing the mirror again changes nothing." },
+        ],
+      },
+      {
+        id: "keyboard",
+        title: "Play without a mouse",
+        goal: "Solve a puzzle with the keyboard alone.",
+        tasks: [
+          { id: "keyboard-next", instruction: "Press \"Next puzzle\" (on a phone, the arrow), then Tab to a mirror and press Enter or Space.", expect: "The second puzzle opens. Each mirror can be reached with Tab, shows where the focus is, and turns on Enter or Space." },
+          { id: "keyboard-again", instruction: "Turn mirrors until the beam goes the wrong way, then press \"Start again\".", expect: "The line under the board names what stops the beam. Start again puts the mirrors back and the turns back to 0." },
+        ],
+      },
+      {
+        id: "progress",
+        title: "Come back later",
+        goal: "Leave the game and find it where it was left.",
+        tasks: [
+          { id: "progress-lens", instruction: "Play on to the fourth puzzle and reach the receiver without lighting the lens, if you can.", expect: "The line says the beam reaches the receiver but a lens is still dark, and the puzzle is not solved." },
+          { id: "progress-keep", instruction: "Reload the page.", expect: "The same puzzle is open, solved puzzles show a tick and your fewest turns, and a puzzle after an unsolved one stays locked." },
+        ],
+      },
+    ],
+  },
 };
 
 export const hasPlan = (slug: string) => Object.hasOwn(PLANS, slug);

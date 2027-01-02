@@ -295,8 +295,15 @@ Added on 1 January 2027 at the owner's request. Everything above is left as writ
 | Independent product, accessibility and security review of the sprint | — | Not started: it is made by a separate session that did not build this, after the work is pushed |
 | A trial with colleagues | M4.5 | Blocked: only if the owner and the supervisor arrange it. Trail is not hosted, so it would be at the owner's computer |
 | Truthful GitHub and release status | D-15 | Holding: pull request #38 is open and unmerged. GitHub's "Checks" job is no longer blocked by billing: it failed one browser check on `1bf40a9` and `d3a3a06` (a Motion Tuner layout fault on Linux, corrected in `2592c39`) and passed every step on `2592c39` (run 53185139776, Ubuntu, Node 22.23.5 and 20.11.0). The green-before-merge rule is met for that commit; merging is still the owner's decision |
+| What a recruiter can see, inspected | C-43 | Done on 2 January: recruiters are sent to the owner's portfolio, which does not mention Trail; Trail is not hosted; its repository is public |
+| A public, read-only page about Trail for the portfolio | C-43 | Made on the branch (`docs/showcase/`), proposed. **Not published:** publishing is a change to the portfolio's repository and waits for the owner |
+| Prism, a sixth prototype and the first game; a Games section in the gallery | C-42 | Built on the branch on 2 January, proposed. A Working prototype; its success test is a proposal |
+| Design system and colour review | D-19 | Done on 2 January by the author: no palette change; the signal rule's wording clarified as a proposal |
+| The author's seven-role audit of 2 January | — | In the checklist, with each finding's level. It is not the independent review |
 
 **February: proposed, not approved**
+- Publishing the public page, if approved, and keeping it current when a stage changes.
+- A guided review of Prism by one person who did not build it.
 - The whole path for one prototype, end to end: brief, prototype, review, decision, each written down.
 - An explicit way to promote or archive a prototype, as an owner's decision recorded in its record. Not a button.
 - Safer scaffolding for a new prototype through the agent workflow (`npm run finish` to require and check a record).
@@ -317,7 +324,12 @@ Added on 1 January 2027 at the owner's request. Everything above is left as writ
 
 **Decisions that are the owner's to make** (none is made by this section)
 - [ ] Merge pull request #38, once the "Checks" job has run and passed on its latest commit (D-15). *(1 January 2027: the job now runs, and passed on `2592c39`. Check it is green on whatever the latest commit is when merging. The decision to merge is still open.)*
-- [ ] Accept, change or reject C-36 to C-41, the choices made while building since 31 December. C-01 to C-35 also still await review; they are not approved by being listed here.
+- [ ] Accept, change or reject C-36 to C-43, the choices made while building since 31 December. C-01 to C-35 also still await review; they are not approved by being listed here.
+- [ ] **Whether Trail's repository stays public.** It has been public since 16 December 2026: its code, records, decisions and this roadmap can be read by anyone. No secret was ever committed. Nothing was changed.
+- [ ] Whether to publish the page in `docs/showcase/` to the portfolio, which projects it may show, and the sentence about the owner's own contribution, which the page does not yet make.
+- [ ] Whether Prism and the Games section stay (C-42), and Prism's proposed success test.
+- [ ] Whether the signal colour's rule may name Trail's own mark on the sign-in page (proposed wording in `CLAUDE.md` and C-41).
+- [ ] Whether editing a `RECORD.md` should count as an edit to its prototype and move it up the gallery.
 - [ ] For each of the five prototypes: agree or replace the success test proposed in its record, and say what happens next (take it further, change it, or stop).
 - [ ] Nightwire and Nightwire Tuner: say what question each should answer. Their records say none is recorded.
 - [ ] Atrium: whether showing free times at rest should be proposed to the people who run the live product.
@@ -557,3 +569,4 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 | 2026-12-31 | Project details pages: their facts now come from each project's own documents, after the independent inventory; the note that they awaited it is removed | Owner requested, 2026-12-31 |
 | 2027-01-01 | January 2027 section added: the direction (a private prototype lab), the sprint of 1–3 January with each item's state, February and March as proposals, and the decisions that are the owner's. Two decisions recorded as proposed: C-40 (records and one lifecycle) and C-41 (the sign-in redesign). No milestone, requirement or earlier entry changed; M4 and hosting stay proposed or blocked | Owner asked for the section and its framework, 2027-01-01; its contents await the owner's review |
 | 2027-01-01 | GitHub's check recorded as it actually ran: billing-blocked up to `b55cb6c`; failed one browser check on `1bf40a9` and `d3a3a06`; passed on `2592c39` after Motion Tuner's panel buttons were made to fit on Linux. Three stale statements that the job was billing-blocked are corrected or annotated. No milestone, decision or proposal changed state | Owner requested, 2027-01-01 |
+| 2027-01-02 | January table and decision list extended: what a recruiter can see, the public page made and not published (C-43), Prism and the Games section (C-42), the design system review, and the repository's visibility as an owner's decision | Owner's brief of 2 January 2027 |

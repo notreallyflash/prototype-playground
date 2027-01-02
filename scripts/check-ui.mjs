@@ -37,6 +37,7 @@ import { motionTunerWorkbenchChecks } from "./lib/motion-tuner-checks.mjs";
 import { nightwireChecks } from "./lib/nightwire-checks.mjs";
 import { nightwireDailyChecks } from "./lib/nightwire-daily-checks.mjs";
 import { nightwireTunerChecks } from "./lib/nightwire-tuner-checks.mjs";
+import { prismChecks } from "./lib/prism-checks.mjs";
 import { recordChecks } from "./lib/record-checks.mjs";
 import { reviewChecks } from "./lib/review-checks.mjs";
 import { signInDesignChecks } from "./lib/sign-in-checks.mjs";
@@ -433,6 +434,7 @@ function runners(browser, url, { prototypes, slugs, port, password }) {
     nightwire: () => nightwireChecks(browser, url, tools),
     "nightwire-tuner": () => nightwireTunerChecks(browser, url, tools),
     atrium: () => meetingRoomChecks(browser, url, tools),
+    prism: () => prismChecks(browser, url, tools),
     "nightwire-daily": () => nightwireDailyChecks(browser, url, tools),
     stockroom: () => stockroomChecks(browser, url, { ...tools, session }, { reliability: false }),
     [RELIABILITY]: ({ part }) => stockroomReliability(browser, url, { ...tools, session }, [RELIABILITY_GROUPS[part]]),

@@ -6,7 +6,7 @@ Try ideas before they're built for real. Trail is a private prototype lab: ideas
 
 Trail was built to a brief titled "Designers, you need a prototype playground". Its aim is that a new prototype is fast to build, consistent with the others and hard to break, and that it can still be found and shown later. A coding agent builds each prototype as a folder in this repository, following the rules in [CLAUDE.md](CLAUDE.md). Trail finds the folder, adds it to the gallery, and keeps it private unless its owner says otherwise.
 
-**Status.** The work is complete for a local handover: five prototypes, the gallery, the sign-in gate and a CI workflow. The 31 December release was verified on this computer only: GitHub did not start its CI job (see [Status and limits](#status-and-limits)). Trail is **not deployed**, and should not be until the hosting requirements under [Status and limits](#status-and-limits) are met.
+**Status.** The work is complete for a local handover: six prototypes (five from December and Prism, a small puzzle game added on 2 January 2027), the gallery, the sign-in gate and a CI workflow. The 31 December release was verified on this computer only: GitHub did not start its CI job (see [Status and limits](#status-and-limits)). Trail is **not deployed**, and should not be until the hosting requirements under [Status and limits](#status-and-limits) are met.
 
 ## How it works
 

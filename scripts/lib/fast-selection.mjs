@@ -9,6 +9,7 @@ const PROTOTYPES = {
   "meeting-room": ["atrium"],
   "motion-tuner": ["motion-tuner", "motion-tuner-workbench"],
   nightwire: ["nightwire", "nightwire-daily", "nightwire-tuner"],
+  prism: ["prism", "review", "records"],
   "nightwire-tuner": ["nightwire-tuner", "nightwire"],
   stockroom: ["stockroom"],
 };
