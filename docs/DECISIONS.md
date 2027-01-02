@@ -134,7 +134,7 @@ Each entry covers: context, the decision, alternatives considered, reasoning, an
 - **Decision:** Nobody merges into `main` unless "Checks" is green on the PR's latest commit, and the owner approves every merge. Enforcing this in GitHub is deferred.
 - **Alternatives:** GitHub Pro; moving the repository to a company organisation on a paid plan. Making the repository public was ruled out, because it would expose private prototypes.
 - **Trade-offs:** Nothing stops a mistaken merge. Revisit when the hosting and account decision (P-02) is made, or when more people can merge.
-- **Superseded in part (2027-01-02):** the context and the alternatives above describe the repository as private. GitHub's own record shows it was made public on 16 December 2026, the day it was created, four days before this decision, and it has been public since. Those two sentences do not match that record and are kept as history. This note does not decide whether the repository should be public: that is the owner's decision. The rule itself is unchanged: nobody merges unless "Checks" is green on the latest commit, and the owner approves every merge.
+- **Superseded in part by D-23 (2027-01-02):** the context and the alternatives above describe the repository as private and rule out making it public. GitHub's record shows it has been public since 16 December 2026, and on 2 January 2027 the owner decided it stays public (D-23). Those sentences are kept as history. The rule itself is unchanged: nobody merges unless "Checks" is green on the latest commit, and the owner approves every merge.
 
 ### D-16: Access-control directions for v1
 - **Status:** Accepted as directions (Owner, 2026-12-20). Implemented in M2.3 (merged in PR #8; C-15). Rate limiting keeps its counts in memory until the host is chosen (P-02).
@@ -238,6 +238,15 @@ Each entry covers: context, the decision, alternatives considered, reasoning, an
 - **Trade-offs:** Automated scans keep reporting this finding, so each scan has to check that it is still only the accepted one.
 
 ---
+
+### D-23: Trail's repository is public, on purpose
+- **Status:** Accepted (Owner, 2027-01-02).
+- **Context:** The repository has been public on GitHub since 16 December 2026, the day it was created. Some documents, D-15 among them, were written as if it were private.
+- **Decision:** It stays public, so that recruiters and other developers can inspect the work: the prototypes, the source, the development history and the technical decisions.
+- **What this does not change:** the running application is still private. The gate (D-16, D-17, D-21) refuses every request without a session, every prototype is private by default in the app, and reviews stay in the browser that made them. A public repository is not a public application.
+- **What it asks of every change:** nothing secret, no personal detail and no folder path of one computer goes into a tracked file; project descriptions say only what each project's own files support. `.env.local` stays ignored, and `.env.example` keeps its values empty.
+- **Supersedes:** the parts of D-15 that call the repository private and rule out making it public.
+- **Left open:** whether to enforce D-15's rule in GitHub now that the repository's plan allows it.
 
 ## Proposed (made during implementation, awaiting owner review)
 
@@ -387,7 +396,7 @@ The theme decision was accepted with a System option; see D-13.
 
 ### C-18: HOW_IT_WORKS.md is shown in the app, signed in only, with a reader written here
 - **Who:** Claude, 2026-12-23, at the owner's request (ROADMAP M4.3).
-- **Context:** A colleague could open a prototype but had to go to GitHub, a private repository, to read how it works. *(Superseded, 2027-01-02: GitHub's record shows the repository was made public on 16 December 2026, so "private" here does not match it. The decision does not depend on it: the page exists so that documentation is read where the prototype is.)*
+- **Context:** A colleague could open a prototype but had to go to GitHub to read how it works. *(As first written, this called GitHub "a private repository". The repository is public, by the owner's decision: D-23. The reason for the page is unchanged: documentation is read where the prototype is used.)*
 - **Decision:** One page, `/how-it-works/<slug>`, opened from the title in the prototype's header. It checks access itself and looks the slug up among the discovered prototypes before reading the file. It is for signed-in visitors only, **for public prototypes too**: the document describes the code, and `/p/<slug>` neither links to it nor carries its text. The file is read on each request, so no built file holds it. The Markdown reader is about 200 lines in `lib/markdown.mjs` and returns data, not HTML, so nothing in a document can become markup.
 - **Alternatives:** A Markdown package (`react-markdown`, `marked`): more complete, but a dependency and, for some, an HTML path to sanitise. A link on the gallery card: the card is one link already, and a link inside a link is invalid. Putting the page under `app/prototypes/[slug]/`: discovery and the test fixtures treat that folder as prototypes only.
 - **Trade-offs:** The reader covers what CLAUDE.md asks these files to contain and shows the rest as plain text; images and raw HTML are not rendered. Code blocks scroll sideways inside their box, not wrap, because wrapping breaks the ASCII diagrams; this departs from "code blocks wrap" for this page only. On a phone there is no room for the icon beside a whole title, so the title is underlined there and the icon appears from `sm:` up.
