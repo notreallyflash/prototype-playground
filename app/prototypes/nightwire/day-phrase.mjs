@@ -45,8 +45,8 @@ const readMonth = (word) => (word === "sept" ? 9 : MONTHS.findIndex((name) => na
 
 /** The next one ahead, never today. @param {string} today @param {number} index */
 const upcoming = (today, index) => addDays(today, (index - weekday(today) + 6) % 7 + 1);
-/** @param {string} today */
-export const nextMonday = (today) => upcoming(today, 1);
+/** The first day of next week. A week starts on Sunday, as it does in Kuwait. @param {string} today */
+export const nextSunday = (today) => upcoming(today, 0);
 
 /** @param {string} day @param {number} count the same day of a later month, or its last day */
 function addMonths(day, count) {
@@ -65,21 +65,20 @@ function readDay(parts, today) {
   const text = parts.join(" ");
   if (text === "today") return { due: today, sure: true };
   if (["tomorrow", "tmr", "tmrw"].includes(text)) return { due: addDays(today, 1), sure: true };
-  if (text === "next week") return { due: nextMonday(today), sure: true };
+  if (text === "next week") return { due: nextSunday(today), sure: true };
   if (text === "next month") return { due: addMonths(`${today.slice(0, 7)}-01`, 1), sure: false };
-  if (text === "this weekend") {
-    const now = weekday(today);
-    return { due: now === 0 || now === 6 ? today : upcoming(today, 6), sure: true };
-  }
+  // This week's Saturday, its last day. On a Sunday that is the one ahead.
+  if (text === "this weekend") return { due: addDays(nextSunday(today), -1), sure: true };
   if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return isDay(text) ? { due: text, sure: text >= today } : "wrong";
 
   const named = readWeekday(parts[parts.length - 1]);
   if (named !== -1 && parts.length === 1) return { due: upcoming(today, named), sure: !ALSO_WORDS.has(text) };
   if (named !== -1 && parts.length === 2) {
-    // In next week, Monday first, whether or not this week's has passed.
-    if (parts[0] === "next") return { due: addDays(nextMonday(today), (named + 6) % 7), sure: true };
+    // In next week, Sunday first, whether or not this week's has passed.
+    if (parts[0] === "next") return { due: addDays(nextSunday(today), named), sure: true };
     if (parts[0] === "this") {
-      const due = addDays(nextMonday(today), (named + 6) % 7 - 7);
+      // Sunday opens the week, so from Monday on "this sunday" can only mean the one ahead.
+      const due = named === 0 && weekday(today) !== 0 ? nextSunday(today) : addDays(nextSunday(today), named - 7);
       return due < today ? "wrong" : { due, sure: !ALSO_WORDS.has(parts[1]) };
     }
   }

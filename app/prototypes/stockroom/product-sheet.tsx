@@ -130,7 +130,7 @@ export function ProductSheet({ productId, dataSetId, categories, returnFocus, on
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div className="flex flex-col gap-1.5">
                 <span className="font-display text-4xl leading-none font-[650] tabular-nums">{formatQuantity(product.level, product.unit)}</span>
-                <StatusMark status={product.status} className="text-sm" />
+                <StatusMark status={product.status} className="ml-0 self-start text-sm" />
               </div>
               {!editing && (
                 <Button ref={editRef} variant="outline" className="h-11 rounded-xl" onClick={() => setEditing(true)}>
@@ -154,9 +154,9 @@ export function ProductSheet({ productId, dataSetId, categories, returnFocus, on
                 <dd className="annotation text-sm">{formatQuantity(product.reorderPoint, product.unit)}</dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">Unit cost · value</dt>
+                <dt className="text-muted-foreground">Unit cost · value (KWD)</dt>
                 <dd className="annotation text-sm">
-                  {formatMoney(product.unitCost)} · {formatMoney(product.stockValue)}
+                  {formatMoney(product.unitCost, { code: false })} · {formatMoney(product.stockValue, { code: false })}
                 </dd>
               </div>
             </dl>

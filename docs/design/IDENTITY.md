@@ -115,6 +115,7 @@ One rule for everything that can be focused: **focus is always a 2 px signal out
 | Gallery | Adds an `h1` "Experiments" and a mono count. On phones the count sits under the heading |
 | Card (as first built; see the 2026-12-28 row) | Entry marker on the thumbnail; a mono line with tags and a relative "updated" date; title in display type. Hover and press tint the card and the thumbnail frame (`active:` too, for touch) |
 | Gallery and card (2026-12-28) | An introduction above "Experiments". Cards are framed, two to a row, the number and date beside the text instead of on the image, and descriptions in full. With an odd number the first card takes a whole row |
+| Gallery (2026-12-30) | Two sections, Apps and Design tools, instead of one "Experiments" list. The word is "prototype" throughout. A smaller introduction, so the first card's title and description are in view at 1280 × 800 |
 | Empty thumbnail | Dotted grid with "No preview yet" instead of a flat grey box |
 | Search | Unchanged behaviour; the placeholder becomes "Search experiments" |
 | Prototype header | Back link, entry number, title. Stays slim, `data-thumbnail-hide` as now |

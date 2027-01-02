@@ -1,16 +1,14 @@
 // @ts-check
 // Calendar-day arithmetic on "YYYY-MM-DD" keys. All in UTC, so a clock change
-// never makes a day 23 or 25 hours long. Only dayKey() reads local time.
+// never makes a day 23 or 25 hours long. Only dayKey() reads a clock: Kuwait's.
+import { region } from "../../lib/region.mjs";
 
 /** @import { Task } from "./types.mjs" */
 
 const DAY_MS = 86_400_000;
 
-/** @param {Date} date @returns {string} the local calendar day */
-export function dayKey(date) {
-  const pad = (/** @type {number} */ n) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
+/** @param {Date} date @returns {string} its calendar day in Kuwait, whatever the device is set to */
+export const dayKey = (date) => region.dayOf(date);
 
 /** @param {string} day */
 const toMs = (day) => Date.parse(`${day}T00:00:00Z`);
@@ -38,7 +36,7 @@ export function weekday(day) {
 }
 
 /** @param {string} day @param {Intl.DateTimeFormatOptions} options */
-const format = (day, options) => new Intl.DateTimeFormat("en-GB", { ...options, timeZone: "UTC" }).format(toMs(day));
+const format = (day, options) => region.formatDay(day, options);
 
 /** @param {string} day e.g. "Fri" */
 export const shortWeekday = (day) => format(day, { weekday: "short" });
@@ -47,13 +45,17 @@ export const dayOfMonth = (day) => format(day, { day: "numeric" });
 /** @param {string} day e.g. "Friday 25 December" */
 export const longDay = (day) => format(day, { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
 
-/** @param {string} day @param {string} today @returns {string} e.g. "2 days late", "Tomorrow", "Fri 25 Dec"; with the year when the day is far off */
+/** @param {string} day @param {string} today @returns {string} e.g. "Fri 25 Dec"; with the year when the day is far off */
+export const shortDay = (day, today) =>
+  format(day, { weekday: "short", day: "numeric", month: "short", ...(Math.abs(daysBetween(today, day)) >= 300 && { year: "numeric" }) }).replace(",", "");
+
+/** @param {string} day @param {string} today @returns {string} e.g. "2 days overdue", "Tomorrow", "Fri 25 Dec" */
 export function dueLabel(day, today) {
   const distance = daysBetween(today, day);
   if (distance === 0) return "Today";
   if (distance === 1) return "Tomorrow";
-  if (distance < 0) return distance === -1 ? "1 day late" : `${-distance} days late`;
-  return format(day, { weekday: "short", day: "numeric", month: "short", ...(distance >= 300 && { year: "numeric" }) }).replace(",", "");
+  if (distance < 0) return distance === -1 ? "1 day overdue" : `${-distance} days overdue`;
+  return shortDay(day, today);
 }
 
 /** @param {Task} task @param {string} today */

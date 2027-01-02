@@ -31,6 +31,10 @@ describe("drafts", () => {
     const already = { kind: "already", message: "Received 7", again: FORM };
     assert.deepEqual(readRecordDraft(roundTrip({ ...empty, problem: already })).problem, already, "what became of an entry is kept");
     assert.equal(readRecordDraft(roundTrip({ ...empty, problem: { kind: "already" } })), null);
+    // Said as the page was being left for the sign-in page: it has to be there if the page comes back.
+    const left = { kind: "already", message: "Recorded: Received 7", again: FORM, left: true };
+    assert.deepEqual(readRecordDraft(roundTrip({ ...empty, problem: left })).problem, left, "and so is that nothing else may have said it");
+    assert.equal("left" in readRecordDraft(roundTrip({ ...empty, problem: { ...already, left: "yes" } })).problem, false);
     const rename = { text: "Garden", name: "Tools", version: 1, editing: true, unsettled: [{ ...OPERATION, input: "Garden" }], sending: "token", problem: null };
     assert.deepEqual(readCategoryDraft(roundTrip(rename)), { ...rename, sending: null });
     assert.equal(readCategoryDraft(roundTrip({ ...rename, editing: false })).editing, false);
@@ -60,12 +64,12 @@ describe("drafts", () => {
   });
 
   test("a value is the same however it is typed, if it is saved the same", () => {
-    for (const [field, a, b] of [["unitCost", "2.5", "2.50"], ["unitCost", "£1,002.5", "1002.50"], ["unitCost", " 3 ", "3.00"], ["sku", "cln-1 ", "CLN-1"], ["name", " Big  box", "Big box"], ["name", "Big\u00a0box", "Big box"], ["reorderPoint", "1,200", "1200"]]) assert.ok(sameValue(field, a, b), `${field}: ${a}`);
-    for (const [field, a, b] of [["unitCost", "2.5", "2.05"], ["unitCost", "2.5", "25"], ["unitCost", "", "0.00"], ["unitCost", "x", "y"], ["name", "big box", "Big box"], ["reorderPoint", "", "0"], ["reorderPoint", "12", "120"]]) assert.ok(!sameValue(field, a, b), `${field}: ${a}`);
+    for (const [field, a, b] of [["unitCost", "2.5", "2.500"], ["unitCost", "KWD 1,002.5", "1002.500"], ["unitCost", " 3 ", "3.000"], ["sku", "cln-1 ", "CLN-1"], ["name", " Big  box", "Big box"], ["name", "Big\u00a0box", "Big box"], ["reorderPoint", "1,200", "1200"]]) assert.ok(sameValue(field, a, b), `${field}: ${a}`);
+    for (const [field, a, b] of [["unitCost", "2.5", "2.05"], ["unitCost", "2.5", "25"], ["unitCost", "", "0.000"], ["unitCost", "x", "y"], ["name", "big box", "Big box"], ["reorderPoint", "", "0"], ["reorderPoint", "12", "120"]]) assert.ok(!sameValue(field, a, b), `${field}: ${a}`);
   });
 
   test("a save without an answer is recognised however its values were typed", () => {
-    for (const [field, typed, saved] of [["unitCost", "2.5", "2.50"], ["sku", "low-1", "LOW-1"], ["name", "Big  box", "Big box"], ["reorderPoint", "1,200", "1200"]]) {
+    for (const [field, typed, saved] of [["unitCost", "2.5", "2.500"], ["sku", "low-1", "LOW-1"], ["name", "Big  box", "Big box"], ["reorderPoint", "1,200", "1200"]]) {
       const sent = { ...VALUES, [field]: saved };
       const draft = { ...EDIT, values: { ...VALUES, [field]: typed }, sent: [sent], unsettled: [{ ...OPERATION, input: sent }] };
       const settled = rebase(draft, sent, 4);

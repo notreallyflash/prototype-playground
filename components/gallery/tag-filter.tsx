@@ -13,7 +13,7 @@ export function TagFilter({ tags, selected, onSelect }: TagFilterProps) {
       aria-label="Filter by tag"
       // One row on a phone, swiped sideways and fading at the edge; wrapped from sm: up.
       // The padding leaves room for the focus outline.
-      className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [mask-image:linear-gradient(to_right,transparent,black_1rem,black_calc(100%-3rem),transparent)] [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:[mask-image:none]"
+      className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [mask-image:linear-gradient(to_right,transparent,black_1rem,black_calc(100%-3rem),transparent)] [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:gap-1.5 sm:overflow-visible sm:px-0 sm:[mask-image:none]"
     >
       {tags.map((tag) => {
         const active = tag === selected;

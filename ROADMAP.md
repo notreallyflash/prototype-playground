@@ -3,7 +3,7 @@
 The central tracker for Trail: milestones, requirements, priorities, dependencies, acceptance criteria, completed work and deferred items. **Changes need the owner's approval.**
 
 - **Sources:** the original brief ("Designers, you need a prototype playground"), especially its section 5 (Definition of Done), and the decisions in [docs/DECISIONS.md](docs/DECISIONS.md) (`D-` accepted, `C-` proposed, `P-` pending).
-- **Last updated:** 2026-12-23 (M4, Internal Pilot Readiness, added as a proposed milestone with nothing in it started. Before that, `main` = `da600c7`, after PRs #1–#19: an independent read-only audit of `065239a`, and its corrections in PR #19: Stockroom on plain-HTTP LAN addresses, stale statuses, and the D-06 review recorded as partial). Current state in one place: [docs/HANDOVER.md](docs/HANDOVER.md).
+- **Last updated:** 2027-01-01 (the January 2027 section added, under [January 2027](#january-2027): the sprint of 1–3 January and what is proposed after it; nothing in the milestones, the register or the 31 December section was changed). Before that, 2026-12-31 (the project details pages now carry each project's documented facts; before that the same day, the pages recorded as built but not in the demonstration; before that the same day, the release position added, under [Release position, 31 December 2026](#release-position-31-december-2026); nothing in the milestones or the register below was changed). Before that, 2026-12-23 (M4, Internal Pilot Readiness, added as a proposed milestone with nothing in it started. Before that, `main` = `da600c7`, after PRs #1–#19: an independent read-only audit of `065239a`, and its corrections in PR #19: Stockroom on plain-HTTP LAN addresses, stale statuses, and the D-06 review recorded as partial). The state on 23 December in one place: [docs/HANDOVER.md](docs/HANDOVER.md).
 
 ## Legend
 
@@ -61,7 +61,7 @@ The M1 foundation is on `main`: PR #1 (`chore/m1-foundation`) was merged on 2026
 | App runs locally and builds for production | R01 | P0 | Done | `npm run verify` passed, 2026-12-19 |
 | Gallery sorted by `updatedAt`, with search, tags, a hidden toggle, and static light/dark thumbnails switched by CSS | R09–R13 | P0 | Done | `check:ui` (search, tags, no-match, overflow, targets); sort and hidden toggle not yet automated (only one prototype) |
 | Gallery filtering animates (view transitions; instant with reduced motion) | R35, C-10 | P0 | Done | `check:ui` |
-| "No preview yet" fallback for missing thumbnails | R12 | P0 | Done* | Seen in a 375px screenshot on 2026-12-17 (build made before capture); not in `check:ui` |
+| "No preview yet" fallback for missing thumbnails (replaced on 2026-12-31 by covers and their generic plate, C-37) | R12 | P0 | Done* | Seen in a 375px screenshot on 2026-12-17 (build made before capture); not in `check:ui` |
 | Thumbnail script for one, several or missing only (`npm run thumbnails`) | R14–R15 | P0 | Done | All prototypes, `motion-tuner` and `--missing` run on 2026-12-17; argument errors (`--only`/`--port` with no value, bad port, unknown option or slug) exit 1 with a message |
 | Metadata matches the brief exactly; validated at build; updatedAt bump check (`check:metadata`, `touch`) | R25, D-08 | P0 | Done | `check:metadata` passed inside verify. Bump check: fails without a bump and passes after `touch` (throwaway git copy). App and scripts share one discovery module (C-09): bad folder name, missing or invalid JSON are reported the same way |
 | Motion Tuner v1: one object, easing presets, duration and curve controls, live replay, Reset, Randomize | R44, D-01 | P0 | Done | `check:ui`: animation runs, presets, CSS readout, persistence, Reset, reduced motion |
@@ -243,6 +243,100 @@ If the gates for step 3 are not met, steps 1, 2 and 5 (without a preview link) a
 | M4.5 Independent security review | D-06 | P0 | Not started. Completes the part of the D-06 review that M3 left open; needs a reviewer who did not build Trail, but not a hosted instance |
 | M4.5 Sign-in and one prototype checked on a physical phone | R33 | P0 | Blocked: needs M4.1 deployed |
 | M4.6 Final assessment against the evidence | A | P0 | Not started |
+
+### Release position, 31 December 2026
+
+The milestones above and the register below record the state on 23 December and are left as written. This section records the release prepared since then, on branch `feat/trail-kuwait-localization` (pull request #38). **It is not on `main`.**
+
+**Completed, on the branch**
+- **Five prototypes are in Trail:** Atrium, Stockroom, Nightwire, Nightwire Tuner and Motion Tuner. The gallery sorts them into apps and design tools (C-33).
+- **More projects:** a hand-written list of work outside Trail, each at its real stage: Loop (working prototype), LaunchPad and Pebble (in development), EcoDrop (concept), Veridian (research). They do not run in Trail and are not counted or searched as prototypes.
+- **Kuwait localization (C-34):** Kuwait time, a 24-hour clock, the day first, a week that starts on Sunday, and Kuwaiti dinars with three decimals, from one module (`lib/region.mjs`).
+- **Showcase polish (`65bc540`):** Pebble's card, Motion Tuner's thumbnail and the README's picture.
+- **Stockroom (`38d6c96`):** a delivery saved while Sign out is pressed keeps its confirmation if the sign-out fails. The demonstration served this commit until the final build replaced it.
+- **Project details pages (C-36), after the demonstration's build:** each card under More projects leads to a page at `/projects/<slug>` that describes the project: its stage, its picture if one already existed, what exists and what does not. Nothing runs there, and the five prototypes, the count and the search are unchanged. Each page then took its facts from the project's own documents, after an independent inventory of the five: a strip of five stages with the project's own marked, what exists today beside what is not built yet, and the line "Based on the project's own documentation reviewed 31 December 2026." Checked in Chromium on its own build at 1280, 375 and 320px in both themes. The pages are a snapshot of that day and are revised by hand.
+- **Covers and gallery redesign (C-37), after the details pages:** every prototype and project has a drawn cover in place of a screenshot; the hero and section headings say what runs here and what is only described; cards share one structure; the details pages are laid out as case studies. Counts, search, routes and access are unchanged. Real pictures (Loop's screenshot, LaunchPad's mock-up) are on the details pages only, labelled. `npm run verify` and all 1,704 browser checks passed on its build, which is the one the demonstration serves.
+- **Review Mode (C-38), after the demonstration's build:** each of the five prototypes has a guided review at `/review/<slug>`, opened from its header: a hand-written test plan, a status for each task, observations and issues with a severity, and a summary. Kept in the browser only; no backend, no telemetry, no score. More projects have none. **It is not in the demonstration,** which still serves the build before it.
+- **Documentation:** the demonstration guides, the README and the documents index match the build being served. The commits from `38d6c96` to `b12f2eb` change documents only; the one after them adds the project details pages.
+- **Mobile at 320px:** an independent review looked at Motion Tuner and Nightwire and recommended no change; the owner reports both passed.
+- **Demonstration:** served on this computer at `http://localhost:3132` from a production build of the branch's final commit (build ID `ZS-hPAaT9D9XYfJelAqpk`). It does not include Review Mode; a separate preview of the branch head may run on port 3150. The earlier servers on ports 3120, 3130 and 3131 were stopped, so Stockroom starts from its original data. The owner confirmed signing in on the earlier server; signing in to this one is still to be confirmed by hand, and the demonstration's steps were not walked through again on this build. *(Note added 1 January 2027: this server was found stopped on that day. Nothing listens on port 3132. See [January 2027](#january-2027).)*
+
+**Outstanding release blockers**
+- **No GitHub check has run on this release.** GitHub did not start the "Checks" job on any commit of pull request #38, because of a billing restriction on the account. The rule that the job must be green on the latest commit before merging (D-15) is **not met**. The evidence for the release is local only: [docs/DEMO-OPERATIONS.md](docs/DEMO-OPERATIONS.md#what-was-checked-and-what-wasnt). *(Note added 1 January 2027: true when written. The job has since run: it failed one browser check on two commits, the fault was corrected, and run 53185139776 passed every step on `2592c39`, on Ubuntu, with the unit tests on Node 20.11.0. See [docs/SPRINT-2027-01.md](docs/SPRINT-2027-01.md#githubs-checks). Not merged.)*
+- **Pull request #38 is open and not merged.** GitHub reports it mergeable, with no conflicts. Its head was `5b92a06` when this section was written; this roadmap update is the one commit after it, and the project details pages the two after that.
+- **The owner's approval to merge,** once that job has run and passed.
+
+**Not done, and not part of this release**
+- **Deferred by the owner:** Arabic, and the Friday and Saturday weekend convention.
+- **After a sign-out that works,** Stockroom does not say afterwards what became of a delivery that was still being saved. It is counted once and is in the product's history.
+- **Still untested:** physical phones, Safari, Firefox and a screen reader. Everything was checked in Chromium, with phones simulated.
+- **Hosting, and everything in M4,** is as recorded above: proposed, not started, waiting on the approvals listed there. R22 and R07 / R39 remain deferred.
+- **Proposals for afterwards** are in [docs/POST-DEMO-ROADMAP.md](docs/POST-DEMO-ROADMAP.md). None is approved work.
+
+### January 2027
+
+Added on 1 January 2027 at the owner's request. Everything above is left as written. This section says where Trail is going next and what the sprint of 1–3 January did about it. The living checklist for that sprint, with the evidence for each item, is [docs/SPRINT-2027-01.md](docs/SPRINT-2027-01.md). **All of it is on branch `feat/trail-kuwait-localization` (pull request #38) and none of it is on `main`.**
+
+**Server state, checked 1 January 2027:** no Trail server is running on this computer. Port 3132, where the 31 December demonstration was served, had nothing listening and there was no Node process; when it stopped is not known. No replacement has been started. The owner asked for one verified demonstration server at the end of the sprint, after the independent review.
+
+**Direction (owner, 2027-01-01): a private prototype lab.** Ideas become prototypes. Prototypes are tested. Findings become decisions. The gallery stays the way in; what Trail is for is the line from a question, to the prototype built to explore it, to a review of it, to a written decision.
+
+**January: the approved sprint and its foundation**
+
+| Item | Ref | Status |
+|---|---|---|
+| Sign-in page redesigned; signing in itself unchanged | C-41 | Built on the branch; see the checklist for its checks. Awaiting the independent review |
+| A record for each of the five prototypes (`RECORD.md`, read at `/record/<slug>`) | C-40 | Built on the branch. Each says "Not asked yet" where nobody asked; no success test has been agreed by the owner yet |
+| One lifecycle everywhere: Research, Concept, In development, Working prototype, Deployed | C-40 | Built on the branch. The five prototypes are Working prototype. Nothing is Deployed |
+| Review findings reach a record by hand, through the owner | C-40 | Built on the branch: a finished review says so and links to the record. Nothing writes to a record |
+| Review Mode v1 and its reliability fixes | C-38 | Built on the branch on 31 December; unchanged in this sprint except the link to the record |
+| Ten covers and the gallery reviewed | C-37 | See the checklist |
+| Fast and full verification | C-39 | Built on 31 December. A whole `check:full` in one command on the final code: see the checklist |
+| Independent product, accessibility and security review of the sprint | — | Not started: it is made by a separate session that did not build this, after the work is pushed |
+| A trial with colleagues | M4.5 | Blocked: only if the owner and the supervisor arrange it. Trail is not hosted, so it would be at the owner's computer |
+| Truthful GitHub and release status | D-15 | Holding: pull request #38 is open and unmerged. GitHub's "Checks" job is no longer blocked by billing: it failed one browser check on `1bf40a9` and `d3a3a06` (a Motion Tuner layout fault on Linux, corrected in `2592c39`) and passed every step on `2592c39` (run 53185139776, Ubuntu, Node 22.23.5 and 20.11.0). The green-before-merge rule is met for that commit; merging is still the owner's decision |
+| What a recruiter can see, inspected | C-43 | Done on 2 January: recruiters are sent to the owner's portfolio, which does not mention Trail; Trail is not hosted |
+| A public, read-only page about Trail for the portfolio | C-43 | Made on the branch (`docs/showcase/`), proposed. **Not published:** publishing is a change to the portfolio's repository and waits for the owner |
+| Prism, a sixth prototype and the first game; a Games section in the gallery | C-42 | Built on the branch on 2 January, proposed. A Working prototype; its success test is a proposal |
+| Design system and colour review | D-19 | Done on 2 January by the author: no palette change; the signal rule's wording clarified as a proposal |
+| The author's seven-role audit of 2 January | — | In the checklist, with each finding's level. It is not the independent review |
+
+**February: proposed, not approved**
+- Publishing the public page, if approved, and keeping it current when a stage changes.
+- A guided review of Prism by one person who did not build it.
+- The whole path for one prototype, end to end: brief, prototype, review, decision, each written down.
+- An explicit way to promote or archive a prototype, as an owner's decision recorded in its record. Not a button.
+- Safer scaffolding for a new prototype through the agent workflow (`npm run finish` to require and check a record).
+- More projects moved towards the same record structure, from their own documents.
+- A trial with two or three colleagues, if approved.
+
+**March: proposed, not approved**
+- Preparing for hosting, only with the owner's explicit approval (M4.1's repository part).
+- A security review by someone who did not build Trail (M4.5).
+- A colleague trial on the local network or a host, subject to approval and to that review.
+- Whether collaboration would solve a need that has actually been seen.
+
+**Longer term**
+- A place where a colleague's problem becomes a prototype they can try within days, ending with a written decision.
+- Command discovery, comparing versions and single sign-on: only if real demand justifies them.
+
+**Nothing in February, March or "Longer term" is done, started or decided.** M4 and hosting stay as recorded above: proposed, with M4.1's deployment, M4.2 and the trial blocked on the approvals listed there.
+
+**Decisions that are the owner's to make** (none is made by this section)
+- [ ] Merge pull request #38, once the "Checks" job has run and passed on its latest commit (D-15). *(1 January 2027: the job now runs, and passed on `2592c39`. Check it is green on whatever the latest commit is when merging. The decision to merge is still open.)*
+- [ ] Accept, change or reject C-36 to C-43, the choices made while building since 31 December. C-01 to C-35 also still await review; they are not approved by being listed here.
+- [ ] Whether to publish the page in `docs/showcase/` to the portfolio, which projects it may show, and the sentence about the owner's own contribution, which the page does not yet make.
+- [ ] Whether Prism and the Games section stay (C-42), and Prism's proposed success test.
+- [ ] Whether the signal colour's rule may name Trail's own mark on the sign-in page (proposed wording in `CLAUDE.md` and C-41).
+- [ ] Whether editing a `RECORD.md` should count as an edit to its prototype and move it up the gallery.
+- [ ] For each of the five prototypes: agree or replace the success test proposed in its record, and say what happens next (take it further, change it, or stop).
+- [ ] Nightwire and Nightwire Tuner: say what question each should answer. Their records say none is recorded.
+- [ ] Atrium: whether showing free times at rest should go into the live Atrium, the owner's own separate project.
+- [ ] Whether a prototype's record should become a required file for `npm run finish` (proposed for February).
+- [ ] Whether and when to ask the supervisor for introductions to two or three colleagues (approved in principle on 29 December; not yet recorded as asked).
+- [ ] Hosting: P-02, the rate-limiting part of P-03, and everything under M4's "Unresolved until approved".
+- [ ] P-04 (how og:video is made), before anything is made public.
+- [ ] The sign-offs still open from December: the M1 foundation, the handover, and the owner's review of C-15.
 
 ---
 
@@ -436,6 +530,9 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 | 2026-12-22 | Stockroom (PR #13, `88f53f2`) | Claude, with the owner's approval to merge | CI green on `42f5a86`; fresh checkout of `main` passed (see Verification evidence) |
 | 2026-12-22 | Handover document (PR #14, `e28ff40`); `next dev` no longer writes `AGENTS.md` (PR #15, `82afdc9`); emulated-QA corrections (PR #16, `277bbce`); QA results and D-22 recorded (PRs #17 and #18, `a308786`, `065239a`) | Claude, with the owner's approval to merge | CI green on each PR head; fresh clones of `main` at `277bbce`, `a308786` and `065239a` passed |
 | 2026-12-23 | Final corrections (PR #19): Stockroom on plain-HTTP LAN addresses; documentation corrected | Claude, with the owner's approval to merge (`da600c7`) | CI green on the head `1d8ddc5`; fresh clones at `7ad7a07` and of `main` at `da600c7` passed (see Verification evidence) |
+| 2026-12-31 | The 31 December release prepared on `feat/trail-kuwait-localization` (PR #38, **not merged**): five prototypes, More projects, Kuwait localization (C-34), showcase polish (`65bc540`), Stockroom's sign-out confirmation (`38d6c96`) and the demonstration documents | Claude-assisted; commits by the owner's account, pushed to the branch only | Local only: see Release position. No GitHub check has run |
+| 2026-12-31 | Project details pages for More projects (C-36), on the same branch, **not merged** and not in the demonstration | Claude-assisted; commit by the owner's account | Local only: its own build, 141 browser checks of the pages and the gallery group, in Chromium. No GitHub check has run |
+| 2026-12-31 | Project details pages given each project's documented facts, the five-stage strip and the source line, **not merged** and not in the demonstration | Claude-assisted; commit by the owner's account | Local only: its own build, 373 browser checks of the pages, in Chromium. No GitHub check has run |
 
 ## Change log
 
@@ -462,3 +559,14 @@ Full context is in [docs/DECISIONS.md](docs/DECISIONS.md#pending-owner-input-nee
 | 2026-12-22 | QA results recorded after PR #16; C-17 accepted as D-22 | Owner approved (PRs #17 and #18) |
 | 2026-12-23 | Corrections after the independent audit: the M3 row "End-to-end workflow demo" no longer cites R24 (R24 is the rules file, Done*); "Security review against D-06" moved from Not started to Partial, with its evidence and what is open; the stale `AGENTS.md` item closed; audit hardening added under "Later / ideas"; verification and completed logs brought up to PR #19 | Owner approved (PR #19, merged as `da600c7`) |
 | 2026-12-23 | M4, Internal Pilot Readiness, added as a proposed milestone: secure hosting, previews per pull request, in-app documentation, a finishing command, real-world validation and a final assessment, estimated at 7–9 working days. Hosting approval, the company account, the rate-limiting decision and deployment credentials are recorded as unresolved. P-02, P-03, R07/R39 and two Later items now point to it. No status of existing work changed | Owner requested; awaiting approval of this pull request |
+| 2026-12-31 | Release position for 31 December added: completed work on the branch, the outstanding blockers (no GitHub check has run; PR #38 unmerged) and what is deferred. One row added to the Completed log. No milestone, requirement or earlier entry changed | Owner approved, 2026-12-31 |
+| 2026-12-31 | Review Mode refined after review (C-38): focus and scroll only on a press, focus returned after a finding is saved, cancelled or deleted, Discard this review with confirmation, Markdown export, and the notice that reviews stay after sign-out. Deferred: bulk deletion and a completed-with-difficulty result. `check:full` made to match CI's commands, with the branch-base metadata step; `check:fast` compares with where the branch left its base (C-39). A signed-out review route added to the access fixture tests | Owner asked for it and for this update, 2026-12-31 |
+| 2026-12-31 | Two levels of checking recorded (C-39): `check:fast` and `check:full`, group selection, per-group and per-step times, failure isolation. CI unchanged | Owner asked for it and for this update, 2026-12-31 |
+| 2026-12-31 | Review Mode recorded (C-38): on the branch, not merged, not in the demonstration | Owner asked for the capability and for this update, 2026-12-31 |
+| 2026-12-31 | Covers and the gallery redesign recorded (C-37): on the branch, not merged. The demonstration moved to port 3132 and the final build; the guides were updated to match | Owner asked for the redesign and for this update, 2026-12-31 |
+| 2026-12-31 | Project details pages recorded (C-36): built on the branch, not in the demonstration, their facts awaiting the independent inventory. The statement that later commits change documents only is corrected | Owner approved the screen and this update, 2026-12-31 |
+| 2026-12-31 | Project details pages: their facts now come from each project's own documents, after the independent inventory; the note that they awaited it is removed | Owner requested, 2026-12-31 |
+| 2027-01-01 | January 2027 section added: the direction (a private prototype lab), the sprint of 1–3 January with each item's state, February and March as proposals, and the decisions that are the owner's. Two decisions recorded as proposed: C-40 (records and one lifecycle) and C-41 (the sign-in redesign). No milestone, requirement or earlier entry changed; M4 and hosting stay proposed or blocked | Owner asked for the section and its framework, 2027-01-01; its contents await the owner's review |
+| 2027-01-01 | GitHub's check recorded as it actually ran: billing-blocked up to `b55cb6c`; failed one browser check on `1bf40a9` and `d3a3a06`; passed on `2592c39` after Motion Tuner's panel buttons were made to fit on Linux. Three stale statements that the job was billing-blocked are corrected or annotated. No milestone, decision or proposal changed state | Owner requested, 2027-01-01 |
+| 2027-01-02 | January table and decision list extended: what a recruiter can see, the public page made and not published (C-43), Prism and the Games section (C-42) and the design system review | Owner's brief of 2 January 2027 |
+| 2027-01-02 | The repository stays public, by the owner's decision (D-23); D-15's wording about a private repository is marked superseded | Owner's decision, 2 January 2027 |

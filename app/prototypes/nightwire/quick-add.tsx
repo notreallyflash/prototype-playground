@@ -20,6 +20,8 @@ export type QuickAddHandle = {
 
 type QuickAddProps = { ref: Ref<QuickAddHandle>; today: string; filter: Filter; onAdd: (line: Line) => void };
 
+const HINT = "Optional: end with a day, and add !high or #project.";
+
 /** One line that becomes a task. What it understood shows underneath, and each part can be switched off. */
 export function QuickAdd({ ref, today, filter, onAdd }: QuickAddProps) {
   const [text, setText] = useState("");
@@ -75,7 +77,7 @@ export function QuickAdd({ ref, today, filter, onAdd }: QuickAddProps) {
           maxLength={TITLE_MAX}
           aria-label="New task"
           aria-describedby="nightwire-add-hint"
-          placeholder={filter.day ? `Add a task for ${dayInSentence(filter.day, today)}` : "Patch the router fri !high #infra"}
+          placeholder={filter.day ? `Add a task for ${dayInSentence(filter.day, today)}` : "Add a task: pay rent friday"}
           autoComplete="off"
           enterKeyHint="done"
         />
@@ -84,7 +86,7 @@ export function QuickAdd({ ref, today, filter, onAdd }: QuickAddProps) {
           <span className="sr-only sm:not-sr-only">Add</span>
         </KitButton>
       </div>
-      <p id="nightwire-add-hint" className="sr-only">End with a day. Add !high or #project.</p>
+      <p id="nightwire-add-hint" className="sr-only">{HINT}</p>
       {/* One line that is always there from sm: up. A phone has no room for the hint, so it opens only to say what was added. */}
       <div
         aria-hidden
@@ -94,7 +96,7 @@ export function QuickAdd({ ref, today, filter, onAdd }: QuickAddProps) {
         )}
       >
         <p className={cn("min-h-0 truncate overflow-hidden leading-7", added ? "text-foreground" : "text-muted-foreground")}>
-          {added || "End with a day. Add !high or #project."}
+          {added || HINT}
         </p>
       </div>
       <p role="status" className="sr-only">

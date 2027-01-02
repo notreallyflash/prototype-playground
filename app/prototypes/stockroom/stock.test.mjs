@@ -78,10 +78,23 @@ describe("series and overview", () => {
     assert.equal(series[29], 12);
     assert.equal(series[0], 10);
     assert.equal(series[28], 15);
-    assert.equal(startOfDay(NOW), Date.UTC(2026, 11, 22));
   });
 
-  test("overview: attention, value in pence and movements in the last 7 days", () => {
+  test("a day starts at midnight in Kuwait, all year", () => {
+    const midnight = Date.UTC(2026, 11, 21, 21); // 22 Dec, 00:00 in Kuwait
+    assert.equal(startOfDay(midnight), midnight);
+    assert.equal(startOfDay(midnight - 1), midnight - DAY_MS);
+    assert.equal(startOfDay(midnight + DAY_MS - 1), midnight);
+    for (const month of [0, 3, 6, 9]) assert.equal(startOfDay(Date.UTC(2026, month, 1, 12)), Date.UTC(2026, month, 0, 21), "in every season");
+  });
+
+  test("a movement either side of midnight in Kuwait counts on its own day", () => {
+    const midnight = Date.UTC(2026, 11, 21, 21);
+    const ms = [move(10, "delivery", new Date(midnight - 60_000).toISOString()), move(-3, "order", new Date(midnight).toISOString())];
+    assert.deepEqual(seriesOf(ms, midnight + 3600_000).slice(-3), [0, 10, 7]);
+  });
+
+  test("overview: attention, value in fils and movements in the last 7 days", () => {
     const views = [
       { status: "in-stock", stockValue: 1000 },
       { status: "low", stockValue: 250 },

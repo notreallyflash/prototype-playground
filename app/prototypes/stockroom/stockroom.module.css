@@ -5,6 +5,25 @@
   view-transition-name: none;
 }
 
+.live {
+  /* What stays at the top while the list scrolls: Trail's header, and from md:
+     up (48rem, where the list is a table) its headings, 44px and a line. */
+  --stuck: var(--trail-header);
+}
+
+@media (min-width: 48rem) {
+  .live {
+    --stuck: calc(var(--trail-header) + 45px);
+  }
+}
+
+/* What gets focus scrolls clear of both. Stronger than the rule in globals.css. */
+:root.live.live {
+  scroll-padding-top: calc(var(--stuck) + 0.5rem);
+}
+
+/* Rows slide under what stays, not over it. */
 .live::view-transition {
   pointer-events: none;
+  clip-path: inset(var(--stuck) 0 0);
 }

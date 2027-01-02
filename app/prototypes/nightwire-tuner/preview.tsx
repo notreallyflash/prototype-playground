@@ -12,7 +12,7 @@ import type { Look } from "@/components/nightwire/look.mjs";
 import { ProjectFilter } from "@/components/nightwire/project-filter";
 import { TaskRow } from "@/components/nightwire/task-row";
 import theme from "@/components/nightwire/theme.module.css";
-import type { Priority, Task } from "@/components/nightwire/types.mjs";
+import type { Priority, Status, Task } from "@/components/nightwire/types.mjs";
 import { themed } from "@/components/nightwire/use-look";
 import { useToday } from "@/components/nightwire/use-today";
 import { WeekStrip } from "@/components/nightwire/week-strip";
@@ -82,7 +82,9 @@ export function Preview({ ref, look, css, mode, onSelect }: PreviewProps) {
 
 /** data-zone and the order of things are what the selectors in elements.mjs go by. */
 function Specimen({ today }: { today: string }) {
-  const [tasks, setTasks] = useState(() => previewTasks(today));
+  // Only what was pressed is kept: the dates follow today, also past midnight.
+  const [statuses, setStatuses] = useState<Record<string, Status>>({});
+  const tasks = previewTasks(today).map((task) => ({ ...task, status: statuses[task.id] ?? task.status }));
   const [day, setDay] = useState<string | null>(null);
   const [project, setProject] = useState<string | null>("infra");
   const [priority, setPriority] = useState<Priority>("high");
@@ -119,7 +121,7 @@ function Specimen({ today }: { today: string }) {
             glitch={glitchId === task.id}
             onStatus={(changed, status) => {
               setGlitchId(status === "done" ? changed.id : null);
-              setTasks(tasks.map((other) => (other.id === changed.id ? { ...other, status } : other)));
+              setStatuses({ ...statuses, [changed.id]: status });
             }}
           />
         ))}

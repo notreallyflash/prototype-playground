@@ -6,6 +6,8 @@ interface DialogProps {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  /** The actions, when the content can be long: always in view below it. */
+  footer?: ReactNode;
   /** md: 448px, for details and confirmations; lg: 512px, for forms. */
   size?: "md" | "lg";
 }
@@ -25,7 +27,7 @@ function open(dialog: HTMLDialogElement) {
  * Render it only while it should be open; it opens itself when mounted.
  * Mark the field that should receive focus on opening with `data-autofocus`.
  */
-export function Dialog({ title, onClose, children, size = "md" }: DialogProps) {
+export function Dialog({ title, onClose, children, footer, size = "md" }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -58,13 +60,13 @@ export function Dialog({ title, onClose, children, size = "md" }: DialogProps) {
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
-      // Never taller than the screen: on a small phone the content scrolls inside.
-      className={`${theme.dialog} m-auto max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-xl border border-border bg-card p-0 text-foreground shadow-lg ${
+      // Never taller than the screen. Only the content between the title and the footer scrolls,
+      // so neither can cover a field.
+      className={`${theme.dialog} m-auto max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl open:flex border border-border bg-card p-0 text-foreground shadow-lg ${
         size === "lg" ? "max-w-lg" : "max-w-md"
       }`}
     >
-      <div className="p-5 sm:p-6">
-        <div className="mb-4 flex items-start justify-between gap-4">
+      <div className="flex shrink-0 items-start justify-between gap-4 px-5 pt-5 pb-3 sm:px-6 sm:pt-6">
           <h2 id={titleId} className="min-w-0 pt-1 text-lg font-semibold break-words">
             {title}
           </h2>
@@ -77,9 +79,10 @@ export function Dialog({ title, onClose, children, size = "md" }: DialogProps) {
           >
             <Icon name="close" size={18} />
           </button>
-        </div>
-        {children}
       </div>
+      {/* The space above the content is room for a focus outline. */}
+      <div className={`min-h-0 overflow-y-auto overscroll-contain px-5 pt-1 sm:px-6 ${footer ? "pb-4" : "pb-5 sm:pb-6"}`}>{children}</div>
+      {footer && <div className="shrink-0 border-t border-border px-5 py-4 sm:px-6">{footer}</div>}
     </dialog>
   );
 }

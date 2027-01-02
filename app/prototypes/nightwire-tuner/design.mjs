@@ -1,14 +1,14 @@
 // @ts-check
 // The design on top of Nightwire's look: reading, changing and checking it.
-import { CORNER_RANGE, DEFAULT_LOOK, FONTS, PARTS, sanitizeLook } from "../../../components/nightwire/look.mjs";
+import { CORNER_RANGE, DEFAULT_LOOK, FONTS, PARTS, RANGES, sanitizeLook } from "../../../components/nightwire/look.mjs";
 import { BASE, ELEMENTS, PART_IDS, VARIANTS, VARIANT_PROPS } from "./elements.mjs";
-/** @import { Part, PartId, Range } from "../../../components/nightwire/look.mjs" */
+/** @import { Look, Part, PartId, Range } from "../../../components/nightwire/look.mjs" */
 /** @import { Colour, ColourProp, Design, Doc, NumberProp, Prop, SavedLook, Scope, Style, TokenId } from "./types" */
 
 /** @type {Design} */
 export const EMPTY_DESIGN = { all: {}, variant: {}, one: {} };
 /** @type {Doc} */
-export const DEFAULT_DOC = { look: DEFAULT_LOOK, design: EMPTY_DESIGN };
+export const DEFAULT_DOC = { look: DEFAULT_LOOK, design: EMPTY_DESIGN, start: DEFAULT_LOOK };
 export const MAX_SAVED = 12;
 export const MAX_NAME = 24;
 
@@ -119,7 +119,23 @@ export function sanitizeDesign(stored) {
 }
 
 /** @param {unknown} stored @returns {Doc} */
-export const sanitizeDoc = (stored) => ({ look: sanitizeLook(record(stored).look), design: sanitizeDesign(record(stored).design) });
+export const sanitizeDoc = (stored) => {
+  const look = sanitizeLook(record(stored).look);
+  return { look, design: sanitizeDesign(record(stored).design), start: look };
+};
+
+/** A look chosen whole, with nothing changed on it yet. @param {Look} look @param {Design} [design] @returns {Doc} */
+export const startFrom = (look, design = EMPTY_DESIGN) => ({ look, design, start: look });
+
+/**
+ * The start of a look stored without one: the preset with its colours, effects
+ * and font, whatever its components are now, or else Nightwire's own.
+ * @param {Look} look @param {{ look: Look }[]} presets @returns {Look}
+ */
+export function guessStart(look, presets) {
+  const keys = /** @type {("font" | keyof typeof RANGES)[]} */ (["font", ...Object.keys(RANGES)]);
+  return presets.find((preset) => keys.every((key) => preset.look[key] === look[key]))?.look ?? DEFAULT_LOOK;
+}
 
 /** @param {unknown} stored @returns {SavedLook[]} */
 export function sanitizeSaved(stored) {
@@ -136,7 +152,7 @@ export function sanitizeSaved(stored) {
 /** @param {string} name */
 export const cleanName = (name) => name.replace(/\s+/g, " ").trim().slice(0, MAX_NAME).trim();
 
-/** @param {Doc} a @param {Doc} b */
+/** Whether two designs look the same, wherever they started. @param {Doc} a @param {Doc} b */
 export const sameDoc = (a, b) => JSON.stringify(sanitizeDoc(a)) === JSON.stringify(sanitizeDoc(b));
 
 /** The element being edited. `variant` is the one it is in right now. @typedef {{ part: PartId, variant: string | null, element: string }} Target */
@@ -170,8 +186,8 @@ export function read(doc, target, scope, prop) {
   const inherited = levels.slice(0, at).findLast((value) => value !== undefined);
   const inner = INWARD.slice(at + 1).findLast((_, index) => levels[at + 1 + index] !== undefined) ?? null;
   const own = levels[at];
-  // The look always has a shape, so there "set" means changed from Nightwire's own.
-  const set = home === "all" && isLookProp(prop) ? own !== DEFAULT_LOOK.parts[target.part][/** @type {keyof Part} */ (prop)] : own !== undefined;
+  // The look always has a shape, so there "set" means changed from the look it started from.
+  const set = home === "all" && isLookProp(prop) ? own !== doc.start.parts[target.part][/** @type {keyof Part} */ (prop)] : own !== undefined;
   return { value: own ?? inherited ?? base ?? BASE[target.part][prop], set, inner };
 }
 
@@ -187,18 +203,18 @@ export function write(doc, target, scope, change) {
 
 /** @param {Doc} doc @param {Target} target @param {Scope} scope @param {Prop} prop @param {Style[Prop]} value @returns {Doc} */
 function writeOne(doc, target, scope, prop, value) {
-  const { look, design } = doc;
+  const { look, design, start } = doc;
   const { part, variant, element } = target;
   if (scope === "all" && isLookProp(prop)) {
-    const own = value ?? DEFAULT_LOOK.parts[part][/** @type {keyof Part} */ (prop)];
-    return { design, look: sanitizeLook({ ...look, parts: { ...look.parts, [part]: { ...look.parts[part], [prop]: own } } }) };
+    const own = value ?? start.parts[part][/** @type {keyof Part} */ (prop)];
+    return { design, start, look: sanitizeLook({ ...look, parts: { ...look.parts, [part]: { ...look.parts[part], [prop]: own } } }) };
   }
   const id = scope === "one" ? element : scope === "variant" ? variant : part;
   if (!id) return doc;
   const level = /** @type {Record<string, Style>} */ (design[scope]);
   // Sanitizing drops the property when it is undefined, and the entry when it is empty.
   const style = { ...level[id], [prop]: value };
-  return { look, design: sanitizeDesign({ ...design, [scope]: { ...level, [id]: style } }) };
+  return { look, start, design: sanitizeDesign({ ...design, [scope]: { ...level, [id]: style } }) };
 }
 
 /** Takes back everything set at one level. @param {Doc} doc @param {Target} target @param {Scope} scope @returns {Doc} */

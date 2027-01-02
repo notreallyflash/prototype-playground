@@ -35,6 +35,13 @@ export function setLeaving(value: boolean) {
   forgotLeaving = false;
 }
 
+/**
+ * Whether this page has pressed Sign out and may be replaced at any moment. What
+ * is only shown now may never be read: news that matters must also be kept
+ * with the input, which a sign-out that works forgets and one that fails brings back.
+ */
+export const isLeaving = () => leaving;
+
 /** Calls back when input is forgotten, for copies held in memory. */
 export function onForgotten(listener: () => void) {
   listeners.add(listener);

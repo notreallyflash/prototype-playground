@@ -9,11 +9,16 @@ Each document has one job. Start with the [README](../README.md) for what Trail 
 | [../CLAUDE.md](../CLAUDE.md) | The rules for building a prototype: structure, design system, mobile, motion, access, workflow, and the lessons learned. Written for coding agents; the reference for people too |
 | [ACCESS_ARCHITECTURE.md](ACCESS_ARCHITECTURE.md) | Why the sign-in gate is built the way it is: the experiments, what leaked in the usual setup, and the design that didn't |
 | [DECISIONS.md](DECISIONS.md) | Every decision and its reasoning. `D-` entries are accepted by the owner, `C-` entries were made during implementation and await review, `P-` entries are open |
+| [STOCKROOM-TECHNICAL.md](STOCKROOM-TECHNICAL.md) | How Stockroom is built: its rules for lost answers and repeated presses, its API, and where everything is. Its guide in the app is for visitors |
 | [SCOPE.md](SCOPE.md) | What is in scope, what is proposed, and what is deliberately outside the assignment |
 | [../ROADMAP.md](../ROADMAP.md) | Milestones, the requirements register (R01–R45) with the status of each, and the verification evidence |
-| [HANDOVER.md](HANDOVER.md) | The state at handover: what is done, how to run and demonstrate it, known limitations, and the hosting work that remains |
+| [SUPERVISOR-DEMO-GUIDE.md](SUPERVISOR-DEMO-GUIDE.md) | The 31 December demonstration: what to show, in what order, and what to say |
+| [DEMO-OPERATIONS.md](DEMO-OPERATIONS.md) | Running, checking and recovering Trail for that demonstration, and what was tested |
+| [HANDOVER.md](HANDOVER.md) | The state on 23 December 2026, kept as a record: what was done, known limitations, and the hosting work that remains |
+| [SPRINT-2027-01.md](SPRINT-2027-01.md) | The sprint of 1–3 January 2027: each item as Complete, In progress, Blocked or Deferred, with its evidence, and what is ready for independent review |
+| [POST-DEMO-ROADMAP.md](POST-DEMO-ROADMAP.md) | A proposal for what comes after the demonstration. Not approved work |
 
-Each prototype documents itself in its own folder: [Motion Tuner](../app/prototypes/motion-tuner/HOW_IT_WORKS.md), [Stockroom](../app/prototypes/stockroom/HOW_IT_WORKS.md).
+Each prototype documents itself in its own folder: [Motion Tuner](../app/prototypes/motion-tuner/HOW_IT_WORKS.md), [Stockroom](../app/prototypes/stockroom/HOW_IT_WORKS.md), [Nightwire](../app/prototypes/nightwire/HOW_IT_WORKS.md), [Nightwire Tuner](../app/prototypes/nightwire-tuner/HOW_IT_WORKS.md), [Atrium](../app/prototypes/meeting-room/HOW_IT_WORKS.md).
 
 ## Design
 

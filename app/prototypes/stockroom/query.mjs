@@ -2,6 +2,7 @@
 // The list's filters and sort: read from and written to the URL, and applied
 // to the loaded products on the client (plan W5).
 /** @import { ProductView, Query, SortDir, SortKey, StatusFilter } from "./types.mjs" */
+import { region } from "../../../lib/region.mjs";
 
 /** @type {readonly SortKey[]} */
 export const SORT_KEYS = ["name", "level", "days", "value", "recent"];
@@ -13,6 +14,13 @@ export const STATUS_FILTERS = ["low", "out"];
 
 /** @type {Query} */
 export const DEFAULT_QUERY = { q: "", category: null, status: [], sort: "name", dir: "asc" };
+
+/**
+ * What Review shows: every low and out product, whatever was searched or
+ * filtered before, the most urgent first.
+ * @type {Query}
+ */
+export const ATTENTION_QUERY = { ...DEFAULT_QUERY, status: ["low", "out"], sort: "days", dir: DEFAULT_DIR.days };
 
 /**
  * Anything in the URL becomes a valid query; unknown values fall back to the defaults.
@@ -61,7 +69,6 @@ export function isFiltered(query) {
   return query.q.trim() !== "" || query.category !== null || query.status.length > 0;
 }
 
-const collator = new Intl.Collator("en-GB", { sensitivity: "base", numeric: true });
 
 /**
  * @param {string} text
@@ -90,8 +97,9 @@ export function applyQuery(products, query) {
       case "level":
         return p.level;
       case "days":
-        // No usage means no end in sight: last when ascending.
-        return p.daysLeft ?? Number.POSITIVE_INFINITY;
+        // What is out comes before what is low with less than a day left, which
+        // is also 0. No usage means no end in sight: last when ascending.
+        return p.status === "out" ? -1 : p.daysLeft ?? Number.POSITIVE_INFINITY;
       case "value":
         return p.stockValue;
       case "recent":
@@ -104,7 +112,7 @@ export function applyQuery(products, query) {
     .map((p) => ({ p, k: key(p) }))
     .sort((a, b) => {
       if (a.k !== b.k) return a.k < b.k ? -sign : sign;
-      const byName = collator.compare(a.p.name, b.p.name);
+      const byName = region.compare(a.p.name, b.p.name);
       if (byName !== 0) return query.sort === "name" ? byName * sign : byName;
       return a.p.id < b.p.id ? -1 : a.p.id > b.p.id ? 1 : 0;
     })

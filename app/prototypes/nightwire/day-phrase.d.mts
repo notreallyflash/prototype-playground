@@ -9,4 +9,4 @@ export type DayPhrase = {
   keep: boolean;
 };
 export function findDay(line: string[], today: string): DayPhrase | null;
-export function nextMonday(today: string): string;
+export function nextSunday(today: string): string;

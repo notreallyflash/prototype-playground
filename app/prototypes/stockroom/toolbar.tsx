@@ -1,8 +1,9 @@
 "use client";
 
-import { ChevronDownIcon, SearchIcon } from "lucide-react";
+import { SearchIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
 import { SORT_LABELS } from "./data.mjs";
 import { DEFAULT_DIR, SORT_KEYS } from "./query.mjs";
@@ -12,6 +13,8 @@ type ToolbarProps = {
   query: Query;
   search: string;
   categories: CategoryView[];
+  /** How many products each status filter has, before any other filter. */
+  counts: Record<string, number> | null;
   onSearch: (value: string) => void;
   /** Only what changes. */
   onChange: (change: Partial<Query>) => void;
@@ -21,28 +24,13 @@ type ToolbarProps = {
   onManageCategories?: () => void;
 };
 
-const selectClass =
-  "h-11 w-full appearance-none rounded-xl border border-input bg-card pr-9 pl-3 text-base transition-colors hover:border-[color-mix(in_oklch,var(--foreground)_35%,var(--border))] sm:text-sm";
-
-/** A native select (Base UI's Select needs tw-animate-css, which isn't installed). */
-export function NativeSelect({ label, className, children, ...props }: React.ComponentProps<"select"> & { label: string }) {
-  return (
-    <div className={cn("relative min-w-0", className)}>
-      <select aria-label={label} className={selectClass} {...props}>
-        {children}
-      </select>
-      <ChevronDownIcon aria-hidden className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" />
-    </div>
-  );
-}
-
 const CHIPS: { label: string; status: StatusFilter[] }[] = [
   { label: "All", status: [] },
   { label: "Low", status: ["low"] },
   { label: "Out", status: ["out"] },
 ];
 
-export function Toolbar({ query, search, categories, onSearch, onChange, actions, onManageCategories }: ToolbarProps) {
+export function Toolbar({ query, search, categories, counts, onSearch, onChange, actions, onManageCategories }: ToolbarProps) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex gap-2">
@@ -60,6 +48,35 @@ export function Toolbar({ query, search, categories, onSearch, onChange, actions
         {actions}
       </div>
       <div className="flex flex-wrap items-center gap-2">
+        <div role="group" aria-label="Filter by status" className="flex w-full gap-2 md:mr-auto md:w-auto">
+          {CHIPS.map((chip) => {
+            const active = chip.status.length === 0 ? query.status.length === 0 : query.status.length === 1 && query.status[0] === chip.status[0];
+            const partly = chip.status.length === 1 && query.status.length === 2;
+            return (
+              <button
+                key={chip.label}
+                type="button"
+                aria-pressed={active || partly}
+                onClick={() => onChange({ status: chip.status })}
+                className={cn(
+                  "annotation min-h-11 rounded-full border px-4 text-[0.8rem] transition-[border-color,color,box-shadow] duration-200 ease-out-quart",
+                  active || partly
+                    ? "border-signal text-foreground shadow-[inset_0_0_0_1px_var(--signal)]"
+                    : "border-border text-muted-foreground hover:border-[color-mix(in_oklch,var(--signal)_60%,var(--border))] hover:text-foreground active:border-[color-mix(in_oklch,var(--signal)_60%,var(--border))] active:text-foreground",
+                )}
+              >
+                {chip.label}
+                {counts && (
+                  <>
+                    {" "}
+                    <span className="text-muted-foreground">{counts[chip.label]}</span>
+                    <span className="sr-only"> {counts[chip.label] === 1 ? "product" : "products"}</span>
+                  </>
+                )}
+              </button>
+            );
+          })}
+        </div>
         <NativeSelect
           label="Category"
           className="w-[calc(50%-0.25rem)] sm:w-48"
@@ -100,28 +117,6 @@ export function Toolbar({ query, search, categories, onSearch, onChange, actions
             </option>
           ))}
         </NativeSelect>
-        <div role="group" aria-label="Filter by status" className="flex gap-2">
-          {CHIPS.map((chip) => {
-            const active = chip.status.length === 0 ? query.status.length === 0 : query.status.length === 1 && query.status[0] === chip.status[0];
-            const partly = chip.status.length === 1 && query.status.length === 2;
-            return (
-              <button
-                key={chip.label}
-                type="button"
-                aria-pressed={active || partly}
-                onClick={() => onChange({ status: chip.status })}
-                className={cn(
-                  "annotation min-h-11 rounded-full border px-4 text-[0.8rem] transition-[border-color,color,box-shadow] duration-200 ease-out-quart",
-                  active || partly
-                    ? "border-signal text-foreground shadow-[inset_0_0_0_1px_var(--signal)]"
-                    : "border-border text-muted-foreground hover:border-[color-mix(in_oklch,var(--signal)_60%,var(--border))] hover:text-foreground active:border-[color-mix(in_oklch,var(--signal)_60%,var(--border))] active:text-foreground",
-                )}
-              >
-                {chip.label}
-              </button>
-            );
-          })}
-        </div>
       </div>
     </div>
   );

@@ -1,0 +1,43 @@
+/*
+ * The sign-in page's artwork. This file is loaded by signed-out visitors, so
+ * it holds nothing private: only how the trail is drawn in.
+ */
+.trail {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: draw 1100ms cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+
+.stop {
+  animation: arrive 320ms cubic-bezier(0.25, 1, 0.5, 1) both;
+  animation-delay: var(--at, 0ms);
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trail,
+  .stop {
+    animation: none;
+  }
+}
+
+/* Windows High Contrast: the artwork is decoration, so it keeps its colours. */
+@media (forced-colors: active) {
+  .art {
+    forced-color-adjust: none;
+  }
+}

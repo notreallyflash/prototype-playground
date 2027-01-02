@@ -4,7 +4,7 @@
 // reload can't lose it.
 /** @import { CategoryDraft, FormProblem, Missed, NewCategoryDraft, Operation, ProductDraft, ProductValues, RecordDraft } from "./drafts.mjs" */
 /** @import { RecordForm } from "./record.mjs" */
-import { cleanSku, cleanText, formatNumber, parsePounds, parseWhole } from "./format.mjs";
+import { cleanSku, cleanText, formatNumber, parseMoney, parseWhole } from "./format.mjs";
 import { amountOf, emptyForm, KIND_LABELS, reasonsFor, RECORD_KINDS, unknownBasis } from "./record.mjs";
 
 /** @type {readonly (keyof ProductValues)[]} */
@@ -48,7 +48,7 @@ export const sameValue = (field, a, b) => a === b || asSaved(field, a) === asSav
 function asSaved(field, value) {
   const text = cleanText(value);
   if (field === "sku") return cleanSku(value);
-  if (field === "unitCost") return parsePounds(value) ?? text;
+  if (field === "unitCost") return parseMoney(value) ?? text;
   if (field === "reorderPoint" || field === "openingLevel") return parseWhole(value, Number.MAX_SAFE_INTEGER) ?? text;
   return text;
 }
@@ -180,7 +180,7 @@ function readOperations(raw, readInput) {
  */
 function readOutcome(raw) {
   if (!isObject(raw) || !str(raw.message)) return null;
-  if (raw.kind === "already") return { kind: "already", message: str(raw.message), again: readForm(raw.again) };
+  if (raw.kind === "already") return { kind: "already", message: str(raw.message), again: readForm(raw.again), ...(raw.left === true ? { left: true } : {}) };
   const fields = Array.isArray(raw.fields) ? PRODUCT_FIELDS.filter((f) => /** @type {unknown[]} */ (raw.fields).includes(f)) : [];
   return raw.kind === "clash" && fields.length > 0 ? { kind: "clash", message: str(raw.message), fields } : null;
 }

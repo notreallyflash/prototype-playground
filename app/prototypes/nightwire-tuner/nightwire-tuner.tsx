@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ControlPanelLayout } from "@/components/control-panel/control-panel";
 import { markCss, toCss } from "./css.mjs";
-import { DEFAULT_DOC } from "./design.mjs";
+import { DEFAULT_DOC, startFrom } from "./design.mjs";
 import { DEFAULT_ELEMENT, VARIANTS, elementById, partSelector } from "./elements.mjs";
 import { Inspector } from "./inspector";
 import { Layers } from "./layers";
@@ -103,10 +103,11 @@ export function NightwireTuner({ linked }: { linked: boolean }) {
           </div>
         }
         onReset={() => edit(DEFAULT_DOC, "Reset")}
-        onRandomize={() => edit({ ...doc, look: randomLook(doc.look) }, "Randomize")}
+        onRandomize={() => edit(startFrom(randomLook(doc.look), doc.design), "Randomize")}
         // Exception to the default bottom sheet: you must see the preview
         // change while tuning, so the controls sit in flow below it.
         mobile="drawer"
+        barLabels
       />
     </div>
   );

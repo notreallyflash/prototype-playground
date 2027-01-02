@@ -20,10 +20,12 @@
     "touch": "node scripts/touch-prototype.mjs",
     "number": "node scripts/number-prototype.mjs",
     "finish": "node scripts/finish-prototype.mjs",
-    "test:tools": "node --test lib/markdown.test.mjs scripts/finish.test.mjs",
+    "test:tools": "node --test lib/markdown.test.mjs scripts/finish.test.mjs scripts/check-groups.test.mjs",
     "thumbnails": "node scripts/capture-thumbnails.mjs",
     "verify": "npm run check:metadata && npm run check:routes && npm run check:access && npm run lint && npm run typecheck && npm run build",
     "check:ui": "node scripts/check-ui.mjs",
+    "check:fast": "node scripts/check-fast.mjs",
+    "check:full": "node scripts/check-full.mjs",
     "test:units": "node scripts/unit-tests.mjs"
   },
   "dependencies": {

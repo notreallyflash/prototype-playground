@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trail: a private prototype lab</title>
+<meta name="description" content="Trail is a private workspace where ideas become prototypes, prototypes are tested and findings become decisions. This page shows what is in it, and how far each thing has really got.">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: oklch(0.975 0.008 85);
+  --fg: oklch(0.2 0.012 70);
+  --card: oklch(0.995 0.004 85);
+  --muted: oklch(0.47 0.015 70);
+  --line: oklch(0.88 0.012 80);
+  --quiet: oklch(0.94 0.01 85);
+  --signal: oklch(0.52 0.15 42);
+}
+.c-motion-tuner{--g:oklch(.925 .04 215);--p1:oklch(.855 .07 215);--p2:oklch(.66 .125 215);--ink:oklch(.31 .07 215);--x:oklch(.6 .19 45);--hi:oklch(.985 .012 215)}
+.c-stockroom{--g:oklch(.925 .04 88);--p1:oklch(.855 .07 88);--p2:oklch(.66 .125 88);--ink:oklch(.31 .07 88);--x:oklch(.6 .19 40);--hi:oklch(.985 .012 88)}
+.c-nightwire{--g:oklch(.925 .04 275);--p1:oklch(.855 .07 275);--p2:oklch(.66 .125 275);--ink:oklch(.31 .07 275);--x:oklch(.78 .16 100);--hi:oklch(.985 .012 275)}
+.c-nightwire-tuner{--g:oklch(.925 .04 338);--p1:oklch(.855 .07 338);--p2:oklch(.66 .125 338);--ink:oklch(.31 .07 338);--x:oklch(.78 .16 80);--hi:oklch(.985 .012 338)}
+.c-meeting-room{--g:oklch(.925 .04 50);--p1:oklch(.855 .07 50);--p2:oklch(.66 .125 50);--ink:oklch(.31 .07 50);--x:oklch(.6 .19 28);--hi:oklch(.985 .012 50)}
+.c-prism{--g:oklch(.925 .04 306);--p1:oklch(.855 .07 306);--p2:oklch(.66 .125 306);--ink:oklch(.31 .07 306);--x:oklch(.6 .19 95);--hi:oklch(.985 .012 306)}
+.c-loop{--g:oklch(.925 .04 152);--p1:oklch(.855 .07 152);--p2:oklch(.66 .125 152);--ink:oklch(.31 .07 152);--x:oklch(.6 .19 118);--hi:oklch(.985 .012 152)}
+.c-launchpad{--g:oklch(.925 .04 20);--p1:oklch(.855 .07 20);--p2:oklch(.66 .125 20);--ink:oklch(.31 .07 20);--x:oklch(.6 .19 265);--hi:oklch(.985 .012 20)}
+.c-pebble{--g:oklch(.925 .04 250);--p1:oklch(.855 .07 250);--p2:oklch(.66 .125 250);--ink:oklch(.31 .07 250);--x:oklch(.78 .16 82);--hi:oklch(.985 .012 250)}
+.c-ecodrop{--g:oklch(.925 .04 128);--p1:oklch(.855 .07 128);--p2:oklch(.66 .125 128);--ink:oklch(.31 .07 128);--x:oklch(.6 .19 62);--hi:oklch(.985 .012 128)}
+.c-veridian{--g:oklch(.925 .04 178);--p1:oklch(.855 .07 178);--p2:oklch(.66 .125 178);--ink:oklch(.31 .07 178);--x:oklch(.6 .19 25);--hi:oklch(.985 .012 178)}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: oklch(0.165 0.006 70);
+    --fg: oklch(0.95 0.012 85);
+    --card: oklch(0.2 0.007 70);
+    --muted: oklch(0.72 0.012 80);
+    --line: oklch(0.31 0.009 70);
+    --quiet: oklch(0.25 0.008 70);
+    --signal: oklch(0.76 0.155 55);
+  }
+  .c-motion-tuner{--g:oklch(.235 .035 215);--p1:oklch(.315 .055 215);--p2:oklch(.52 .11 215);--ink:oklch(.9 .045 215);--x:oklch(.8 .16 45);--hi:oklch(.175 .022 215)}
+.c-stockroom{--g:oklch(.235 .035 88);--p1:oklch(.315 .055 88);--p2:oklch(.52 .11 88);--ink:oklch(.9 .045 88);--x:oklch(.8 .16 40);--hi:oklch(.175 .022 88)}
+.c-nightwire{--g:oklch(.235 .035 275);--p1:oklch(.315 .055 275);--p2:oklch(.52 .11 275);--ink:oklch(.9 .045 275);--x:oklch(.86 .16 100);--hi:oklch(.175 .022 275)}
+.c-nightwire-tuner{--g:oklch(.235 .035 338);--p1:oklch(.315 .055 338);--p2:oklch(.52 .11 338);--ink:oklch(.9 .045 338);--x:oklch(.86 .16 80);--hi:oklch(.175 .022 338)}
+.c-meeting-room{--g:oklch(.235 .035 50);--p1:oklch(.315 .055 50);--p2:oklch(.52 .11 50);--ink:oklch(.9 .045 50);--x:oklch(.8 .16 28);--hi:oklch(.175 .022 50)}
+.c-prism{--g:oklch(.235 .035 306);--p1:oklch(.315 .055 306);--p2:oklch(.52 .11 306);--ink:oklch(.9 .045 306);--x:oklch(.8 .16 95);--hi:oklch(.175 .022 306)}
+.c-loop{--g:oklch(.235 .035 152);--p1:oklch(.315 .055 152);--p2:oklch(.52 .11 152);--ink:oklch(.9 .045 152);--x:oklch(.8 .16 118);--hi:oklch(.175 .022 152)}
+.c-launchpad{--g:oklch(.235 .035 20);--p1:oklch(.315 .055 20);--p2:oklch(.52 .11 20);--ink:oklch(.9 .045 20);--x:oklch(.8 .16 265);--hi:oklch(.175 .022 20)}
+.c-pebble{--g:oklch(.235 .035 250);--p1:oklch(.315 .055 250);--p2:oklch(.52 .11 250);--ink:oklch(.9 .045 250);--x:oklch(.86 .16 82);--hi:oklch(.175 .022 250)}
+.c-ecodrop{--g:oklch(.235 .035 128);--p1:oklch(.315 .055 128);--p2:oklch(.52 .11 128);--ink:oklch(.9 .045 128);--x:oklch(.8 .16 62);--hi:oklch(.175 .022 128)}
+.c-veridian{--g:oklch(.235 .035 178);--p1:oklch(.315 .055 178);--p2:oklch(.52 .11 178);--ink:oklch(.9 .045 178);--x:oklch(.8 .16 25);--hi:oklch(.175 .022 178)}
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 1rem/1.6 "Instrument Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+a { color: inherit; text-underline-offset: 0.2em; }
+.wrap { max-width: 69rem; margin: 0 auto; padding: 0 1.25rem; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+h1, h2, h3 { font-family: "Bricolage Grotesque", "Instrument Sans", ui-sans-serif, system-ui, sans-serif; letter-spacing: -0.02em; line-height: 1.1; margin: 0; text-wrap: balance; }
+p { margin: 0; text-wrap: pretty; }
+.note, .stage, .tags, dt, .back { font: 0.75rem/1rem ui-monospace, "JetBrains Mono", "Cascadia Mono", Menlo, monospace; font-variant-numeric: tabular-nums; color: var(--muted); }
+
+header.top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.25rem 0; }
+.mark { display: inline-flex; align-items: center; gap: 0.5rem; font: 650 1.25rem/1 "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif; letter-spacing: -0.03em; }
+.mark svg { width: 1.9rem; height: 0.7rem; color: var(--signal); }
+.back { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 0.25rem; }
+
+.hero { padding: 3rem 0 3.5rem; display: grid; gap: 1.25rem; max-width: 52rem; }
+.hero p { max-width: 44rem; }
+.hero h1 { font-size: clamp(2rem, 5.2vw, 3.25rem); font-weight: 650; }
+.hero h1 span { display: block; }
+.hero p { font-size: 1.125rem; color: var(--muted); }
+.facts { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; padding: 0; margin: 0.5rem 0 0; list-style: none; }
+.facts li { display: grid; }
+.facts b { font: 650 1.75rem/1.1 "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif; }
+
+section { padding: 2.5rem 0; border-top: 1px solid var(--line); }
+section > .head { display: grid; gap: 0.5rem; max-width: 44rem; margin-bottom: 1.75rem; }
+section h2 { font-size: 1.75rem; font-weight: 650; }
+section > .head p { color: var(--muted); }
+
+.grid { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); }
+.card { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 1rem; overflow: hidden; }
+.plate { aspect-ratio: 16 / 10; border-bottom: 1px solid var(--line); }
+.cover { display: block; width: 100%; height: 100%; }
+.body { display: grid; gap: 0.625rem; padding: 1.25rem; align-content: start; }
+.body h3 { font-size: 1.5rem; font-weight: 650; }
+.body > p { color: var(--muted); font-size: 0.95rem; }
+.stage { display: flex; align-items: center; gap: 0.5rem; color: var(--fg); }
+.steps { display: inline-flex; gap: 3px; }
+.steps i { width: 0.75rem; height: 0.375rem; border-radius: 2px; background: var(--line); }
+.steps i.on { background: var(--fg); }
+.tags { display: flex; flex-wrap: wrap; gap: 0.375rem; padding: 0; margin: 0.25rem 0 0; list-style: none; }
+.tags li { border: 1px solid var(--line); border-radius: 999px; padding: 0.125rem 0.5rem; }
+dl { display: grid; gap: 0.25rem; margin: 0.25rem 0 0; }
+dd { margin: 0 0 0.5rem; font-size: 0.9rem; }
+dd ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.25rem; }
+.mine { color: var(--fg); border-left: 2px solid var(--signal); padding-left: 0.75rem; }
+.mine .note { display: block; }
+.body p > a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+details { margin-top: 0.25rem; }
+summary { cursor: pointer; min-height: 2.75rem; display: inline-flex; align-items: center; font-size: 0.9rem; text-decoration: underline; text-underline-offset: 0.2em; }
+details img.tall { width: auto; max-width: 100%; max-height: 28rem; }
+details .note { margin-top: 0.5rem; }
+details img { display: block; width: 100%; height: auto; margin-top: 0.5rem; border: 1px solid var(--line); border-radius: 0.5rem; }
+
+.legend { display: grid; gap: 0.75rem; padding: 0; margin: 0; list-style: none; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.legend li { background: var(--quiet); border-radius: 0.75rem; padding: 0.875rem 1rem; font-size: 0.9rem; color: var(--muted); }
+.legend b { display: block; color: var(--fg); }
+.how { display: grid; gap: 1.25rem 2.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); padding: 0; margin: 0; list-style: none; }
+.how li { display: grid; gap: 0.25rem; align-content: start; }
+.how b { font-size: 1.05rem; }
+.how span { color: var(--muted); font-size: 0.95rem; }
+footer { padding: 2rem 0 3rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.9rem; display: grid; gap: 0.5rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <span class="mark">
+      <svg viewBox="0 0 38 14" aria-hidden="true" focusable="false"><circle cx="3" cy="7" r="2.2" fill="currentColor" opacity=".45"/><circle cx="12" cy="7" r="2.2" fill="currentColor" opacity=".7"/><circle cx="21" cy="7" r="2.2" fill="currentColor"/><rect x="28" y="1.5" width="8" height="11" rx="1.5" fill="currentColor"/></svg>
+      Trail
+    </span>
+    <a class="back" href="../">Back to the portfolio</a>
+  </header>
+
+  <main>
+    <div class="hero">
+      <h1><span>Ideas become prototypes.</span> <span>Prototypes are tested.</span> <span>Findings become decisions.</span></h1>
+      <p>Trail is a private workspace for trying an idea properly before it is built for real. The workspace itself needs a password, so this page shows what is in it, and how far each thing has really got.</p>
+      <ul class="facts">
+        <li><b>6</b><span class="note">prototypes that run</span></li>
+        <li><b>5</b><span class="note">other projects, described</span></li>
+        <li><b>0</b><span class="note">deployed: nothing here is live</span></li>
+      </ul>
+    </div>
+
+
+
+    <section aria-labelledby="stages">
+      <div class="head">
+        <h2 id="stages">How to read a stage</h2>
+        <p>Every project on this page carries one of five stages. None is rounded up.</p>
+      </div>
+      <ul class="legend">
+        <li><b>Research</b>A question is being studied. Nothing is built.</li>
+        <li><b>Concept</b>The idea is designed. There is no application code.</li>
+        <li><b>In development</b>Parts are built. It cannot be used end to end yet.</li>
+        <li><b>Working prototype</b>It runs and can be used where it was built. It is not a finished product.</li>
+        <li><b>Deployed</b>Hosted and in use. Nothing here has reached this.</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="runs">
+      <div class="head">
+        <h2 id="runs">Prototypes that run in Trail</h2>
+        <p>Each one is built in the same codebase under the same written rules: its own folder, its own documentation, a light and a dark theme, and a layout that works on a phone. They run on demo data.</p>
+      </div>
+      <div class="grid">
+<article class="card">
+      <div class="plate"><svg class="cover c-motion-tuner" viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><rect width="640" height="400" fill="var(--g)"/><rect width="640" height="400" fill="var(--g)"></rect><path d="M90 90H550V320H90Z M205 90V320 M320 90V320 M435 90V320 M90 147.5H550 M90 205H550 M90 262.5H550" fill="none" stroke="var(--p1)" stroke-width="2"></path><path d="M90 320H262 M550 90H308" fill="none" stroke="var(--p2)" stroke-width="2.5"></path><path d="M90 320C262 320 308 90 550 90" fill="none" stroke="var(--ink)" stroke-width="6" stroke-linecap="round"></path><circle cx="90" cy="320" r="7" fill="var(--ink)"></circle><circle cx="550" cy="90" r="7" fill="var(--ink)"></circle><circle cx="262" cy="320" r="11" fill="var(--hi)" stroke="var(--ink)" stroke-width="3.5"></circle><circle cx="308" cy="90" r="11" fill="var(--hi)" stroke="var(--ink)" stroke-width="3.5"></circle><rect x="299" y="335" width="38" height="38" rx="10" fill="var(--x)" opacity="0.16"></rect><rect x="339" y="335" width="38" height="38" rx="10" fill="var(--x)" opacity="0.28"></rect><rect x="385" y="335" width="38" height="38" rx="10" fill="var(--x)" opacity="0.44"></rect><rect x="439" y="335" width="38" height="38" rx="10" fill="var(--x)" opacity="0.66"></rect><rect x="503" y="335" width="38" height="38" rx="10" fill="var(--x)"></rect><path d="M22 38V22H38 M602 22H618V38 M618 362V378H602 M38 378H22V362" fill="none" stroke="var(--p2)" stroke-width="2"></path></svg></div>
+      <div class="body">
+        <p class="stage"><span class="steps" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><span class="sr">Stage: </span>Working prototype</p>
+        <h3>Motion Tuner</h3>
+        <p>Pick how a movement should feel, shape its curve while a card moves with it, compare and save versions, and copy the code.</p>
+        
+        <ul class="tags"><li>React</li><li>TypeScript</li><li>SVG</li><li>CSS easing</li></ul>
+        <dl><dt>Built</dt><dd><ul><li>A curve editor worked by dragging, by arrow keys or by typing the values.</li><li>A card that moves with the curve, and two curves side by side to compare.</li><li>Saved curves, and the code for a curve, ready to copy.</li></ul></dd><dt>Its limits</dt><dd>Easing curves only: no spring controls.</dd></dl>
+        <details><summary>Screenshot</summary><img src="shots/motion-tuner-dark.webp" alt="Screenshot of Motion Tuner as it runs in Trail." loading="lazy" width="1280" height="800"></details>
+        
+      </div>
+    </article>
+<article class="card">
+      <div class="plate"><svg class="cover c-stockroom" viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><rect width="640" height="400" fill="var(--g)"/><rect width="640" height="400" fill="var(--g)"></rect><rect x="0" y="336" width="640" height="64" fill="var(--p1)"></rect><rect x="162" y="80" width="70" height="57" fill="var(--p2)" stroke="var(--ink)" stroke-width="2.5"></rect><rect x="242" y="97" width="50" height="40" fill="var(--p1)" stroke="var(--ink)" stroke-width="2.5"></rect><rect x="302" y="67" width="92" height="70" fill="var(--hi)" stroke="var(--ink)" stroke-width="2.5"></rect><path d="M348 67V92" stroke="var(--ink)" stroke-width="2.5"></path><rect x="410" y="82" width="70" height="55" fill="none" stroke="var(--x)" stroke-width="3" stroke-dasharray="7 7"></rect><rect x="162" y="182" width="112" height="50" fill="var(--p1)" stroke="var(--ink)" stroke-width="2.5"></rect><rect x="176" y="158" width="60" height="24" fill="var(--p2)" stroke="var(--ink)" stroke-width="2.5"></rect><rect x="286" y="157" width="60" height="75" fill="var(--p2)" stroke="var(--ink)" stroke-width="2.5"></rect><path d="M316 157V182" stroke="var(--ink)" stroke-width="2.5"></path><rect x="358" y="187" width="60" height="45" fill="var(--hi)" stroke="var(--ink)" stroke-width="2.5"></rect><rect x="430" y="170" width="50" height="62" fill="var(--x)" stroke="var(--ink)" stroke-width="2.5"></rect><rect x="162" y="255" width="80" height="72" fill="var(--hi)" stroke="var(--ink)" stroke-width="2.5"></rect><path d="M202 255V280" stroke="var(--ink)" stroke-width="2.5"></path><rect x="252" y="255" width="80" height="72" fill="var(--p1)" stroke="var(--ink)" stroke-width="2.5"></rect><rect x="342" y="283" width="138" height="44" fill="var(--p2)" stroke="var(--ink)" stroke-width="2.5"></rect><rect x="352" y="255" width="52" height="28" fill="var(--p1)" stroke="var(--ink)" stroke-width="2.5"></rect><path d="M140 52V340 M500 52V340 M128 140H512 M128 235H512 M128 330H512" fill="none" stroke="var(--ink)" stroke-width="6" stroke-linecap="square"></path><path d="M22 38V22H38 M602 22H618V38 M618 362V378H602 M38 378H22V362" fill="none" stroke="var(--p2)" stroke-width="2"></path></svg></div>
+      <div class="body">
+        <p class="stage"><span class="steps" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><span class="sr">Stage: </span>Working prototype</p>
+        <h3>Stockroom</h3>
+        <p>Inventory for a small team: see what needs reordering, record deliveries, shipments and stocktakes, and keep the catalogue tidy.</p>
+        
+        <ul class="tags"><li>Next.js route handlers</li><li>React</li><li>TypeScript</li></ul>
+        <dl><dt>Built</dt><dd><ul><li>Stock levels worked out from recorded movements: deliveries, shipments, corrections and stocktakes.</li><li>A first screen that lists what is out or running low, most urgent first.</li><li>Saving that stays correct when two people change the same product, or a request is sent twice.</li></ul></dd><dt>Its limits</dt><dd>Made-up products, shared by everyone signed in and reset when the server restarts. No durable storage, import or export.</dd></dl>
+        <details><summary>Screenshot</summary><img src="shots/stockroom-dark.webp" alt="Screenshot of Stockroom as it runs in Trail." loading="lazy" width="1280" height="800"></details>
+        
+      </div>
+    </article>
+<article class="card">
+      <div class="plate"><svg class="cover c-nightwire" viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><rect width="640" height="400" fill="var(--g)"/><rect width="640" height="400" fill="var(--g)"></rect><circle cx="478" cy="118" r="66" fill="var(--x)"></circle><circle cx="506" cy="100" r="60" fill="var(--g)"></circle><rect x="89" y="67" width="6" height="6" fill="var(--ink)" transform="rotate(45 92 70)"></rect><rect x="185" y="121" width="6" height="6" fill="var(--ink)" transform="rotate(45 188 124)"></rect><rect x="283" y="59" width="6" height="6" fill="var(--ink)" transform="rotate(45 286 62)"></rect><rect x="369" y="147" width="6" height="6" fill="var(--ink)" transform="rotate(45 372 150)"></rect><rect x="581" y="169" width="6" height="6" fill="var(--ink)" transform="rotate(45 584 172)"></rect><rect x="53" y="173" width="6" height="6" fill="var(--ink)" transform="rotate(45 56 176)"></rect><rect x="243" y="193" width="6" height="6" fill="var(--ink)" transform="rotate(45 246 196)"></rect><path d="M0 366Q160 326 320 354T640 340V400H0Z" fill="var(--p1)"></path><path d="M-40 262Q34 296 92 244Q206 318 320 244Q434 318 548 244Q606 296 680 262" fill="none" stroke="var(--ink)" stroke-width="3"></path><path d="M92 244V400 M320 244V400 M548 244V400 M76 244H108 M304 244H336 M532 244H564" fill="none" stroke="var(--ink)" stroke-width="5" stroke-linecap="round"></path><rect x="140" y="259" width="34" height="18" rx="3" fill="var(--p2)"></rect><rect x="225" y="266" width="34" height="18" rx="3" fill="var(--x)"></rect><rect x="417" y="270" width="34" height="18" rx="3" fill="var(--hi)" stroke="var(--ink)" stroke-width="2.5"></rect><path d="M22 38V22H38 M602 22H618V38 M618 362V378H602 M38 378H22V362" fill="none" stroke="var(--p2)" stroke-width="2"></path></svg></div>
+      <div class="body">
+        <p class="stage"><span class="steps" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><span class="sr">Stage: </span>Working prototype</p>
+        <h3>Nightwire</h3>
+        <p>Plan your week: add a task in one line, see what's overdue and what's due today, and move work to a quieter day.</p>
+        
+        <ul class="tags"><li>React</li><li>TypeScript</li><li>View Transitions</li></ul>
+        <dl><dt>Built</dt><dd><ul><li>A task typed in one line, with its day, priority and project read from the words.</li><li>Overdue work first, the week's load beside the list, and moving a task by dropping it on a day.</li><li>Search, undo and a short first-visit guide.</li></ul></dd><dt>Its limits</dt><dd>Tasks live in one browser. No accounts, syncing or reminders.</dd></dl>
+        <details><summary>Screenshot</summary><img src="shots/nightwire-dark.webp" alt="Screenshot of Nightwire as it runs in Trail." loading="lazy" width="1280" height="800"></details>
+        
+      </div>
+    </article>
+<article class="card">
+      <div class="plate"><svg class="cover c-nightwire-tuner" viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><rect width="640" height="400" fill="var(--g)"/><rect width="640" height="400" fill="var(--g)"></rect><rect x="95" y="82" width="130" height="64" fill="var(--p2)"></rect><rect x="255" y="82" width="130" height="64" rx="14" fill="var(--hi)" stroke="var(--ink)" stroke-width="3"></rect><rect x="415" y="82" width="130" height="64" rx="32" fill="var(--ink)"></rect><path d="M95 174H203L225 196V238H95Z" fill="var(--p1)" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"></path><path d="M275 174H385L365 238H255Z" fill="var(--x)"></path><path d="M437 174H523L545 206L523 238H437L415 206Z" fill="var(--p2)"></path><rect x="243" y="162" width="154" height="88" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="5 5"></rect><rect x="238" y="157" width="10" height="10" fill="var(--hi)" stroke="var(--ink)" stroke-width="2"></rect><rect x="392" y="157" width="10" height="10" fill="var(--hi)" stroke="var(--ink)" stroke-width="2"></rect><rect x="238" y="245" width="10" height="10" fill="var(--hi)" stroke="var(--ink)" stroke-width="2"></rect><rect x="392" y="245" width="10" height="10" fill="var(--hi)" stroke="var(--ink)" stroke-width="2"></rect><path d="M95 318H545" stroke="var(--p1)" stroke-width="8" stroke-linecap="round"></path><path d="M95 318H330" stroke="var(--ink)" stroke-width="8" stroke-linecap="round"></path><circle cx="330" cy="318" r="15" fill="var(--hi)" stroke="var(--ink)" stroke-width="4"></circle><circle cx="452" cy="356" r="9" fill="var(--ink)" stroke="var(--ink)" stroke-width="1.5"></circle><circle cx="483" cy="356" r="9" fill="var(--p2)" stroke="var(--ink)" stroke-width="1.5"></circle><circle cx="514" cy="356" r="9" fill="var(--p1)" stroke="var(--ink)" stroke-width="1.5"></circle><circle cx="545" cy="356" r="9" fill="var(--x)" stroke="var(--ink)" stroke-width="1.5"></circle><path d="M22 38V22H38 M602 22H618V38 M618 362V378H602 M38 378H22V362" fill="none" stroke="var(--p2)" stroke-width="2"></path></svg></div>
+      <div class="body">
+        <p class="stage"><span class="steps" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><span class="sr">Stage: </span>Working prototype</p>
+        <h3>Nightwire Tuner</h3>
+        <p>Restyle Nightwire without code. Theme settings and shared shape, corner and height changes carry into Nightwire; other adjustments are preview-only.</p>
+        
+        <ul class="tags"><li>React</li><li>TypeScript</li><li>CSS custom properties</li></ul>
+        <dl><dt>Built</dt><dd><ul><li>A live preview of Nightwire's components: press one and change its shape, text, colour, spacing and border.</li><li>A change applied to every component of a kind, to one variant, or to one element.</li><li>Presets, saved looks, undo, and the result as CSS.</li></ul></dd><dt>Its limits</dt><dd>A look cannot be shared with another browser except as exported CSS.</dd></dl>
+        <details><summary>Screenshot</summary><img src="shots/nightwire-tuner-dark.webp" alt="Screenshot of Nightwire Tuner as it runs in Trail." loading="lazy" width="1280" height="800"></details>
+        
+      </div>
+    </article>
+<article class="card">
+      <div class="plate"><svg class="cover c-meeting-room" viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><rect width="640" height="400" fill="var(--g)"/><rect width="640" height="400" fill="var(--g)"></rect><circle cx="505" cy="96" r="158" fill="var(--p1)"></circle><rect x="150" y="90" width="340" height="230" fill="var(--hi)"></rect><rect x="320" y="220" width="170" height="100" fill="var(--x)"></rect><path d="M150 90H490V320H150Z M320 90V190 M320 220V320 M150 220H250 M290 220H490" fill="none" stroke="var(--ink)" stroke-width="6" stroke-linejoin="miter"></path><path d="M320 190A30 30 0 0 1 350 220 M250 220A40 40 0 0 1 290 260" fill="none" stroke="var(--ink)" stroke-width="2"></path><rect x="365" y="135" width="80" height="40" rx="20" fill="var(--p1)" stroke="var(--ink)" stroke-width="2.5"></rect><circle cx="385" cy="121" r="7" fill="var(--ink)"></circle><circle cx="425" cy="121" r="7" fill="var(--ink)"></circle><circle cx="385" cy="189" r="7" fill="var(--ink)"></circle><circle cx="425" cy="189" r="7" fill="var(--ink)"></circle><circle cx="350" cy="155" r="7" fill="var(--ink)"></circle><circle cx="460" cy="155" r="7" fill="var(--ink)"></circle><circle cx="235" cy="155" r="26" fill="var(--p1)" stroke="var(--ink)" stroke-width="2.5"></circle><circle cx="235" cy="115" r="7" fill="var(--ink)"></circle><circle cx="235" cy="195" r="7" fill="var(--ink)"></circle><circle cx="195" cy="155" r="7" fill="var(--ink)"></circle><circle cx="275" cy="155" r="7" fill="var(--ink)"></circle><rect x="176" y="282" width="92" height="20" rx="10" fill="var(--p2)"></rect><circle cx="405" cy="270" r="20" fill="var(--hi)"></circle><path d="M150 352H490 M150 343V361 M490 343V361 M320 346V358" fill="none" stroke="var(--p2)" stroke-width="2.5"></path><path d="M22 38V22H38 M602 22H618V38 M618 362V378H602 M38 378H22V362" fill="none" stroke="var(--p2)" stroke-width="2"></path></svg></div>
+      <div class="body">
+        <p class="stage"><span class="steps" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><span class="sr">Stage: </span>Working prototype</p>
+        <h3>Atrium</h3>
+        <p>Meeting-room booking for teams. This prototype runs on demo data and isn't connected to the live Atrium.</p>
+        
+        <ul class="tags"><li>React</li><li>TypeScript</li></ul>
+        <dl><dt>Built</dt><dd><ul><li>Every room's day side by side, and one room's week.</li><li>Booking a free half hour, a confirmation, and finding or cancelling a booking.</li><li>A phone layout that lists free times as buttons.</li></ul></dd><dt>Its limits</dt><dd>The booking screens of Atrium, a separate application with its own backend, copied here on invented data in one browser. It is not connected to that application: no sign-in, admin area, calendar or email, and no real room is booked.</dd></dl>
+        <details><summary>Screenshot</summary><img src="shots/meeting-room-dark.webp" alt="Screenshot of Atrium as it runs in Trail." loading="lazy" width="1280" height="800"></details>
+        
+      </div>
+    </article>
+<article class="card">
+      <div class="plate"><svg class="cover c-prism" viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><rect width="640" height="400" fill="var(--g)"/><rect width="640" height="400" fill="var(--g)"></rect><circle cx="110" cy="80" r="2.5" fill="var(--p1)"></circle><circle cx="170" cy="80" r="2.5" fill="var(--p1)"></circle><circle cx="230" cy="80" r="2.5" fill="var(--p1)"></circle><circle cx="290" cy="80" r="2.5" fill="var(--p1)"></circle><circle cx="350" cy="80" r="2.5" fill="var(--p1)"></circle><circle cx="410" cy="80" r="2.5" fill="var(--p1)"></circle><circle cx="470" cy="80" r="2.5" fill="var(--p1)"></circle><circle cx="530" cy="80" r="2.5" fill="var(--p1)"></circle><circle cx="110" cy="140" r="2.5" fill="var(--p1)"></circle><circle cx="170" cy="140" r="2.5" fill="var(--p1)"></circle><circle cx="230" cy="140" r="2.5" fill="var(--p1)"></circle><circle cx="290" cy="140" r="2.5" fill="var(--p1)"></circle><circle cx="350" cy="140" r="2.5" fill="var(--p1)"></circle><circle cx="410" cy="140" r="2.5" fill="var(--p1)"></circle><circle cx="470" cy="140" r="2.5" fill="var(--p1)"></circle><circle cx="530" cy="140" r="2.5" fill="var(--p1)"></circle><circle cx="110" cy="200" r="2.5" fill="var(--p1)"></circle><circle cx="170" cy="200" r="2.5" fill="var(--p1)"></circle><circle cx="230" cy="200" r="2.5" fill="var(--p1)"></circle><circle cx="290" cy="200" r="2.5" fill="var(--p1)"></circle><circle cx="350" cy="200" r="2.5" fill="var(--p1)"></circle><circle cx="410" cy="200" r="2.5" fill="var(--p1)"></circle><circle cx="470" cy="200" r="2.5" fill="var(--p1)"></circle><circle cx="530" cy="200" r="2.5" fill="var(--p1)"></circle><circle cx="110" cy="260" r="2.5" fill="var(--p1)"></circle><circle cx="170" cy="260" r="2.5" fill="var(--p1)"></circle><circle cx="230" cy="260" r="2.5" fill="var(--p1)"></circle><circle cx="290" cy="260" r="2.5" fill="var(--p1)"></circle><circle cx="350" cy="260" r="2.5" fill="var(--p1)"></circle><circle cx="410" cy="260" r="2.5" fill="var(--p1)"></circle><circle cx="470" cy="260" r="2.5" fill="var(--p1)"></circle><circle cx="530" cy="260" r="2.5" fill="var(--p1)"></circle><circle cx="110" cy="320" r="2.5" fill="var(--p1)"></circle><circle cx="170" cy="320" r="2.5" fill="var(--p1)"></circle><circle cx="230" cy="320" r="2.5" fill="var(--p1)"></circle><circle cx="290" cy="320" r="2.5" fill="var(--p1)"></circle><circle cx="350" cy="320" r="2.5" fill="var(--p1)"></circle><circle cx="410" cy="320" r="2.5" fill="var(--p1)"></circle><circle cx="470" cy="320" r="2.5" fill="var(--p1)"></circle><circle cx="530" cy="320" r="2.5" fill="var(--p1)"></circle><path d="M122 290H250V110H470V250" fill="none" stroke="var(--p1)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"></path><path d="M122 290H250V110H470V250" fill="none" stroke="var(--x)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"></path><path d="M360 84L386 110L360 136L334 110Z" fill="var(--hi)" stroke="var(--ink)" stroke-width="5" stroke-linejoin="round"></path><path d="M216 324L284 256 M216 144L284 76 M436 76L504 144" fill="none" stroke="var(--ink)" stroke-width="11" stroke-linecap="round"></path><circle cx="122" cy="290" r="24" fill="var(--ink)"></circle><circle cx="122" cy="290" r="9" fill="var(--x)"></circle><circle cx="470" cy="270" r="30" fill="var(--hi)" stroke="var(--ink)" stroke-width="6"></circle><circle cx="470" cy="270" r="13" fill="var(--x)"></circle><path d="M536 300L584 252" fill="none" stroke="var(--p2)" stroke-width="9" stroke-linecap="round"></path><path d="M22 38V22H38 M602 22H618V38 M618 362V378H602 M38 378H22V362" fill="none" stroke="var(--p2)" stroke-width="2"></path></svg></div>
+      <div class="body">
+        <p class="stage"><span class="steps" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><span class="sr">Stage: </span>Working prototype</p>
+        <h3>Prism</h3>
+        <p>A small puzzle: turn the mirrors so a beam of light reaches the receiver. Five puzzles, played by mouse, touch or keyboard.</p>
+        
+        <ul class="tags"><li>React</li><li>TypeScript</li><li>SVG</li></ul>
+        <dl><dt>Built</dt><dd><ul><li>Five handmade puzzles, played by mouse, touch or keyboard.</li><li>A unit test that tries every position of every puzzle, so each is proven to have exactly one solution.</li><li>A sentence under the board that says where the beam ends, and progress kept in the browser.</li></ul></dd><dt>Its limits</dt><dd>Five puzzles and no more. No timer, sound or shared scores, on purpose.</dd></dl>
+        <details><summary>Screenshot</summary><img src="shots/prism-dark.webp" alt="Screenshot of Prism as it runs in Trail." loading="lazy" width="1280" height="800"></details>
+        
+      </div>
+    </article>
+      </div>
+    </section>
+
+    <section aria-labelledby="others">
+      <div class="head">
+        <h2 id="others">Other projects</h2>
+        <p>Separate from Trail, each at its real stage. What exists and what does not are taken from each project's own documents.</p>
+      </div>
+      <div class="grid">
+<article class="card">
+      <div class="plate"><svg class="cover c-loop" viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><rect width="640" height="400" fill="var(--g)"/><rect width="640" height="400" fill="var(--g)"></rect><circle cx="320" cy="200" r="124" fill="none" stroke="var(--p1)" stroke-width="16"></circle><path d="M320 76A124 124 0 1 1 196 200" fill="none" stroke="var(--ink)" stroke-width="16" stroke-linecap="round"></path><path d="M197 178A124 124 0 0 1 298 78" fill="none" stroke="var(--x)" stroke-width="16" stroke-linecap="round" stroke-dasharray="1 27"></path><path d="M246 254H398" stroke="var(--ink)" stroke-width="3.5" stroke-linecap="round"></path><path d="M266 148H284V168Q294 174 294 188V246Q294 252 288 252H262Q256 252 256 246V188Q256 174 266 168Z" fill="var(--hi)" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"></path><path d="M256 206H294" stroke="var(--ink)" stroke-width="3"></path><rect x="306" y="196" width="50" height="56" rx="8" fill="var(--p1)" stroke="var(--ink)" stroke-width="3"></rect><rect x="311" y="183" width="40" height="13" rx="3" fill="var(--ink)"></rect><circle cx="383" cy="230" r="22" fill="var(--x)" stroke="var(--ink)" stroke-width="3"></circle><path d="M383 208Q383 196 394 192" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"></path><path d="M394 192Q408 190 410 202Q396 204 394 192Z" fill="var(--p2)" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"></path><path d="M22 38V22H38 M602 22H618V38 M618 362V378H602 M38 378H22V362" fill="none" stroke="var(--p2)" stroke-width="2"></path></svg></div>
+      <div class="body">
+        <p class="stage"><span class="steps" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><span class="sr">Stage: </span>Working prototype</p>
+        <p class="note">Household</p>
+        <h3>Loop</h3>
+        <p>Shows which food at home to use first, and keeps a record of what was used and what was thrown away.</p>
+        
+        <ul class="tags"><li>React</li><li>Supabase</li></ul>
+        <dl><dt>Exists</dt><dd><ul><li>A feature-complete MVP with eight screens: Today, Inventory, Add and edit item, Item details, Shopping list, Reminders, Insights and Account.</li><li>Sign-in with email and password, with each household's data kept apart from every other's.</li><li>Unit tests, database-access tests and end-to-end tests.</li></ul></dd><dt>Not built yet</dt><dd><ul><li>A deployment: it runs locally only.</li><li>Sharing a household between people: it is not part of the MVP.</li></ul></dd></dl>
+        <details><summary>Screenshot</summary><img class="tall" src="shots/loop.webp" alt="Loop's Today screen on a phone: eight items need attention, with the most urgent listed first." loading="lazy" width="394" height="721"></details>
+        
+      </div>
+    </article>
+<article class="card">
+      <div class="plate"><svg class="cover c-launchpad" viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><rect width="640" height="400" fill="var(--g)"/><rect width="640" height="400" fill="var(--g)"></rect><rect x="84" y="318" width="118" height="82" fill="var(--p1)"></rect><rect x="202" y="250" width="118" height="150" fill="var(--p1)"></rect><rect x="320" y="182" width="118" height="218" fill="var(--p2)"></rect><rect x="438" y="114" width="118" height="286" fill="var(--p2)"></rect><path d="M84 318H202V250H320V182H438V114H556" fill="none" stroke="var(--ink)" stroke-width="4" stroke-linejoin="miter"></path><path d="M62 276C226 268 388 186 540 58" fill="none" stroke="var(--x)" stroke-width="6" stroke-linecap="round"></path><path d="M552 46L543 84L514 60Z" fill="var(--x)"></path><circle cx="143" cy="318" r="12" fill="var(--ink)"></circle><circle cx="261" cy="250" r="12" fill="var(--ink)"></circle><circle cx="379" cy="182" r="12" fill="var(--hi)" stroke="var(--ink)" stroke-width="3.5"></circle><circle cx="497" cy="114" r="12" fill="var(--hi)" stroke="var(--ink)" stroke-width="3.5" stroke-dasharray="4 4"></circle><path d="M22 38V22H38 M602 22H618V38 M618 362V378H602 M38 378H22V362" fill="none" stroke="var(--p2)" stroke-width="2"></path></svg></div>
+      <div class="body">
+        <p class="stage"><span class="steps" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span><span class="sr">Stage: </span>In development</p>
+        <p class="note">Careers</p>
+        <h3>LaunchPad</h3>
+        <p>Reads a PDF resume and shows the skills it finds, the keywords it misses and what to improve.</p>
+        
+        <ul class="tags"><li>Python</li><li>FastAPI</li><li>PyMuPDF</li><li>Kotlin</li></ul>
+        <dl><dt>Exists</dt><dd><ul><li>A backend prototype in Python: a PDF resume is uploaded and its text extracted.</li><li>Sector estimation by counting matches against keyword lists, for Developer, Marketing and Finance roles.</li><li>Resume feedback: matched skills, missing keywords, a score and a short suggestion. The score is a simple keyword count, not a validated ATS score.</li><li>Interview-preparation and cover-letter routes. They fill in templates; no AI model is called.</li></ul></dd><dt>Not built yet</dt><dd><ul><li>Saving anything from the backend: a database client is set up, but nothing is stored or read.</li><li>Interview or cover-letter content written by an AI model.</li></ul></dd><dt>Not verified here</dt><dd><ul><li>An Android client written in Kotlin. It is unpublished: its source is not in the public repository above, which holds the backend only. That source has sign-up and sign-in, a screen that sends a PDF resume to the backend and shows the score, the skills found and the keywords missing, a cover letter that can be saved as a PDF, and a list of saved applications kept on the phone. It was read for this page and has not been verified running. The picture below is a design mock-up, not a screenshot of the client.</li></ul></dd></dl>
+        <details><summary>Mock-up</summary><img class="tall" src="shots/launchpad.webp" alt="Mock-up of LaunchPad's phone app: a resume's score above the skills found in it." loading="lazy"><p class="note">A design mock-up, not a screenshot of a running app. The 28% in the picture is part of the design, not the result of a real resume.</p></details>
+        <p><a href="https://github.com/notreallyflash/LaunchPad" rel="noopener noreferrer">Backend on GitHub</a></p>
+      </div>
+    </article>
+<article class="card">
+      <div class="plate"><svg class="cover c-pebble" viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><rect width="640" height="400" fill="var(--g)"/><rect width="640" height="400" fill="var(--g)"></rect><ellipse cx="214" cy="200" rx="138" ry="112" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-dasharray="3 10" stroke-linecap="round" transform="rotate(-12 214 200)"></ellipse><ellipse cx="214" cy="200" rx="116" ry="92" fill="var(--p1)" transform="rotate(-12 214 200)"></ellipse><ellipse cx="184" cy="176" rx="42" ry="30" fill="var(--ink)" transform="rotate(-20 184 176)"></ellipse><ellipse cx="258" cy="236" rx="31" ry="23" fill="var(--p2)" transform="rotate(14 258 236)"></ellipse><ellipse cx="462" cy="206" rx="112" ry="92" fill="var(--hi)" stroke="var(--p2)" stroke-width="3" transform="rotate(10 462 206)"></ellipse><ellipse cx="430" cy="168" rx="30" ry="22" fill="var(--p2)" transform="rotate(-18 430 168)"></ellipse><ellipse cx="504" cy="190" rx="26" ry="19" fill="var(--p1)" stroke="var(--ink)" stroke-width="2.5" transform="rotate(24 504 190)"></ellipse><ellipse cx="452" cy="248" rx="34" ry="24" fill="var(--x)" stroke="var(--ink)" stroke-width="2.5" transform="rotate(8 452 248)"></ellipse><path d="M258 236C312 292 372 292 452 248" fill="none" stroke="var(--ink)" stroke-width="3"></path><circle cx="258" cy="236" r="6" fill="var(--hi)" stroke="var(--ink)" stroke-width="2.5"></circle><circle cx="452" cy="248" r="6" fill="var(--hi)" stroke="var(--ink)" stroke-width="2.5"></circle><path d="M22 38V22H38 M602 22H618V38 M618 362V378H602 M38 378H22V362" fill="none" stroke="var(--p2)" stroke-width="2"></path></svg></div>
+      <div class="body">
+        <p class="stage"><span class="steps" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span><span class="sr">Stage: </span>In development</p>
+        <p class="note">Personal and family finance</p>
+        <h3>Pebble</h3>
+        <p>Keeps your own money private, and shares only chosen wallets and expenses with your family. The backend is being built; the apps aren't yet.</p>
+        
+        <ul class="tags"><li>Python</li><li>FastAPI</li><li>PostgreSQL</li></ul>
+        <dl><dt>Exists</dt><dd><ul><li>A product definition, personas and user journeys.</li><li>Low-fidelity flows, approved.</li><li>One round of user research: a questionnaire with 10 responses, mostly from students.</li><li>Backend foundations: a local database stack, a backend skeleton, sign-in and sessions.</li></ul></dd><dt>Not built yet</dt><dd><ul><li>An Android app.</li><li>A hosted service.</li><li>Finished application tables: they are partly in progress.</li><li>Registration and password reset: they await review.</li></ul></dd></dl>
+        
+        
+      </div>
+    </article>
+<article class="card">
+      <div class="plate"><svg class="cover c-ecodrop" viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><rect width="640" height="400" fill="var(--g)"/><rect width="640" height="400" fill="var(--g)"></rect><path d="M176 200C310 200 330 72 486 72" fill="none" stroke="var(--ink)" stroke-width="3"></path><path d="M176 200C310 200 330 136 486 136" fill="none" stroke="var(--ink)" stroke-width="3"></path><path d="M176 200C310 200 330 200 486 200" fill="none" stroke="var(--ink)" stroke-width="3"></path><path d="M176 200C310 200 330 264 486 264" fill="none" stroke="var(--ink)" stroke-width="3"></path><path d="M176 200C310 200 330 328 486 328" fill="none" stroke="var(--ink)" stroke-width="3"></path><rect x="84" y="104" width="92" height="192" rx="18" fill="var(--hi)" stroke="var(--ink)" stroke-width="4"></rect><path d="M118 120H142" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"></path><path d="M130 158C154 192 154 240 130 240C106 240 106 192 130 158Z" fill="var(--p2)"></path><circle cx="176" cy="200" r="7" fill="var(--ink)"></circle><circle cx="508" cy="72" r="20" fill="var(--x)" stroke="var(--ink)" stroke-width="3"></circle><rect x="489" y="117" width="38" height="38" rx="8" fill="var(--p2)" stroke="var(--ink)" stroke-width="3"></rect><path d="M508 177L531 200L508 223L485 200Z" fill="var(--ink)"></path><path d="M508 243L531 284H485Z" fill="var(--p1)" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"></path><circle cx="508" cy="328" r="18" fill="none" stroke="var(--ink)" stroke-width="7" stroke-dasharray="26 12"></circle><path d="M22 38V22H38 M602 22H618V38 M618 362V378H602 M38 378H22V362" fill="none" stroke="var(--p2)" stroke-width="2"></path></svg></div>
+      <div class="body">
+        <p class="stage"><span class="steps" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span><span class="sr">Stage: </span>Concept</p>
+        <p class="note">Sustainability</p>
+        <h3>EcoDrop</h3>
+        <p>Guides someone through preparing a used phone before they sell, donate, repair or recycle it.</p>
+        
+        <ul class="tags"><li>Figma</li></ul>
+        <dl><dt>Exists</dt><dd><ul><li>Desk research: the main research is done, with some questions open.</li><li>Product decisions: the scope of the first version is decided.</li><li>A clickable design prototype of five handover routes, for iPhone and Android. It is not yet accepted as finished.</li></ul></dd><dt>Not built yet</dt><dd><ul><li>Application code: there is no app to install.</li><li>Testing by hand, and research with real users. Neither has started.</li><li>A chosen technology, launch market or business model.</li></ul></dd></dl>
+        
+        
+      </div>
+    </article>
+<article class="card">
+      <div class="plate"><svg class="cover c-veridian" viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><rect width="640" height="400" fill="var(--g)"/><rect width="640" height="400" fill="var(--g)"></rect><path d="M160 104C240 104 250 200 306 200 M214 204C250 204 270 200 306 200 M150 304C240 304 250 200 306 200" fill="none" stroke="var(--p2)" stroke-width="3"></path><path d="M374 200H470" fill="none" stroke="var(--ink)" stroke-width="3"></path><g transform="rotate(-8 117 104)"><rect x="74" y="52" width="86" height="104" rx="6" fill="var(--hi)" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"></rect><circle cx="92" cy="72" r="7" fill="var(--p2)"></circle><path d="M108 72H144 M88 96H144 M88 114H132 M88 132H140" stroke="var(--p2)" stroke-width="3.5" stroke-linecap="round"></path></g><g transform="rotate(4 175 200)"><rect x="132" y="148" width="86" height="104" rx="6" fill="var(--hi)" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"></rect><circle cx="150" cy="168" r="7" fill="var(--x)"></circle><path d="M166 168H202 M146 192H202 M146 210H190 M146 228H198" stroke="var(--p2)" stroke-width="3.5" stroke-linecap="round"></path></g><g transform="rotate(7 109 300)"><rect x="66" y="248" width="86" height="104" rx="6" fill="var(--hi)" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"></rect><circle cx="84" cy="268" r="7" fill="var(--ink)"></circle><path d="M100 268H136 M80 292H136 M80 310H124 M80 328H132" stroke="var(--p2)" stroke-width="3.5" stroke-linecap="round"></path></g><circle cx="340" cy="200" r="36" fill="var(--p1)" stroke="var(--ink)" stroke-width="3"></circle><path d="M314 200Q340 174 366 200Q340 226 314 200Z" fill="var(--hi)" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"></path><circle cx="340" cy="200" r="9" fill="var(--ink)"></circle><rect x="470" y="104" width="104" height="192" rx="8" fill="var(--hi)" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"></rect><g><circle cx="490" cy="136" r="7" fill="var(--p2)"></circle><path d="M506 136H554" stroke="var(--p2)" stroke-width="3.5" stroke-linecap="round"></path></g><g><circle cx="490" cy="176" r="7" fill="var(--x)"></circle><path d="M506 176H554" stroke="var(--p2)" stroke-width="3.5" stroke-linecap="round"></path></g><g><circle cx="490" cy="216" r="7" fill="var(--ink)"></circle><path d="M506 216H554" stroke="var(--p2)" stroke-width="3.5" stroke-linecap="round"></path></g><g><circle cx="490" cy="256" r="7" fill="var(--p2)"></circle><path d="M506 256H554" stroke="var(--p2)" stroke-width="3.5" stroke-linecap="round"></path></g><path d="M22 38V22H38 M602 22H618V38 M618 362V378H602 M38 378H22V362" fill="none" stroke="var(--p2)" stroke-width="2"></path></svg></div>
+      <div class="body">
+        <p class="stage"><span class="steps" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><i></i></span><span class="sr">Stage: </span>Research</p>
+        <p class="note">Health data</p>
+        <h3>Veridian</h3>
+        <p>Explores how to match and check scattered clinical records without losing track of where each value came from.</p>
+        
+        
+        <dl><dt>Exists</dt><dd><ul><li>A research question, a specification and a research protocol.</li><li>Architecture and database-design documents.</li></ul></dd><dt>Not built yet</dt><dd><ul><li>Any application capability: none has been implemented. It is not a medical system and is not for diagnosis or clinical decisions.</li></ul></dd></dl>
+        
+        
+      </div>
+    </article>
+      </div>
+    </section>
+
+    <section aria-labelledby="how">
+      <div class="head">
+        <h2 id="how">How it is built</h2>
+      </div>
+      <ul class="how">
+        <li><b>One Next.js application</b><span>Next.js 16, React 19, TypeScript and Tailwind CSS, with a small design system of its own: warm ink and paper, one signal colour, three typefaces.</span></li>
+        <li><b>Private by default</b><span>Every page and every request is refused without a session, at two layers, and changes are accepted from one address only.</span></li>
+        <li><b>Checked in a real browser</b><span>More than two thousand automated browser checks run on every pull request, with unit, route and access tests. They run in Chromium only.</span></li>
+        <li><b>Reviewed by people, decided in writing</b><span>Each prototype has a guided review and a written record of why it exists and what was decided. A review never approves anything by itself.</span></li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <p>The artwork on each card is an original cover drawn for the project, not a screenshot. Screenshots are labelled as such.</p>
+    <p>Covers, stages and descriptions were exported from Trail. The workspace cannot be opened from this page.</p>
+  </footer>
+</div>
+</body>
+</html>

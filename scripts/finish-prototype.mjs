@@ -15,15 +15,17 @@
 //   npm run finish -- <slug> --no-thumbnails   nothing visual changed: keep the images as they are
 //   npm run finish -- <slug> --base origin/main   compare with a branch, not the last commit
 //
+// Each step says how long it took, and a table at the end lists them all.
+//
 // Safe to run again: a number is given once, and updatedAt is bumped once.
 // It only ever writes the named prototype's metadata.json, its line in
 // lib/entry-numbers.json, its two thumbnails and the generated app/p routes.
 // It never commits; git is the owner's.
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { prepare } from "./lib/finish.mjs";
 import { ROOT, parseArgs, thumbnailPaths } from "./lib/prototypes.mjs";
+import { node, npm, runSteps, stepTable } from "./lib/steps.mjs";
 
 const USAGE = "Usage: npm run finish -- <slug> [--check] [--no-thumbnails] [--base <branch>]";
 const list = (mark, lines) => lines.map((line) => `  ${mark} ${line}`).join("\n");
@@ -66,28 +68,22 @@ if (!capture && missingThumbnails.length > 0) {
   fail(`  ✗ ${missingThumbnails.join(" and ")} missing: run without --no-thumbnails.`);
 }
 
-const node = (script, ...rest) => [process.execPath, [path.join("scripts", script), ...rest], false];
-// npm scripts go through the shell (npm is a .cmd file on Windows); nothing typed by the caller is in them.
-const npm = (name) => [`npm run --silent ${name}`, [], true];
 const steps = [
-  ["public routes", node("generate-public-routes.mjs")],
-  ["metadata check", node("check-metadata.mjs", ...(base ? ["--base", base] : []))],
-  ["route check", node("generate-public-routes.mjs", "--check")],
-  ["access check", node("check-access.mjs")],
-  ["lint", npm("lint")],
-  ["types", npm("typecheck")],
-  ["unit tests", node("unit-tests.mjs")],
-  ["production build", npm("build")],
-  ...(capture ? [["thumbnails", node("capture-thumbnails.mjs", slug, "--no-build")]] : []),
-  ["browser checks", node("check-ui.mjs", "--no-build")],
+  { label: "public routes", ...node("generate-public-routes.mjs") },
+  { label: "metadata check", ...node("check-metadata.mjs", ...(base ? ["--base", base] : [])) },
+  { label: "route check", ...node("generate-public-routes.mjs", "--check") },
+  { label: "access check", ...node("check-access.mjs") },
+  { label: "lint", ...npm("lint") },
+  { label: "types", ...npm("typecheck") },
+  { label: "unit tests", ...node("unit-tests.mjs") },
+  { label: "production build", ...npm("build") },
+  ...(capture ? [{ label: "thumbnails", ...node("capture-thumbnails.mjs", slug, "--no-build") }] : []),
+  // The whole browser suite, always: finishing is evidence, so it never takes the fast path.
+  { label: "browser checks", ...node("check-ui.mjs", "--no-build") },
 ];
-for (const [index, [label, [command, commandArgs, shell]]] of steps.entries()) {
-  console.log(`\n▸ ${index + 1}/${steps.length} ${label}`);
-  const run = spawnSync(command, commandArgs, { cwd: ROOT, stdio: "inherit", shell });
-  if (run.status !== 0) {
-    fail(`\n✗ Stopped at "${label}". Fix it and run the same command again: finished steps are safe to repeat.`);
-  }
-}
+const { results: stepResults, failed } = runSteps(steps, { root: ROOT });
+console.log(`\n${stepTable(stepResults).join("\n")}`);
+if (failed) fail(`\n✗ Stopped at "${failed}". Fix it and run the same command again: finished steps are safe to repeat.`);
 
 console.log(`\n✓ ${slug} is finished.`);
 if (capture) console.log(`  Look at both images before reporting: ${thumbnails.map(relative).join(", ")}`);

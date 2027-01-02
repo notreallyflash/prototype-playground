@@ -1,0 +1,50 @@
+/* The same movements as the CSS in snippets.mjs, on small stand-ins.
+   --motion-duration and --motion-ease are set on the box around them. */
+.button,
+.card,
+.dialog {
+  transition:
+    transform var(--motion-duration) var(--motion-ease),
+    opacity var(--motion-duration) var(--motion-ease);
+}
+
+.on .button {
+  transform: translateY(-4px);
+}
+
+.on .card {
+  transform: scale(1.04);
+}
+
+.dialog {
+  opacity: 0;
+  transform: translateY(24px);
+}
+
+.on .dialog {
+  opacity: 1;
+  transform: none;
+}
+
+.page {
+  animation: page-in var(--motion-duration) var(--motion-ease);
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button,
+  .card,
+  .dialog {
+    transition: none;
+  }
+
+  .page {
+    animation: none;
+  }
+}

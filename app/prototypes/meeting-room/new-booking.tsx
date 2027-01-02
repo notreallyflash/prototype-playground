@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { BookingConfirmed } from "./booking-confirmed";
 import { availability, DESCRIPTION_MAX, openWindow, TITLE_MAX } from "./bookings.mjs";
 import { Button } from "./button";
@@ -36,6 +37,7 @@ interface Errors {
  * visitor chose is never swapped for another: if it goes, they choose again.
  */
 export function NewBooking({ store, now, roomId, day: initialDay, start: initialStart, onClose, onShowBookings }: NewBookingProps) {
+  const formId = useId();
   const [room, setRoom] = useState(() => ROOMS.find((item) => item.id === roomId) ?? ROOMS[0]);
   const [day, setDay] = useState(initialDay);
   const [title, setTitle] = useState("");
@@ -66,18 +68,24 @@ export function NewBooking({ store, now, roomId, day: initialDay, start: initial
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    const form = event.currentTarget as HTMLFormElement;
     const found: Errors = {};
     if (!title.trim()) found.title = "Enter a title for the booking.";
     if (start === null || end === null) found.time = "Choose a start and end time.";
     const count = attendees.trim();
     if (count && (!/^\d+$/.test(count) || Number(count) < 1)) found.attendees = "Enter a whole number of people, or leave it empty.";
     else if (Number(count) > room.capacity) found.attendees = `${room.name} holds at most ${room.capacity} people.`;
-    setErrors(found);
-    setFailure(null);
+    // Shown before the first is scrolled to, so there is room for its message.
+    flushSync(() => {
+      setErrors(found);
+      setFailure(null);
+    });
     if (Object.keys(found).length > 0) {
       // The first field to put right.
       const name = found.title ? "title" : found.time ? "start" : "attendees";
-      (event.currentTarget as HTMLFormElement).querySelector<HTMLElement>(`[name="${name}"]`)?.focus();
+      const field = form.querySelector<HTMLElement>(`[name="${name}"]`);
+      field?.focus({ preventScroll: true });
+      field?.closest("[data-field]")?.scrollIntoView({ block: "nearest" });
       return;
     }
     if (unavailable || start === null || end === null) return;
@@ -102,9 +110,28 @@ export function NewBooking({ store, now, roomId, day: initialDay, start: initial
   }
 
   return (
-    <Dialog title={`Book ${room.name}`} onClose={() => onClose()} size="lg">
-      <form onSubmit={submit} noValidate className="space-y-4">
-        {failure && <Notice tone="error">{failure}</Notice>}
+    <Dialog
+      title={`Book ${room.name}`}
+      onClose={() => onClose()}
+      size="lg"
+      footer={
+        <>
+          {/* Beside the button that was pressed, however far the form is scrolled. */}
+          {failure && (
+            <Notice tone="error" className="mb-3">
+              {failure}
+            </Notice>
+          )}
+          <div className="flex gap-2 sm:justify-end [&>*]:max-sm:flex-1">
+            <Button onClick={() => onClose()}>Close</Button>
+            <Button type="submit" form={formId} variant="primary" disabled={!!unavailable}>
+              Book room
+            </Button>
+          </div>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={submit} noValidate className="space-y-4">
         <TextField
           label="Title"
           name="title"
@@ -231,14 +258,6 @@ export function NewBooking({ store, now, roomId, day: initialDay, start: initial
           onChange={(event) => setDescription(event.target.value)}
           hint="Only you can see the description."
         />
-
-        {/* On a phone the actions stay at the bottom of the dialog, in reach while the form scrolls. */}
-        <div className="flex gap-2 border-t border-border pt-4 max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:-mx-5 max-sm:-mb-5 max-sm:bg-card max-sm:px-5 max-sm:pb-5 sm:justify-end [&>*]:max-sm:flex-1">
-          <Button onClick={() => onClose()}>Close</Button>
-          <Button type="submit" variant="primary" disabled={!!unavailable}>
-            Book room
-          </Button>
-        </div>
       </form>
     </Dialog>
   );

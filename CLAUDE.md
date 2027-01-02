@@ -9,7 +9,7 @@ Read this whole file before working. The rules in "Rules for every prototype" an
 - Next.js 16 (App Router, Turbopack) with TypeScript and React 19. `middleware.ts` is now `proxy.ts` in Next 16.
 - Tailwind CSS v4. Tokens live in `app/globals.css`; there is no tailwind.config.
 - shadcn/ui (`base-nova` style, built on **Base UI** rather than Radix) in `components/ui/`. `cn` comes from the `cn` package via `@/lib/utils`.
-- `next-themes`: class strategy, dark by default. The header's Light / Dark / System selector is `components/theme-selector.tsx`.
+- `next-themes`: class strategy, dark by default. The header's theme menu (Light, Dark, Match device; stored as `system`) is `components/theme-selector.tsx`.
 - npm, Node ≥ 20.11.
 
 ## Commands
@@ -23,7 +23,10 @@ npm run start:lan                the same, reachable from other devices (needs T
 npm run password                 generate the shared password, TRAIL_PASSWORD_HASH and TRAIL_SESSION_SECRET
 npm run check:access             fail if a page or API route lacks its own access check
 npm run test:access              gate tests: units, plus leak tests on real fixture builds (about a minute)
-npm run check:ui                 browser checks on a production build (add -- --no-build to reuse the last build)
+npm run check:fast               while working: static checks, unit and tool tests, a build, and the browser groups the change reaches. PARTIAL, never evidence
+npm run check:full               before a release or after a shared change: CI's commands in CI's order, with the whole browser suite (-- --base <branch>, default origin/main). Not CI's system or its Node 20.11.0 run
+npm run check:ui                 the whole browser suite on a production build (add -- --no-build to reuse the last build)
+npm run check:ui -- --only <groups>   only those groups, or -- --skip-reliability: a PARTIAL run, labelled so
 npm run touch -- <slug>          bump updatedAt for a prototype
 npm run number -- <slug>         give a new prototype its permanent entry number (also --retire <slug>, --rename <old> <new>)
 npm run routes                   write app/p from metadata.json (dev and build run it too)
@@ -31,7 +34,7 @@ npm run check:routes             fail if app/p is out of date
 npm run test:routes              public route tests, with real builds of fixtures (about 30 s)
 npm run check:metadata           validate every metadata.json + updatedAt bump check (add -- --base origin/main for the whole branch)
 npm run test:metadata            tests for check:metadata, in throwaway git repos
-npm run test:tools               tests for the finish command and the HOW_IT_WORKS.md reader
+npm run test:tools               tests for the finish command, the HOW_IT_WORKS.md reader and the browser checks' selection and summary
 npm run test:units               every prototype's *.test.mjs (node --test); CI also runs it on Node 20.11
 npm run thumbnails -- <slug>     capture light/dark thumbnails (also: several slugs, --only a,b, --missing, --no-build, --port)
 ```
@@ -45,25 +48,35 @@ app/
 │   ├── page.tsx              thin internal page: metadata + <Prototype header={…} />
 │   ├── metadata.json
 │   ├── HOW_IT_WORKS.md
+│   ├── RECORD.md             why it exists, its stage, decisions, iterations, next action (C-40)
 │   └── ...                   types.ts, data.ts, pure logic, one file per component
 ├── p/<slug>/page.tsx         GENERATED public routes, one per public prototype; never edit
-├── login/page.tsx            sign-in page (open)
+├── login/                    sign-in page (open): the page, its form and its artwork (C-41)
 ├── api/auth/                 sign-in and sign-out (open)
 ├── thumbnails/[file]/        serves thumbnails after an access check
 ├── how-it-works/[slug]/      shows a prototype's HOW_IT_WORKS.md, signed in only
+├── record/[slug]/            shows a prototype's RECORD.md and its stage, signed in only (C-40)
+├── review/[slug]/            Review Mode for one prototype, signed in only; kept in the browser (C-38)
+├── projects/[slug]/          describes one project from More projects, signed in only; it runs nothing (C-36)
 ├── page.tsx                  gallery
 └── layout.tsx                root layout + ThemeProvider
 components/ui/                shadcn components (only the ones in use)
 components/control-panel/     shared ControlPanelLayout, SliderControl, usePersistentState
-components/gallery/           gallery UI
+components/gallery/           gallery UI; more-projects/ is the hand-written list of work outside Trail, and the page about each
+components/review/            Review Mode: the test plans (plans.ts), the session logic and the screens (C-38)
+components/lifecycle/         the stage on a card and on a record's page: one drawing for prototypes and projects
+components/covers/            the cover of every prototype and project: drawn SVG, one per slug (C-37)
 components/nightwire/         Nightwire's theme and components, shared with Nightwire Tuner
 components/prototype-doc/     the HOW_IT_WORKS.md page and its Markdown elements
-components/theme-selector.tsx Light / Dark / System
+components/theme-selector.tsx the theme menu: Light, Dark, Match device
 components/sign-out-watch.tsx on every page: forgets unsaved input once someone has signed out
 lib/prototype-discovery.mjs   THE discovery rules + thumbnail names, shared by app and scripts
 lib/public-routes.mjs         the rules for generated public routes
 lib/prototype-props.ts        props every prototype.tsx takes
+lib/region.mjs                Trail's region: Kuwait's days and times, dinars, reading typed numbers (C-34)
 lib/metadata.mjs              the metadata rules, shared by app and scripts
+lib/lifecycle.mjs             Trail's one lifecycle: the five stages and what each means (C-40)
+lib/records.mjs               the rules for RECORD.md, and how its stage is read
 lib/markdown.mjs              the small Markdown reader for HOW_IT_WORKS.md (no dependency)
 lib/prototypes.ts             app-side wrapper: getPrototypes() (signed in) / requirePublicPrototype()
 lib/unsaved.ts                unsaved input kept in a tab (`trail:<slug>:draft:…`), forgotten after any sign-out
@@ -71,6 +84,7 @@ lib/access/                   the gate: sessions, passwords, rate limit, allowli
 proxy.ts                      the gate's first layer: deny by default, every request
 thumbnails/                   <slug>-light.webp, <slug>-dark.webp (outside public/: served by a route)
 scripts/                      finish, thumbnails, metadata check, touch, check-ui
+docs/showcase/                a static page about Trail for the owner's public portfolio, and the script that makes it (C-43)
 ```
 
 ## Creating a new prototype
@@ -87,7 +101,7 @@ idea (owner) → agent creates app/prototypes/<slug>/ → Trail discovers metada
 The folder is the prototype. The one thing to register is its permanent entry number (D-19), which `check:metadata` requires: `npm run number -- <slug>` when it is added, `npm run number -- --retire <slug>` when its folder is deleted, `--rename <old> <new>` when its slug changes. Never edit `lib/entry-numbers.json` by hand: numbers are never changed or reused. A renamed prototype's old slug can't be numbered again in the same PR.
 
 1. Pick a kebab-case slug and create `app/prototypes/<slug>/`. Every folder there must be a valid prototype: a non-kebab name, a missing `metadata.json` or invalid metadata fails the build. Next's reserved folders (`_private`, `(group)`, `[dynamic]`) are skipped.
-2. Add `metadata.json` (exact shape below), `prototype.tsx`, `page.tsx` (see "Entry point") and `HOW_IT_WORKS.md`, plus any assets the prototype imports.
+2. Add `metadata.json` (exact shape below), `prototype.tsx`, `page.tsx` (see "Entry point"), `HOW_IT_WORKS.md` and `RECORD.md` (see "Records"), plus any assets the prototype imports.
 3. Split the code as described under "Self-contained and decomposed".
 4. If it has tunable parameters, use `ControlPanelLayout` + `SliderControl` + `usePersistentState`.
 5. Check it at 375px and at desktop width, in light and dark.
@@ -129,9 +143,11 @@ Every prototype has a `metadata.json` with exactly these keys and no others:
 }
 ```
 
-- **Bump `updatedAt` on every edit** to anything in the prototype's folder: run `npm run touch -- <slug>`. The gallery sorts by it, and `npm run check:metadata` fails if files changed since HEAD without a newer `updatedAt`. CI makes the same check against the PR's base branch.
+- **Bump `updatedAt` on every edit** to anything in the prototype's folder: run `npm run touch -- <slug>`. The gallery sorts each section by it, and `npm run check:metadata` fails if files changed since HEAD without a newer `updatedAt`. CI makes the same check against the PR's base branch.
 - `updatedAt` is a full ISO timestamp (`new Date().toISOString()`); `createdAt` is a date only.
 - New prototypes start with `"hidden": false, "public": false`.
+- The tags also choose the gallery section: `design system`, `theming`, `motion` or `easing` puts a prototype under Design tools, `game` under Games, anything else under Apps (`components/gallery/groups.ts`).
+- Everywhere a visitor reads, call it a **prototype**, not an experiment or an entry.
 - Invalid metadata fails the build on purpose.
 
 ### Entry point
@@ -167,6 +183,18 @@ Every prototype has a `HOW_IT_WORKS.md`, kept current with every change. Signed-
 
 The in-app reader (`lib/markdown.mjs`) shows headings, paragraphs, nested lists, fenced code blocks, tables, `code`, bold, emphasis and `https` links. Anything else, HTML and images included, appears as plain text, so keep to those. Diagrams go in fenced code blocks, which keep their line breaks and scroll sideways inside their own box.
 
+### Records
+
+- Every prototype has a `RECORD.md` beside its `HOW_IT_WORKS.md` (C-40), read in the app at `/record/<slug>`. HOW_IT_WORKS says how it is built; the record says why it exists, where it stands and what was decided.
+- Ten `## ` sections, in this order: **Purpose**, **Problem or question**, **Requested by**, **Success test**, **Stage**, **What exists**, **Decisions**, **Guided review**, **Iterations**, **Next action**. `npm run test:units` fails if one is missing, empty or out of order (`lib/records.mjs`).
+- **Never invent.** No request, user finding, measurement or outcome that is not documented. Write "Not asked yet" where nobody asked, and say a success test is proposed when the owner has not agreed it. Copy a new record's facts from the code, `docs/DECISIONS.md` and the commit history.
+- **Stage:** the first line under `## Stage` is exactly one of Research, Concept, In development, Working prototype, Deployed (`lib/lifecycle.mjs`), and nothing else on that line. Use those five words and their meanings everywhere a stage is shown; never a second list. A prototype that runs in Trail is a Working prototype. **Nothing is Deployed** until it is hosted with the owner's approval; running on this computer is not deployment.
+- **Changing a stage, promoting or archiving a prototype is the owner's decision.** Never do it because a review finished or a finding was written. There is no control for it in the app, and none may be added.
+- **Iterations** are dated entries (`### YYYY-MM-DD What changed`): what changed, what was learned if anything was, and what is still open. Add one in the same commit as a change a visitor would notice.
+- **From a review to the record, by hand:** a reviewer copies the summary as Markdown; the owner reads it; what is agreed goes under Iterations with the decision and its reason. A finding is one person's observation until then. Nothing in the app may write to a record.
+- A record is private, like the documentation: nothing public may read it. `metadata.json` keeps its seven keys (D-08); a record adds none.
+- Editing a record is an edit to the prototype's folder: bump `updatedAt`.
+
 ### Self-contained and decomposed
 
 - A prototype lives entirely in its own folder and never imports from another prototype. Shared code goes in `components/` or `lib/` only when at least two prototypes need it.
@@ -182,7 +210,7 @@ The in-app reader (`lib/markdown.mjs`) shows headings, paragraphs, nested lists,
 - Never hardcode colours: no `bg-black`, hex values or inline colour styles.
 - Install shadcn components only when a prototype needs one: `npx shadcn@latest add <name>`. Remove any you stop using.
 - Trail's identity is Field Notes (D-19, `docs/design/IDENTITY.md`): warm ink and paper, one signal colour (Blaze), three typefaces.
-  - **Signal** (`bg-signal`, `text-signal`, `border-signal`, Button `variant="signal"`) marks selection, focus, the entry marker and "new" only, at most one signal action per screen (e.g. Randomize). Never decoration, never status.
+  - **Signal** (`bg-signal`, `text-signal`, `border-signal`, Button `variant="signal"`) marks selection, focus, the entry marker, "new" and Trail's own mark (the three dots and the blaze, in a header or enlarged on the sign-in page) only, at most one signal action per screen (e.g. Randomize). Never decoration, never status.
   - **Type:** `font-display` (Bricolage Grotesque) for headings and titles, the default sans (Instrument Sans) for text and controls, the `annotation` utility (JetBrains Mono, small, tabular) for numbers, dates, values and tags.
   - **Focus:** one style everywhere, the global 2px signal outline on `:focus-visible`. Don't add `focus-visible:ring-*` or `outline-none`; use `outline-hidden` only where something else shows focus.
   - **States:** hover always has an `active:` twin; selected uses the double signal border (as the tag chips); disabled uses `bg-muted text-muted-foreground`, never opacity alone.
@@ -222,7 +250,7 @@ The in-app reader (`lib/markdown.mjs`) shows headings, paragraphs, nested lists,
 
 ### Light and dark mode
 
-- Design dark-first; dark is the default. Light mode, and System (follows the OS), must work too, via tokens.
+- Design dark-first; dark is the default. Light mode, and Match device (follows the OS), must work too, via tokens.
 - Never hardcode a `dark` class on a page; the theme is global.
 - Use `useTheme()` / `resolvedTheme` only when behaviour, not just colour, depends on the theme (e.g. canvas or WebGL colours).
 - To switch content by theme without a flash, use CSS (`dark:hidden` / `hidden dark:block`), not JS.
@@ -250,7 +278,41 @@ The in-app reader (`lib/markdown.mjs`) shows headings, paragraphs, nested lists,
   - load on mount, never during server render;
   - namespace keys per prototype (`trail:<slug>:...`).
 
+### Region
+
+- Days, times, money and typed amounts come from `lib/region.mjs` (C-34): Kuwait time, a 24-hour clock, the day first, dinars with three decimals. Never use the device's time zone, a fixed UTC offset or an `Intl` formatter of your own.
+- Store an instant in UTC, and a calendar day as `YYYY-MM-DD`. Never turn one into the other except through the region.
+
+### Review Mode
+
+- Every prototype that runs in Trail has a test plan in `components/review/plans.ts`, and a new prototype gets one in the same change: about three scenarios of two or three tasks, each something the prototype really does, with what it should do, taken from its HOW_IT_WORKS.md. Its header then shows the Review link by itself.
+- When a prototype's behaviour changes, change its plan in the same commit. A task's `id` is saved in reviews: keep it only while the task still asks for the same thing, and never reuse one.
+- Focus and scrolling move only when a press asked for a new screen (`go()` in `review-mode.tsx`), never because stored reviews appeared or another tab changed them. After an editor or a confirmation closes, focus returns to the control it was opened from (Add a finding, a finding's Edit or Delete), never to one that would save or delete again on a second Enter.
+- Anything that deletes a review or a finding asks first (`Confirm` in `parts.tsx`, focus on the button that keeps it), the review in progress included (Discard this review).
+- Reviews are kept after sign-out, on purpose (C-38), and the page says so. Don't add them to what sign-out forgets without the owner's decision.
+- The summary is copied as Markdown (`summaryMarkdown` in `session.ts`). Text a person typed is escaped and a note of several lines stays one list item; keep both when the format changes.
+- Reviews live in the browser only (`trail:review:<slug>`). Never send them anywhere, record anything while a prototype is used, or read or write a prototype's own keys from the review page.
+- Never add a score, a rating, a percentage or a pass mark. Findings are a person's observations, not verified defects, and a finished review does not approve anything: keep those sentences on the page.
+- A finished review says how its findings reach the record and links to it (`summary.tsx`); keep that panel, and keep it saying that a finding does not change the stage.
+- `npm run check:ui -- --only review` runs Review Mode's browser checks alone (a partial run). Its list of plans (`scripts/lib/review-checks.mjs`) names each slug and its number of tasks: update it with the plan.
+
+### Sign-in page
+
+- `app/login/` is open to signed-out visitors, and so is every file it loads. Nothing there may name or show a prototype, a project, a count, an entry number or a cover, and it must not import from `components/covers/` or `components/gallery/` (C-41). Its artwork is its own (`trail-art.tsx`).
+- It is an ordinary form posting `password` and `next` to `/api/auth/login`, and must sign in with scripts off. Never move sign-in into a client fetch, a server action or another route, and never keep the password in state or storage.
+- A control added there must not contain the word "password" alone in its name without the checks finding the field by its exact label (`{ exact: true }`).
+
+### Covers
+
+- The gallery shows a **cover** for every prototype and project, never a screenshot (C-37). A cover is original artwork about the idea, drawn as SVG in `components/covers/` and registered by slug in `cover.tsx`. A new prototype gets one in the same change; until then it shows Trail's generic plate, and `check:ui` fails.
+- A cover is drawn on the 640 × 400 plate with only its own six tokens (`--g`, `--p1`, `--p2`, `--ink`, `--x`, `--hi`), which `covers.module.css` derives from one hue and one accent hue for both themes. No hex values, no text, no external images.
+- A cover must never look like the product's interface or like evidence that something works: no fake screens, dashboards, charts of results or numbers. Real screenshots and mock-ups belong on a project's details page, labelled as what they are.
+- Keep the subject inside the middle of the plate: the box crops from the centre (`xMidYMid slice`) and never stretches.
+- Look at a new cover in both themes, beside the others: it must be its own composition and still belong to the set.
+
 ### Thumbnails
+
+- Thumbnails are still captured and served, for public prototypes' link previews and the README; the gallery's cards no longer show them (C-37).
 
 - A new prototype or any visual change means regenerating that prototype's thumbnails (`npm run thumbnails -- <slug>`) in the same change.
 - A global style change means regenerating all of them (`npm run thumbnails`).
@@ -292,8 +354,18 @@ The in-app reader (`lib/markdown.mjs`) shows headings, paragraphs, nested lists,
 - Before finishing a prototype, run `npm run finish -- <slug>`. For changes outside a prototype (shared components, `lib/`, scripts, docs), run `npm run verify` (metadata, lint, typecheck, production build) and `npm run check:ui -- --no-build`, plus the test suite for what you touched.
 - End every task with a short summary: what changed, how you checked it, and once hosting exists, the preview link so the owner can open it on their phone.
 - Record significant implementation decisions in `docs/DECISIONS.md`. `ROADMAP.md` is the central tracker; propose changes to it, but don't make them without the owner's approval.
+- A sprint's checklist lives in `docs/SPRINT-2027-01.md`: four states (Complete, In progress, Blocked, Deferred), each completed item with its evidence.
 - When something goes wrong and gets fixed, add the lesson to this file under "Lessons". This file should grow over time.
 - Scope: follow [docs/SCOPE.md](docs/SCOPE.md). Anything under `docs/future/` is research, not a requirement (D-18).
+
+### Two levels of checking
+
+- **`npm run check:fast`** is for the loop while you work. It compares with the commit where this branch left its base branch (`origin/main`, or `-- --base <branch>`) and prints that commit: every commit since then counts, pushed or not, with everything staged, unstaged and untracked (`scripts/lib/fast-baseline.mjs`). It then always runs the static checks, the unit and tool tests, a production build, and the browser groups `platform`, `sign-in` and `stockroom` (Stockroom's basic checks), and adds the groups the change reaches (`scripts/lib/fast-selection.mjs`). It leaves out Stockroom's reliability groups, the LAN checks and the fixture-build tests, and says so. It runs `check:full` instead, with the same base, when the base can't be resolved, when no file differs (no changed file is never taken to mean little needs checking), or when a changed file is one it doesn't know or anything shared (`lib/`, `scripts/`, `components/ui/`, styles, access, packages, Stockroom's API). On a long branch that touched shared files it therefore always runs the whole verification: that is intended. `-- --dry-run` says what it would run.
+- **`npm run check:full`** runs CI's commands in CI's order, with the whole browser suite: the list is `fullSteps` in `scripts/lib/steps.mjs`, and a tool test compares it with `.github/workflows/ci.yml`, so change both together. Its metadata step compares with the base branch (`origin/main`, or `-- --base <branch>`), which is what CI's `--base HEAD^1` means in its merge checkout; a base that can't be found fails. It matches CI's commands, not CI's machine: CI runs on `ubuntu-24.04` with Node 22 and runs the unit tests again on Node 20.11.0. `check:full` runs everything once, on this system and the Node installed here, and prints which; never report it as a CI result or as the Node 20.11.0 run. It is required before a release, after any shared change, and whenever `check:fast` would have been partial for something risky. `npm run finish` always runs the whole browser suite too.
+- **A partial run is never evidence.** Only a run whose last line starts `check:ui passed:` covers the suite; a partial one starts `check:ui PARTIAL` and lists what it skipped. Never quote a partial line in `ROADMAP.md`, a PR or a report as if it were whole, and say "focused" or "full" whenever you report a check.
+- **CI is always full.** The workflow runs `check:ui -- --no-build` with no selection. `check:fast`, `--only` and `--skip-reliability` are refused when `CI` is set; never add them to the workflow.
+- A new browser group is added to `GROUPS` in `scripts/lib/check-groups.mjs` and to `runners` in `scripts/check-ui.mjs`, in the suite's order. Never remove a group, a check or a wait to make a run shorter. A new shared area gets a rule in `fast-selection.mjs` only when its reach is known; otherwise leave it to mean "full".
+- Groups run one after another on one server and one browser. Don't run them in parallel: Stockroom's data is shared by every page.
 
 ### Authorship
 
@@ -403,3 +475,16 @@ Add these only when a prototype needs them, installed at the repo root:
 - A job that hits its time limit reads "cancelled", not "failed". Look at how long the steps took, and read the log: a check may have failed as well.
 - When every mutant is caught, check that the unchanged code passes too. A failing control makes every mutant look caught.
 - Next turns certain file names anywhere under `app/` into routes: a component in a prototype called `icon.tsx` became a favicon route and failed the build, though types, lint and `next dev` were fine. The same goes for `apple-icon`, `opengraph-image`, `twitter-image`, `sitemap`, `robots`, `manifest`, `loading`, `error`, `template`, `layout` and `route`. Name the component something else (`icons.tsx`).
+- A `<meta>` rendered by a client component must have the server's value while hydrating. With any other, React leaves the server's tag and adds a second one, and the browser may use the wrong one. Change it after mount, and test after a reload, not only after a press.
+- News shown only in a toast goes with the page. Stockroom said "Received" in a toast and emptied the form after Sign out had been pressed; the sign-out failed, and the page came back empty and silent. Keep what only the user can be told with the data that outlives the page, and let the rule that clears that data decide who may see it.
+- Playwright reads nothing from a page while a route is holding its navigation: `locator.count()` waits without a timeout. Watch such a page from outside, by its requests (`page.waitForRequest`).
+- A file that a server component imports from must not also import a client-only API. Shared card class names lived in `prototype-card.tsx` (which uses `useLinkStatus`); the server-rendered project card imported them and the page failed to compile, though lint and `tsc` passed. Put shared constants in a file of their own (`components/gallery/card-styles.ts`).
+- A check runner that stops at the first thrown error hides every group after it, and one that carries on regardless turns a dead server into a hundred false failures. Catch per group, then ask whether the server and browser still answer before going on (`runGroups`).
+- A summary line that looks the same for a partial run and a whole one will be quoted as evidence sooner or later. Give the partial one a different first word.
+- `getByRole("button", { name: "Cancel" })` matches any button whose name contains "cancel", in any case: it also found "Add a finding on … Find and cancel a booking". Use `exact: true` for a button's whole name.
+- Chromium on Windows puts `\r\n` on the clipboard. Split copied text on `/\r?\n/` before comparing lines.
+- Content that arrives after hydration moves the page twice: the browser restores the scroll position against the short first page and stops short, and scroll anchoring then follows whatever stayed mounted. Review Mode holds the height until storage is read and turns anchoring off (`[overflow-anchor:none]`). Check a reload from a scrolled position, not from the top.
+- `String.replace(a, b)` reads `` $` ``, `$'` and `$&` in `b`. A script that pastes code into a file must pass a function: `replace(a, () => b)`.
+- A check that takes the first `[aria-expanded]` on the page breaks when the header gains a menu: Motion Tuner's measured its drawer against the theme button. Look inside `main`, or by the control's name.
+- Playwright's `getByLabel("Password")` also matches a button whose `aria-label` is "Show password": a label is matched as a substring, on any element. The sign-in redesign would have broken three Stockroom waits with a strict-mode error. Find a field by its exact label.
+- `preserveAspectRatio="xMidYMid slice"` in a wide, short box shows only the middle of the drawing: a band 768 wide and 160 tall showed a fifth of the sign-in artwork's height and cut its subject off. Keep the subject in the middle quarter, and look at the narrowest and the widest box before deciding it is composed.

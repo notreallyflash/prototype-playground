@@ -1,12 +1,12 @@
 {
   "title": "Motion Tuner",
-  "description": "Shape an easing curve by hand, feel it on a moving object, compare it with another and copy the CSS.",
+  "description": "Pick how a movement should feel, shape its curve while a card moves with it, compare and save versions, and copy the code.",
   "tags": [
     "motion",
     "easing"
   ],
   "createdAt": "2026-12-17",
-  "updatedAt": "2026-12-29T15:21:42.756Z",
+  "updatedAt": "2027-01-01T10:43:43.291Z",
   "hidden": false,
   "public": false
 }

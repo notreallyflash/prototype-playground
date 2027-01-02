@@ -1,11 +1,11 @@
 // @ts-check
 // Task rules: sorting, grouping, filtering, the week's load, and cleaning up
 // whatever was stored. Pure: today and randomness are passed in.
-import { addDays, dueLabel, isDay, isOverdue } from "../../../components/nightwire/dates.mjs";
-import { nextMonday } from "./day-phrase.mjs";
+import { addDays, dueLabel, isDay, isOverdue, shortDay } from "../../../components/nightwire/dates.mjs";
+import { nextSunday } from "./day-phrase.mjs";
 import { normalizeProject } from "./parse.mjs";
 /** @import { DayLoad, Filter, Priority, Status, Task } from "../../../components/nightwire/types.mjs" */
-/** @import { Group } from "./tasks.mjs" */
+/** @import { Group, When } from "./tasks.mjs" */
 
 /** @type {readonly Priority[]} */
 export const PRIORITIES = ["high", "medium", "low"];
@@ -48,22 +48,30 @@ export function groupTasks(tasks, today) {
   return groups;
 }
 
+/** Open tasks that aren't overdue, by when: today's work apart from the rest. Keeps the order. @param {readonly Task[]} open @param {string} today @returns {Record<When, Task[]>} */
+export function splitByDay(open, today) {
+  /** @type {Record<When, Task[]>} */
+  const split = { today: [], upcoming: [], undated: [] };
+  for (const task of open) split[task.due === null ? "undated" : task.due <= today ? "today" : "upcoming"].push(task);
+  return split;
+}
+
 /**
- * Where a task can go in one press, its own day left out. On a Sunday, tomorrow is next week.
+ * Where a task can go in one press, its own day left out. On a Saturday, tomorrow is next week.
  * @param {string} today @param {string | null} [due]
  */
 export function rescheduleDays(today, due = null) {
   const tomorrow = addDays(today, 1);
-  const monday = nextMonday(today);
+  const sunday = nextSunday(today);
   return [
     { day: today, label: "Today" },
     { day: tomorrow, label: "Tomorrow" },
-    ...(monday === tomorrow ? [] : [{ day: monday, label: "Next week" }]),
+    ...(sunday === tomorrow ? [] : [{ day: sunday, label: "Next week" }]),
   ].filter(({ day }) => day !== due);
 }
 
-/** "today", "tomorrow" or "Mon 28 Dec", for use inside a sentence. @param {string} day @param {string} today */
-export const dayInSentence = (day, today) => dueLabel(day, today).replace(/^To/, "to");
+/** "today", "tomorrow" or "Mon 28 Dec", for use inside a sentence. A past day is its date: nothing is moved "to 2 days overdue". @param {string} day @param {string} today */
+export const dayInSentence = (day, today) => (day < today ? shortDay(day, today) : dueLabel(day, today).replace(/^To/, "to"));
 
 /**
  * The sample tasks still as shipped, apart from ticking or moving them. One

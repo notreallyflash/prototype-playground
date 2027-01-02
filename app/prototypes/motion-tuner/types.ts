@@ -7,11 +7,19 @@ export type MotionSettings = {
   curve: Bezier;
 };
 
+/** A curve the user kept. Its number is its name. */
+export type SavedCurve = MotionSettings & { id: number };
+
 export type EasingPreset = {
   id: string;
   label: string;
   curve: Bezier;
+  /** The few to start from: a plain name, and what it suits. */
+  feel?: { name: string; use: string };
 };
+
+/** Where the tuned easing is shown in use, as code. */
+export type UseId = "button" | "card" | "dialog" | "page";
 
 export type PresetGroup = { label: string; presets: EasingPreset[] };
 

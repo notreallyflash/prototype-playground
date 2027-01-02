@@ -4,7 +4,9 @@ import { useEffect, useId, useRef } from "react";
 import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Label } from "@/components/ui/label";
+import { isLeaving } from "@/lib/unsaved";
 import { cn } from "@/lib/utils";
 import { api, type Recorded } from "./api-client";
 import { LIMITS, REASON_LABELS } from "./data.mjs";
@@ -16,7 +18,6 @@ import { unansweredIn } from "./operations.mjs";
 import { amountOf, asSent, buildRequest, confirmationOf, contentOf, emptyForm, isStaleCount, KIND_LABELS, nextForm, previewOf, reasonsFor, rebaseCount, RECORD_KINDS, staleCountText, withBasis, type RecordForm as Form, type RecordKind } from "./record.mjs";
 import { SETTLE_MS } from "./press-guard.mjs";
 import { submitDraft } from "./submit";
-import { NativeSelect } from "./toolbar";
 import { useToast } from "./toast";
 import type { ProductView, Reason } from "./types.mjs";
 
@@ -129,10 +130,15 @@ export function RecordForm({ product, dataSetId, onRecorded, onStale, isCurrent 
       const said = confirmationOf(movement, recorded);
       const gone = !isCurrent(dataSetId);
       const missing = unrecorded.map((o) => o.label).join(", ");
+      // Sign out has been pressed: a toast may go with the page before it is read, and a sign-out
+      // that then fails would bring back an empty form. So it is kept with the draft as well.
+      const left = !gone && isLeaving();
+      const already: FormProblem | null =
+        replayed && !gone ? { kind: "already", message: `Already recorded: ${said}`, again: form } : left ? { kind: "already", message: `Recorded: ${said}`, again: form } : null;
       change({
         form: nextForm(form),
         kept: false,
-        problem: replayed && !gone ? { kind: "already", message: `Already recorded: ${said}`, again: form } : null,
+        problem: already && left ? { ...already, left } : already,
         // The reset took everything, recorded or not.
         ...(gone ? { missed: [] } : {}),
       });

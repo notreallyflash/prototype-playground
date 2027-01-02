@@ -14,7 +14,7 @@ import { LIST_HEADING, Panel } from "./panel";
 import { ProductForm } from "./product-form";
 import { ProductSheet } from "./product-sheet";
 import { ProductCards, ProductTable } from "./product-table";
-import { applyQuery, DEFAULT_DIR, DEFAULT_QUERY, isFiltered, knownCategory } from "./query.mjs";
+import { applyQuery, ATTENTION_QUERY, DEFAULT_DIR, DEFAULT_QUERY, isFiltered, knownCategory } from "./query.mjs";
 import { EmptyState, ListSkeleton, LoadError, SignedOut } from "./states";
 import styles from "./stockroom.module.css";
 import { ToastProvider, useToast } from "./toast";
@@ -87,6 +87,8 @@ function StockroomList() {
       dir: now.sort === sort ? (now.dir === "asc" ? "desc" : "asc") : DEFAULT_DIR[sort],
     }));
   const signedOut = stock.error?.status === 401;
+  const having = (status: string) => stock.data?.products.filter((p) => p.status === status).length ?? 0;
+  const counts = stock.data && { All: total, Low: having("low"), Out: having("out") };
 
   const canAdd = !!stock.data && stock.data.categories.length > 0;
   const addButton = (
@@ -104,7 +106,14 @@ function StockroomList() {
 
       <Overview
         overview={stock.data?.overview ?? null}
-        onAttention={() => change({ status: ["low", "out"] })}
+        products={stock.data?.products ?? []}
+        showingAttention={query.status.length === 2 && !query.category && !query.q.trim()}
+        // All of them, whatever was filtered before, so the list matches the
+        // figure. The most urgent first: what is out, then what runs out soonest.
+        onAttention={() => {
+          setSearch("");
+          change(ATTENTION_QUERY);
+        }}
         onValue={() => change({ sort: "value", dir: "desc" })}
         onRecent={() => change({ sort: "recent", dir: "desc" })}
       />
@@ -125,6 +134,7 @@ function StockroomList() {
           query={query}
           search={search}
           categories={stock.data?.categories ?? []}
+          counts={counts}
           onSearch={(value) => {
             setSearch(value);
             change({ q: value });
@@ -165,7 +175,7 @@ function StockroomList() {
                 <ProductTable products={products} categories={stock.data.categories} query={query} onSort={sortBy} onOpen={openFrom} />
               </div>
               <div className="md:hidden">
-                <ProductCards products={products} onOpen={openFrom} />
+                <ProductCards products={products} sort={query.sort} onOpen={openFrom} />
               </div>
             </>
           )}

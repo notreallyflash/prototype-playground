@@ -3,6 +3,7 @@
 // All logic and status codes live here, so they are tested without Next.
 /** @import { CategoryView, Movement, Product, ProductView } from "../types.mjs" */
 /** @import { RecordedRequest, RequestEntry, Store } from "./store.mjs" */
+import { region } from "../../../../lib/region.mjs";
 import { HISTORY_DAYS, DAY_MS } from "../data.mjs";
 import { applyQuery, parseQuery } from "../query.mjs";
 import { overviewOf, seriesOf, viewOf } from "../stock.mjs";
@@ -148,7 +149,7 @@ const replacedSince = () => fail(409, "replaced", "A later entry took the place 
 const refusedBefore = () => fail(409, "refused", "This was refused the first time, so it wasn't saved. Send it again to save it now.");
 
 /** @param {string} a @param {string} b */
-const sameText = (a, b) => a.localeCompare(b, "en-GB", { sensitivity: "base" }) === 0;
+const sameText = (a, b) => a.localeCompare(b, region.config.locale, { sensitivity: "base" }) === 0;
 
 /**
  * GET /products: every product with its derived figures, the categories and the overview.
@@ -349,7 +350,7 @@ function categoryViews(store) {
   for (const p of store.products.values()) counts.set(p.categoryId, (counts.get(p.categoryId) ?? 0) + 1);
   return [...store.categories.values()]
     .map((c) => ({ ...c, productCount: counts.get(c.id) ?? 0 }))
-    .sort((a, b) => a.name.localeCompare(b.name, "en-GB"));
+    .sort((a, b) => a.name.localeCompare(b.name, region.config.locale));
 }
 
 /** GET /categories @param {Store} store @returns {Result} */

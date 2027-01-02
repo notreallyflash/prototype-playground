@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { headingIds, inlineText } from "@/lib/markdown.mjs";
 import type { Block, Inline, ListBlock } from "@/lib/markdown.mjs";
+import { diagram } from "./diagram";
 
 const FOCUS = "outline-hidden focus-visible:ring-2 focus-visible:ring-foreground/60";
 
@@ -89,7 +90,8 @@ export function MarkdownView({ blocks }: { blocks: Block[] }) {
                 aria-label={section ? `${section}: diagram or code` : "Diagram or code"}
                 className={`mt-4 overflow-x-auto rounded-xl border bg-muted/40 p-4 font-mono text-xs leading-5 [overflow-wrap:normal] ${FOCUS}`}
               >
-                <code>{block.text}</code>
+                {/* Not font-mono: its fallback is Arial, whose letters differ in width, so columns drift until the web font loads. */}
+                <code className="[font-family:'JetBrains_Mono',monospace]">{diagram(block.text)}</code>
               </pre>
             );
           case "table":

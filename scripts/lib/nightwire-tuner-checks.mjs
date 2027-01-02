@@ -5,6 +5,7 @@ import { BASE, ELEMENTS, TEXT_IN, VARIANTS } from "../../app/prototypes/nightwir
 
 const DESIGN = "trail:nightwire-tuner:design";
 const LOOK = "trail:nightwire:look";
+const START = "trail:nightwire-tuner:start";
 const LAYOUTS = [
   ["mobile", { width: 375, height: 740 }],
   ["desktop", { width: 1440, height: 900 }],
@@ -51,6 +52,70 @@ export async function nightwireTunerChecks(browser, url, { check, withPage }) {
         check(`${name}: Reset restores the original and stores nothing`, (await css("button.delete", "paddingLeft")) === remove && (await stored(DESIGN)) === null && (await stored(LOOK)) === null);
       }),
     ),
+
+    // A preset is where a design starts: its shapes aren't changes, and a reset goes back to them.
+    ...LAYOUTS.map(([label, viewport]) =>
+      open(viewport, async ({ page, press, el, css, heading, stored }) => {
+        const name = `nightwire-tuner ${label}`;
+        const resets = () => page.getByRole("button", { name: /^Reset \d+ changes?$/ }).filter({ visible: true });
+        const reopen = async () => {
+          await page.reload();
+          await el("button.add").waitFor();
+          if (label === "mobile") await press("Controls");
+        };
+        await press("Design system");
+        await press("Ice");
+        await press("Element");
+        await el("button.add").click();
+        const round = await css("button.add", "borderRadius");
+        check(`${name}: a preset's own shape isn't counted as a change`, (await heading()) === "Add" && round === "999px" && (await resets().count()) === 0, round);
+        await press("Rectangle");
+        const square = await css("button.add", "borderRadius");
+        await reopen();
+        await press("Reset 1 change");
+        const back = await css("button.add", "borderRadius");
+        check(`${name}: "Reset 1 change" gives Add the preset's shape back, after a reload too`, square === "0px" && back === round && (await resets().count()) === 0, `${square}, then ${back}`);
+        await press("Undo Reset Buttons");
+        await press("Reset");
+        check(`${name}: Reset goes back to Nightwire as shipped`, (await css("button.add", "borderRadius")) === "0px" && (await resets().count()) === 0 && (await stored(LOOK)) === null && (await stored(START)) === null);
+        await press("Undo Reset");
+        await press("Reset 1 change");
+        check(`${name}: undoing that brings the preset back as the start`, (await css("button.add", "borderRadius")) === round);
+        // As saved before a design knew where it started.
+        await page.evaluate((key) => localStorage.removeItem(key), START);
+        await reopen();
+        await press("Rectangle");
+        await press("Reset 1 change");
+        check(`${name}: a preset saved by an earlier version is recognised`, (await css("button.add", "borderRadius")) === round);
+        if (label === "desktop") return;
+        for (const width of [375, 320]) {
+          await page.setViewportSize({ width, height: 740 });
+          const bar = await page.getByRole("button", { name: "Randomize", exact: true }).filter({ visible: true }).locator("..").evaluate((node) => ({
+            fits: node.scrollWidth <= node.clientWidth,
+            buttons: [...node.querySelectorAll("button")].map((button) => {
+              const [box, words] = [button.getBoundingClientRect(), document.createRange()];
+              words.selectNodeContents(button);
+              return { text: button.innerText.trim(), whole: button.scrollWidth <= button.clientWidth && words.getBoundingClientRect().right <= innerWidth, size: Math.min(box.width, box.height) };
+            }),
+          }));
+          check(`${name}: at ${width}px the bar's buttons show their words, whole and 44px`, bar.fits && bar.buttons.map(({ text }) => text).join() === "Controls,Reset,Randomize" && bar.buttons.every(({ whole, size }) => whole && size >= 44), JSON.stringify(bar));
+        }
+      }),
+    ),
+
+    // Left open over midnight in Kuwait, on a device set to another zone.
+    withPage(browser, { viewport: LAYOUTS[1][1], reducedMotion: "reduce", timezoneId: "America/New_York" }, async (page) => {
+      await page.clock.install({ time: new Date("2026-12-31T20:57:00Z") });
+      await page.goto(`${url}/prototypes/nightwire-tuner`);
+      await page.getByRole("checkbox").first().waitFor();
+      const seen = () => page.locator("[data-workbench]").evaluate((preview) => [preview.querySelector("[data-day]").dataset.day, ...[...preview.querySelectorAll("[data-zone=tasks] li")].map((li) => /\d+ days? overdue|Today|Tomorrow/.exec(li.innerText)?.[0] ?? "")].join());
+      await page.clock.pauseAt(new Date("2026-12-31T20:59:59Z"));
+      const before = await seen();
+      await page.clock.runFor(1100);
+      await page.locator("[data-day='2027-01-01']").first().waitFor({ timeout: 5000 }).catch(() => {});
+      const [day, ...labels] = (await seen()).split(",");
+      check("nightwire-tuner: the preview's examples move on at midnight in Kuwait", before.startsWith("2026-12-31,") && day === "2027-01-01" && labels.join() === before.split(",").slice(1).join(), `${before} | ${day},${labels}`);
+    }),
 
     open(LAYOUTS[1][1], async ({ page, press, el, css, select }) => {
       // Every selector finds its element, and what the panel shows as shipped is what the kit draws.

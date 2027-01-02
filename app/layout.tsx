@@ -1,7 +1,8 @@
-import type { Metadata, Viewport } from "next";
+import type { Metadata } from "next";
 import { Bricolage_Grotesque, Instrument_Sans, JetBrains_Mono } from "next/font/google";
 import { SignOutWatch } from "@/components/sign-out-watch";
 import { ThemeProvider } from "@/components/theme-provider";
+import { region } from "@/lib/region.mjs";
 import "./globals.css";
 
 // Field Notes type (D-19). Downloaded at build time and served by Trail
@@ -34,22 +35,14 @@ const ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><style
 
 export const metadata: Metadata = {
   title: { default: "Trail", template: "%s · Trail" },
-  description: "Prototype playground",
+  description: "A private gallery of working prototypes.",
   icons: { icon: `data:image/svg+xml,${encodeURIComponent(ICON)}` },
-};
-
-// The browser's own bar matches ink or paper (hex: not every browser reads oklch here).
-export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#100e0c" },
-    { media: "(prefers-color-scheme: light)", color: "#f9f6f1" },
-  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
-      lang="en"
+      lang={region.config.locale}
       className={`${display.variable} ${sans.variable} ${mono.variable} h-full antialiased`}
       suppressHydrationWarning
     >

@@ -1,3 +1,4 @@
+import { Icon } from "./icons";
 import {
   useId,
   type InputHTMLAttributes,
@@ -8,7 +9,8 @@ import {
 
 // 16px text on small screens: mobile Safari zooms into any field smaller than that.
 const CONTROL =
-  "block w-full rounded-md border bg-card px-3 text-base text-foreground placeholder:text-muted-foreground hover:border-(--booked-edge) disabled:bg-background disabled:text-muted-foreground sm:text-sm";
+  // The scroll margins keep a focused field's label and messages in view with it.
+  "block w-full scroll-mt-9 scroll-mb-12 rounded-md border bg-card px-3 text-base text-foreground placeholder:text-muted-foreground hover:border-(--booked-edge) disabled:bg-background disabled:text-muted-foreground sm:text-sm";
 
 function borderFor(error?: string) {
   return error ? "border-destructive" : "border-input";
@@ -31,7 +33,7 @@ function Frame({
   children,
 }: Common & { id: string; children: ReactNode }) {
   return (
-    <div>
+    <div data-field className="scroll-my-3">
       <label htmlFor={id} className="mb-1 block text-sm font-medium">
         {label}
         {note && <span className="ml-1 font-normal text-muted-foreground">({note})</span>}
@@ -115,15 +117,18 @@ export function SelectField({
   const id = useId();
   return (
     <Frame id={id} label={label} note={note} error={error} hint={hint}>
-      <select
-        id={id}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy(id, error, hint)}
-        className={`${CONTROL} h-11 ${borderFor(error)} ${className}`}
-        {...rest}
-      >
-        {children}
-      </select>
+      <div className="relative">
+        <select
+          id={id}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy(id, error, hint)}
+          className={`${CONTROL} h-11 appearance-none pr-9 ${borderFor(error)} ${className}`}
+          {...rest}
+        >
+          {children}
+        </select>
+        <Icon name="chevron-down" className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" />
+      </div>
     </Frame>
   );
 }

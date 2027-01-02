@@ -16,6 +16,8 @@ type TaskRowProps = {
   glitch: boolean;
   /** just added: its outline lights up once */
   fresh?: boolean;
+  /** off where the heading above already says the day */
+  showDue?: boolean;
   /** pressed somewhere on the row, perhaps to drag it */
   onGrab?: (task: Task, event: PointerEvent) => void;
   /** `control` is the pressed button's id, which finds focus again after the row moves */
@@ -30,7 +32,7 @@ type TaskRowProps = {
   action?: ReactNode;
 };
 
-export function TaskRow({ task, today, glitch, fresh = false, onGrab, onStatus, onEdit, title, excerpt, action }: TaskRowProps) {
+export function TaskRow({ task, today, glitch, fresh = false, showDue = true, onGrab, onStatus, onEdit, title, excerpt, action }: TaskRowProps) {
   const done = task.status === "done";
   const doing = task.status === "doing";
   const late = isOverdue(task, today);
@@ -41,7 +43,8 @@ export function TaskRow({ task, today, glitch, fresh = false, onGrab, onStatus, 
     <>
       <span
         className={cn(
-          "text-base leading-snug wrap-anywhere underline-offset-4 group-hover/title:underline group-active/title:underline",
+          // However wide the row, a long title keeps to a line that reads well.
+          "max-w-prose text-base leading-snug wrap-anywhere underline-offset-4 group-hover/title:underline group-active/title:underline",
           done && "text-muted-foreground line-through",
           glitch && theme.glitch,
         )}
@@ -54,10 +57,11 @@ export function TaskRow({ task, today, glitch, fresh = false, onGrab, onStatus, 
           </span>
         )}
       </span>
-      {excerpt && <span className="text-sm leading-snug wrap-anywhere text-muted-foreground">{excerpt}</span>}
-      <span className="annotation flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
+      {excerpt && <span className="max-w-prose text-sm leading-snug wrap-anywhere text-muted-foreground">{excerpt}</span>}
+      <span className="annotation flex flex-wrap items-center gap-x-2 gap-y-1 sm:gap-x-3 text-muted-foreground">
         {!done && <PriorityMark priority={task.priority} />}
-        {task.due && !done && <span className={cn(late && "text-destructive")}>{dueLabel(task.due, today)}</span>}
+        {doing && <span className="text-foreground">In progress</span>}
+        {showDue && task.due && !done && <span className={cn(late && "text-destructive")}>{dueLabel(task.due, today)}</span>}
         {task.project && <span className="wrap-anywhere">#{task.project}</span>}
       </span>
     </>
@@ -69,7 +73,7 @@ export function TaskRow({ task, today, glitch, fresh = false, onGrab, onStatus, 
       onPointerDown={onGrab && ((event) => onGrab(task, event))}
       style={{ viewTransitionName: `nightwire-${task.id}` }}
     >
-      <Tip label={done ? "Not done after all" : "Mark as done"}>
+      <Tip label={done ? "Mark as not done" : "Mark as done"}>
         <button
           id={checkId}
           type="button"
@@ -101,7 +105,7 @@ export function TaskRow({ task, today, glitch, fresh = false, onGrab, onStatus, 
       )}
       {action}
       {!done && (
-        <Tip label={doing ? "Pause: back to To do" : "Start: move to In progress"}>
+        <Tip label={doing ? "Pause: no longer in progress" : "Start: mark as in progress"}>
           <Button
             id={startId}
             variant="ghost"

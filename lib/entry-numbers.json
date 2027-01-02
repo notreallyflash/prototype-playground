@@ -1,11 +1,12 @@
 {
-  "next": 6,
+  "next": 7,
   "entries": {
     "motion-tuner": 1,
     "stockroom": 2,
     "nightwire": 3,
     "nightwire-tuner": 4,
-    "meeting-room": 5
+    "meeting-room": 5,
+    "prism": 6
   },
   "retired": {}
 }

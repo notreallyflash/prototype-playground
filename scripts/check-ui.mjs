@@ -3,6 +3,15 @@
 //
 //   npm run check:ui                 build, then check
 //   npm run check:ui -- --no-build   reuse the existing .next build
+//   npm run check:ui -- --only review,stockroom   only these groups: a PARTIAL run, labelled so
+//   npm run check:ui -- --skip-reliability        everything but Stockroom's reliability groups: PARTIAL
+//   npm run check:ui -- --only reliability:signOutChecks   one part of that group
+//
+// With no selection it is the whole suite, the only run that counts as
+// release evidence. Groups run one after another on one server and one
+// browser; each is timed, and the end lists them (scripts/lib/check-groups.mjs).
+// A group that throws is reported and the next one runs, unless the server or
+// browser has stopped answering: then the run stops, and says so.
 //   npm run check:ui -- --port 3110
 //
 // Platform checks run for every prototype; Field Notes identity checks
@@ -16,8 +25,10 @@
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { chromium } from "playwright";
-import { ROOT, discover, failOnDiscoveryErrors, parseArgs } from "./lib/prototypes.mjs";
+import { RELIABILITY, USAGE, parseCheckArgs, planRun, runGroups, summarize } from "./lib/check-groups.mjs";
+import { ROOT, discover, failOnDiscoveryErrors } from "./lib/prototypes.mjs";
 import { galleryChecks } from "./lib/gallery-checks.mjs";
+import { themeChecks } from "./lib/theme-checks.mjs";
 import { galleryLinkChecks } from "./lib/gallery-link-checks.mjs";
 import { identityChecks } from "./lib/identity-checks.mjs";
 import { lanChecks } from "./lib/lan-checks.mjs";
@@ -26,8 +37,13 @@ import { motionTunerWorkbenchChecks } from "./lib/motion-tuner-checks.mjs";
 import { nightwireChecks } from "./lib/nightwire-checks.mjs";
 import { nightwireDailyChecks } from "./lib/nightwire-daily-checks.mjs";
 import { nightwireTunerChecks } from "./lib/nightwire-tuner-checks.mjs";
+import { prismChecks } from "./lib/prism-checks.mjs";
+import { recordChecks } from "./lib/record-checks.mjs";
+import { reviewChecks } from "./lib/review-checks.mjs";
+import { signInDesignChecks } from "./lib/sign-in-checks.mjs";
 import { startGatedServer } from "./lib/server.mjs";
-import { stockroomChecks } from "./lib/stockroom-checks.mjs";
+import { resetStockroom, stockroomChecks, stockroomReliability } from "./lib/stockroom-checks.mjs";
+import { RELIABILITY_GROUPS } from "./lib/stockroom-reliability-checks.mjs";
 import { typeThroughTransitions } from "./lib/view-transition-checks.mjs";
 
 const MOBILE = { width: 375, height: 740 };
@@ -83,11 +99,19 @@ function clickTagAndWatchTransition(page) {
   });
 }
 
-/** Visible width of the button and of its widest text span (sr-only ≈ 1px). */
+/** Visible width of the button and of its widest text: a span's (sr-only ≈ 1px), or a word written straight into the button. */
 function labelWidths(locator) {
   return locator.evaluate((el) => ({
     button: Math.round(el.getBoundingClientRect().width),
-    text: Math.max(0, ...[...el.querySelectorAll("span")].map((s) => s.getBoundingClientRect().width)),
+    text: Math.max(
+      0,
+      ...[...el.querySelectorAll("span")].map((s) => s.getBoundingClientRect().width),
+      ...[...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.data.trim()).map((n) => {
+        const words = document.createRange();
+        words.selectNodeContents(n);
+        return words.getBoundingClientRect().width;
+      }),
+    ),
   }));
 }
 
@@ -95,7 +119,9 @@ function labelWidths(locator) {
  * Does the button's text label actually show up on screen? Screenshots the
  * button, hides its text with `visibility: hidden` (layout unchanged), then
  * screenshots it again. Identical pixels mean no visible text. This catches
- * clipping or sizing bugs that DOM text or width checks miss.
+ * clipping or sizing bugs that DOM text or width checks miss. A word written
+ * straight into the button is held in a span meanwhile, so that it alone is
+ * hidden, and not the icon.
  */
 async function labelIsRendered(page, locator) {
   await page.mouse.move(0, 0); // no hover styles
@@ -104,13 +130,20 @@ async function labelIsRendered(page, locator) {
   const button = await locator.elementHandle();
   await button.evaluate((el) => el.blur());
   const before = await button.screenshot();
-  await button.evaluate((el) =>
-    el.querySelectorAll("span").forEach((s) => s.style.setProperty("visibility", "hidden")),
-  );
+  await button.evaluate((el) => {
+    for (const n of [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.data.trim())) {
+      const holder = document.createElement("span");
+      holder.dataset.holder = "";
+      n.replaceWith(holder);
+      holder.append(n);
+    }
+    el.querySelectorAll("span").forEach((s) => s.style.setProperty("visibility", "hidden"));
+  });
   const after = await button.screenshot();
-  await button.evaluate((el) =>
-    el.querySelectorAll("span").forEach((s) => s.style.removeProperty("visibility")),
-  );
+  await button.evaluate((el) => {
+    el.querySelectorAll("span").forEach((s) => s.style.removeProperty("visibility"));
+    el.querySelectorAll("[data-holder]").forEach((h) => h.replaceWith(...h.childNodes));
+  });
   await button.dispose();
   return !before.equals(after);
 }
@@ -156,8 +189,8 @@ async function signInChecks(browser, url) {
       check(`${label}: sign-in has no horizontal overflow`, await noOverflow(page));
       const small = await smallTargets(page);
       check(`${label}: sign-in tap targets ≥ 44px`, small.length === 0, JSON.stringify(small));
-      check(`${label}: sign-in password field is labelled`, (await page.getByLabel("Password").count()) === 1);
-      await page.getByLabel("Password").fill("not-the-password");
+      check(`${label}: sign-in password field is labelled`, (await page.getByLabel("Password", { exact: true }).count()) === 1);
+      await page.getByLabel("Password", { exact: true }).fill("not-the-password");
       await page.getByRole("button", { name: "Sign in" }).click();
       await page.waitForURL(/error=invalid/);
       // By id: Next's route announcer also has role="alert".
@@ -212,6 +245,20 @@ async function platformChecks(browser, url, prototypes) {
           list.map((el) => ({ fits: el.scrollWidth <= el.clientWidth, reachable: el.tabIndex === 0 && Boolean(el.getAttribute("aria-label")), lines: el.textContent.split("\n").length, height: el.clientHeight })),
         );
         check(`${label}: ${path} diagrams keep their lines and can be scrolled from the keyboard`, boxes.length > 0 && boxes.every((b) => b.reachable && b.height >= b.lines * 16), JSON.stringify(boxes));
+        // Lines join only if every symbol is as wide as the letters and as tall as the row, whatever fonts the device has.
+        const cells = await page.locator("article pre code").evaluateAll((list) =>
+          list.flatMap((code) => {
+            const ruler = code.appendChild(Object.assign(document.createElement("span"), { textContent: "a".repeat(100) }));
+            const letter = ruler.getBoundingClientRect().width / 100;
+            ruler.remove();
+            const row = parseFloat(getComputedStyle(code).lineHeight);
+            return [...code.querySelectorAll("[data-cell]")].map((el) => {
+              const box = el.getBoundingClientRect();
+              return Math.abs(box.width - letter * el.textContent.length) < 0.1 && Math.abs(box.height - row) < 0.1;
+            });
+          }),
+        );
+        check(`${label}: ${path} diagram symbols fill their place, so lines join`, cells.length > 0 && cells.every(Boolean), `${cells.filter((fits) => !fits).length} of ${cells.length} don't`);
         await page.getByRole("link", { name: `Back to ${metadata.title}` }).click();
         await page.waitForURL(`${url}/prototypes/${slug}`);
         check(`${label}: ${path} links back to the prototype`, true);
@@ -229,49 +276,7 @@ async function platformChecks(browser, url, prototypes) {
     }
   });
 
-  // Theme selector: Light / Dark / System
-  await withPage(browser, { viewport: DESKTOP, colorScheme: "light" }, async (page) => {
-    await page.goto(url, { waitUntil: "networkidle" });
-    const theme = page.getByRole("group", { name: "Theme" });
-    const pressedName = async () => {
-      const pressed = theme.getByRole("button", { pressed: true });
-      return (await pressed.count()) === 1 ? pressed.getAttribute("aria-label") : null;
-    };
-    // Semantics come from the accessibility tree, not from attributes alone.
-    const semantics = await theme.evaluate((group) => {
-      const children = [...group.children];
-      return {
-        role: group.getAttribute("role"),
-        radios: group.querySelectorAll('[role="radio"], [role="radiogroup"], input[type="radio"]').length,
-        nativeButtons: children.every((c) => c.tagName === "BUTTON" && !c.hasAttribute("role")),
-        pressedAttrs: children.map((c) => c.getAttribute("aria-pressed")),
-        checkedAttrs: children.filter((c) => c.hasAttribute("aria-checked")).length,
-      };
-    });
-    check(
-      "theme: a group of native buttons with aria-pressed, no radio roles",
-      semantics.role === "group" &&
-        semantics.radios === 0 &&
-        semantics.checkedAttrs === 0 &&
-        semantics.nativeButtons &&
-        semantics.pressedAttrs.every((v) => v === "true" || v === "false"),
-      JSON.stringify(semantics),
-    );
-    check("theme: no radio roles anywhere on the page", (await page.getByRole("radio").count()) === 0);
-    check("theme: selector offers Light, Dark, System", (await theme.getByRole("button").count()) === 3);
-    check("theme: exactly one button pressed, Dark by default", (await pressedName()) === "Dark");
-    await theme.getByRole("button", { name: "Light" }).click();
-    check("theme: Light applies", !(await isDark(page)));
-    check("theme: pressing Light moves the pressed state", (await pressedName()) === "Light");
-    await theme.getByRole("button", { name: "System" }).click();
-    check("theme: System follows a light OS setting", !(await isDark(page)));
-    await page.emulateMedia({ colorScheme: "dark" });
-    await page.waitForTimeout(100);
-    check("theme: System follows a dark OS setting", await isDark(page));
-    await page.reload({ waitUntil: "networkidle" });
-    check("theme: System choice persists, and only System is pressed", (await pressedName()) === "System");
-  });
-
+  await themeChecks(browser, url, { check, withPage });
   await galleryChecks(browser, url, { check, withPage, prototypes });
 
   // Gallery filtering
@@ -281,7 +286,7 @@ async function platformChecks(browser, url, prototypes) {
     await search.pressSequentially("zzzq", { delay: 10 });
     check("gallery: fast typing keeps every character", (await search.inputValue()) === "zzzq");
     await page.waitForTimeout(400);
-    check("gallery: no-match message", await page.getByText("No matches.").isVisible());
+    check("gallery: no-match message", await page.getByText("No prototypes match your search.").isVisible());
     await search.fill("");
     await page.waitForTimeout(400);
     errors.length = 0;
@@ -323,7 +328,8 @@ async function motionTunerChecks(browser, url) {
       await page.goto(path, { waitUntil: "networkidle" });
       const replay = page.getByRole("button", { name: "Replay" });
       check(`motion-tuner ${label}: Replay has the accessible name "Replay"`, (await replay.count()) === 1);
-      await checkIconOnly(page, replay, `motion-tuner ${label}: Replay`, label === "mobile");
+      // Its phone buttons keep their words, under the icons.
+      await checkIconOnly(page, replay, `motion-tuner ${label}: Replay`, false);
 
       await replay.click();
       const t1 = await objectTransform(page);
@@ -333,13 +339,13 @@ async function motionTunerChecks(browser, url) {
       if (label === "mobile") {
         const toggle = page.getByRole("button", { name: "Controls" });
         check('motion-tuner mobile: Controls has the accessible name "Controls"', (await toggle.count()) === 1);
-        await checkIconOnly(page, toggle, "motion-tuner mobile: Controls", true);
+        await checkIconOnly(page, toggle, "motion-tuner mobile: Controls", false);
         await toggle.click();
         await page.waitForTimeout(400);
         check("motion-tuner mobile: drawer opens (in flow)", (await toggle.getAttribute("aria-expanded")) === "true");
         const layout = await page.evaluate(() => {
           const o = document.querySelector(".bg-primary.size-12").getBoundingClientRect();
-          const bar = document.querySelector("[aria-expanded]").getBoundingClientRect();
+          const bar = document.querySelector("main button[aria-expanded]").getBoundingClientRect();
           return { below: o.bottom <= bar.top, fits: document.documentElement.scrollHeight <= innerHeight };
         });
         check("motion-tuner mobile: object stays visible with drawer open", layout.below && layout.fits);
@@ -410,52 +416,96 @@ async function motionTunerChecks(browser, url) {
   });
 }
 
-async function main() {
-  const args = parseArgs(process.argv.slice(2), { flags: ["no-build"], options: ["port"] });
-  if (args.positional.length > 0) throw new Error(`Unexpected argument ${args.positional[0]}`);
-  const port = Number(args.options.port?.at(-1) ?? "3110");
-  if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new Error("--port must be a whole number from 1 to 65535");
-  }
+/** Each group of GROUPS (scripts/lib/check-groups.mjs), by name. The reliability group runs one part at a time. */
+function runners(browser, url, { prototypes, slugs, port, password }) {
+  const tools = { check, withPage };
+  return {
+    platform: () => platformChecks(browser, url, prototypes),
+    "sign-in": async () => {
+      await signInChecks(browser, url);
+      await signInDesignChecks(browser, url, { ...tools, slugs, password, titles: prototypes.map((p) => p.metadata.title) });
+    },
+    identity: () => identityChecks(browser, url, { ...tools, slugs }),
+    "gallery-links": () => galleryLinkChecks(browser, url, { ...tools, slugs }),
+    review: () => reviewChecks(browser, url, { ...tools, slugs }),
+    records: () => recordChecks(browser, url, { ...tools, slugs }),
+    "motion-tuner": () => motionTunerChecks(browser, url),
+    "motion-tuner-workbench": () => motionTunerWorkbenchChecks(browser, url, tools),
+    nightwire: () => nightwireChecks(browser, url, tools),
+    "nightwire-tuner": () => nightwireTunerChecks(browser, url, tools),
+    atrium: () => meetingRoomChecks(browser, url, tools),
+    prism: () => prismChecks(browser, url, tools),
+    "nightwire-daily": () => nightwireDailyChecks(browser, url, tools),
+    stockroom: () => stockroomChecks(browser, url, { ...tools, session }, { reliability: false }),
+    [RELIABILITY]: ({ part }) => stockroomReliability(browser, url, { ...tools, session }, [RELIABILITY_GROUPS[part]]),
+    // Stockroom again on a plain-HTTP LAN address, with its own server and browser.
+    lan: () => lanChecks({ root: ROOT, port: port < 65535 ? port + 1 : port - 1, check }),
+  };
+}
 
+async function main() {
+  const reliabilityNames = Object.keys(RELIABILITY_GROUPS);
+  let args;
+  try {
+    args = parseCheckArgs(process.argv.slice(2), reliabilityNames);
+  } catch (error) {
+    console.error(`${error.message}\n${USAGE}`);
+    process.exit(1);
+  }
   const { prototypes, errors } = discover();
   failOnDiscoveryErrors(errors);
   const slugs = prototypes.map((p) => p.slug);
+  const plan = planRun(args, slugs, reliabilityNames);
+  if (plan.partial && process.env.CI) {
+    console.error("A partial browser run is refused in CI: CI runs the whole suite. Remove --only and --skip-reliability.");
+    process.exit(1);
+  }
+  if (plan.partial) console.log(`PARTIAL RUN: ${plan.run.length} of ${plan.run.length + plan.skipped.length} groups. Not release evidence.\nSkipping: ${plan.skipped.map((s) => s.name).join(", ")}\n`);
 
-  if (!args.flags.has("no-build")) {
+  if (!args.noBuild) {
     const build = spawnSync(process.execPath, [nextBin, "build"], { cwd: ROOT, stdio: "inherit" });
     if (build.status !== 0) throw new Error("next build failed");
   }
 
-  const { server, url, cookie } = await startGatedServer({ root: ROOT, port });
+  const started = performance.now();
+  const { server, url, cookie, password } = await startGatedServer({ root: ROOT, port: args.port });
   session = cookie;
   const browser = await chromium.launch();
   const version = browser.version();
+  const run = runners(browser, url, { prototypes, slugs, port: args.port, password });
+  let counted = 0;
+  const tools = {
+    begin: (entry) => {
+      counted = results.length;
+      console.log(`\n▸ ${entry.name}`);
+    },
+    tally: () => ({ checks: results.length - counted, failed: results.slice(counted).filter((r) => !r.ok).length }),
+    execute: (entry) => run[entry.group](entry),
+    // After a group threw: Stockroom's data is shared by every later group, so it goes back to the start.
+    cleanup: (entry) => (slugs.includes("stockroom") && entry.group !== "lan" ? resetStockroom(url, session).then((r) => { if (r.status !== 200) throw new Error("reset refused"); }) : undefined),
+    // The server answers and the browser is still there. Nothing else is assumed about them.
+    healthy: async () => browser.isConnected() && server.exitCode === null && (await fetch(`${url}/login`, { redirect: "manual", signal: AbortSignal.timeout(10_000) })).status === 200,
+  };
+  // The LAN group starts its own server and browser, so it runs after these are closed, as it always has.
+  const shared = plan.run.filter((entry) => entry.group !== "lan");
+  const own = plan.run.filter((entry) => entry.group === "lan");
+  let outcome;
   try {
-    await platformChecks(browser, url, prototypes);
-    await signInChecks(browser, url);
-    await identityChecks(browser, url, { check, withPage, slugs });
-    await galleryLinkChecks(browser, url, { check, withPage, slugs });
-    if (slugs.includes("motion-tuner")) await motionTunerChecks(browser, url);
-    if (slugs.includes("motion-tuner")) await motionTunerWorkbenchChecks(browser, url, { check, withPage });
-    if (slugs.includes("nightwire") && slugs.includes("nightwire-tuner")) await nightwireChecks(browser, url, { check, withPage });
-    if (slugs.includes("nightwire-tuner")) await nightwireTunerChecks(browser, url, { check, withPage });
-    if (slugs.includes("meeting-room")) await meetingRoomChecks(browser, url, { check, withPage });
-    if (slugs.includes("nightwire")) await nightwireDailyChecks(browser, url, { check, withPage });
-    if (slugs.includes("stockroom")) await stockroomChecks(browser, url, { check, withPage, session });
+    outcome = await runGroups(shared, tools);
   } finally {
-    await browser.close();
+    await browser.close().catch(() => {});
     server.kill();
   }
-  // Stockroom again on a plain-HTTP LAN address, with its own server and browser.
-  if (slugs.includes("stockroom")) await lanChecks({ root: ROOT, port: port < 65535 ? port + 1 : port - 1, check });
+  if (own.length > 0) {
+    const lan = await runGroups(own, { ...tools, cleanup: undefined, healthy: async () => true });
+    outcome = { results: [...outcome.results, ...lan.results], stopped: outcome.stopped };
+  }
 
-  const failed = results.filter((r) => !r.ok).length;
-  console.log(
-    `\ncheck:ui ${failed === 0 ? "passed" : "FAILED"}: ${results.length - failed}/${results.length} checks, ` +
-      `Chromium ${version}, ${new Date().toISOString()}`,
-  );
-  if (failed > 0) process.exit(1);
+  const summary = summarize({ ...outcome, plan, version, at: new Date().toISOString(), totalMs: performance.now() - started });
+  const failures = results.filter((r) => !r.ok);
+  if (failures.length > 0) console.log(`\nFailed checks:\n${failures.map((r) => `  ${r.name}`).join("\n")}`);
+  console.log(summary.lines.join("\n"));
+  if (!summary.ok) process.exit(1);
 }
 
 main().catch((error) => {

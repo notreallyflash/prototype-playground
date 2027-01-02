@@ -12,8 +12,11 @@ export type FormProblem =
   | { kind: "clash"; message: string; fields: (keyof ProductValues)[] }
   /** Someone else renamed the category meanwhile; the same. */
   | { kind: "renamed"; message: string; name: string; version: number }
-  /** An earlier request was recorded. `again` is its entry, when the form held nothing else. */
-  | { kind: "already"; message: string; again: RecordForm | null };
+  /**
+   * An earlier request was recorded. `again` is its entry, when the form held nothing else.
+   * `left`: the answer came after Sign out was pressed, so nothing else may have been read; the page says it too.
+   */
+  | { kind: "already"; message: string; again: RecordForm | null; left?: boolean };
 
 /** An unanswered entry that turned out never to have been recorded: news until the user deals with it. */
 export type Missed<I> = Pick<Operation<I>, "id" | "label" | "input" | "dataSetId">;

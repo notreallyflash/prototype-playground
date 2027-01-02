@@ -1,35 +1,27 @@
-// Unit tests for GBP and en-GB formatting. npm run test:units
+// Unit tests for money, dates and quantities as text. npm run test:units
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { formatDay, formatDayTime, formatMoney, formatQuantity, parsePounds, penceToInput } from "./format.mjs";
+import { formatDay, formatDayTime, formatMoney, formatQuantity, moneyInput, parseMoney } from "./format.mjs";
 
-describe("money is GBP, in pence", () => {
-  test("formats pence as pounds", () => {
-    assert.equal(formatMoney(235), "£2.35");
-    assert.equal(formatMoney(0), "£0.00");
-    assert.equal(formatMoney(5), "£0.05");
-    assert.equal(formatMoney(1_248_000, { whole: true }), "£12,480");
-    assert.equal(formatMoney(1_248_049, { whole: true }), "£12,480");
-    assert.equal(formatMoney(10_000_000), "£100,000.00");
-    assert.equal(formatMoney(987_654_321_00, { whole: true }), "£987,654,321");
-  });
-
-  test("reads pounds and pence as typed, and refuses anything else", () => {
-    for (const [text, pence] of [["2.35", 235], ["2.3", 230], ["2", 200], ["£2.35", 235], [" 0.05 ", 5], ["1,200", 120_000], ["£1,200.50", 120_050], ["0", 0]]) {
-      assert.equal(parsePounds(text), pence, text);
-    }
-    for (const text of ["2.355", "-2", "", "two", "2.", ".5", "1,20", "$2", "2e3", "€2", "1.2.3"]) {
-      assert.equal(parsePounds(text), null, text);
-    }
-    assert.equal(penceToInput(235), "2.35");
-    assert.equal(penceToInput(200), "2.00");
-  });
+// How amounts are read and written is lib/region.test.mjs's; this is Stockroom's use of it.
+test("money is dinars, in whole fils", () => {
+  assert.equal(formatMoney(1_547_490), "KWD\u00a01,547.490");
+  assert.equal(formatMoney(150, { code: false }), "0.150");
+  assert.equal(moneyInput(2750), "2.750");
+  assert.deepEqual(["2.75", "1,200", "0,500", "£2.35"].map(parseMoney), [2750, 1_200_000, null, null]);
 });
 
 describe("dates and quantities", () => {
-  test("en-GB, in UTC", () => {
-    assert.equal(formatDay("2026-12-21T23:30:00.000Z"), "21 Dec");
-    assert.equal(formatDayTime("2026-12-21T14:05:00.000Z"), "21 Dec, 14:05");
+  test("day first, in Kuwait", () => {
+    assert.equal(formatDay("2026-12-21T14:05:00.000Z"), "21 Dec");
+    assert.equal(formatDayTime("2026-12-21T14:05:00.000Z"), "21 Dec, 17:05");
+  });
+
+  test("the date changes at midnight in Kuwait, not in UTC", () => {
+    assert.equal(formatDayTime("2026-12-21T20:59:00.000Z"), "21 Dec, 23:59");
+    assert.equal(formatDayTime("2026-12-21T21:00:00.000Z"), "22 Dec, 00:00");
+    assert.equal(formatDay("2026-12-21T21:00:00.000Z"), "22 Dec");
+    assert.equal(formatDayTime("2026-12-31T21:00:00.000Z"), "1 Jan, 00:00");
   });
 
   test("quantities read with their unit", () => {

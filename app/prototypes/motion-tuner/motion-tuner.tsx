@@ -1,46 +1,43 @@
 "use client";
 
 import { ControlPanelLayout } from "@/components/control-panel/control-panel";
-import { usePersistentState } from "@/components/control-panel/use-persistent-state";
-import { COMPARE_KEY, DEFAULT_SETTINGS, SETTINGS_KEY } from "./data.mjs";
-import { randomSettings, sanitizeCurve, sanitizeSettings } from "./easing.mjs";
+import { BROWSER_DEFAULT, randomSettings } from "./easing.mjs";
 import { MotionStage } from "./motion-stage";
 import { TunerPanel } from "./tuner-panel";
-import type { Bezier } from "./types";
+import { useTuner } from "./use-tuner";
 
 /**
  * Owns the only copy of the values. The graph, the fields, the preview and
  * the CSS are all drawn from `settings`, so they can't disagree.
  */
 export function MotionTuner() {
-  const [settings, setSettings, resetSettings] = usePersistentState(SETTINGS_KEY, DEFAULT_SETTINGS, sanitizeSettings);
-  const [compared, setCompared, clearCompared] = usePersistentState<Bezier | null>(COMPARE_KEY, null, sanitizeCurve);
-
-  const swap = () => {
-    if (!compared) return;
-    setCompared(settings.curve);
-    setSettings({ ...settings, curve: compared });
-  };
+  const tuner = useTuner();
+  const { settings, compared } = tuner;
 
   return (
     <ControlPanelLayout
       stage={
-        <MotionStage settings={settings} compared={compared} onCurveChange={(curve) => setSettings({ ...settings, curve })} />
+        <>
+          <MotionStage
+            settings={settings}
+            compared={compared}
+            name={tuner.name}
+            comparedName={tuner.comparedName}
+            onCurveChange={(curve) => tuner.shape({ ...settings, curve })}
+            onPick={tuner.pick}
+            onCompareDefault={() => tuner.compare(compared ? null : BROWSER_DEFAULT)}
+          />
+          <p role="status" className="sr-only">
+            {tuner.undone}
+          </p>
+        </>
       }
-      controls={
-        <TunerPanel
-          settings={settings}
-          compared={compared}
-          onChange={setSettings}
-          onCompare={(curve) => (curve ? setCompared(curve) : clearCompared())}
-          onSwap={swap}
-        />
-      }
-      onReset={() => {
-        resetSettings();
-        clearCompared();
-      }}
-      onRandomize={() => setSettings(randomSettings())}
+      controls={<TunerPanel tuner={tuner} />}
+      onUndo={tuner.undo}
+      canUndo={tuner.canUndo}
+      onReset={tuner.reset}
+      onRandomize={() => tuner.randomize(randomSettings())}
+      barLabels
       // Exception to the default bottom sheet: you must see the object move
       // while tuning, so the controls sit in flow below the stage.
       mobile="drawer"

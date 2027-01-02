@@ -6,7 +6,7 @@ import { ROOMS, VISITOR } from "./data.mjs";
 import { Icon } from "./icons";
 import { peopleLabel } from "./rooms";
 import { StatusBadge } from "./status-badge";
-import { addDays, describeBooking, formatDay, formatDayShort, formatDuration, formatEndTime, formatTime, minutesBetween, officeDay } from "./time.mjs";
+import { addDays, describeBooking, formatDay, formatDayShort, formatDuration, formatEndTime, formatMonth, formatTime, minutesBetween, officeDay } from "./time.mjs";
 import type { Booking } from "./types";
 import type { BookingStore } from "./use-bookings";
 
@@ -17,8 +17,6 @@ const SCOPES: { scope: Scope; label: string }[] = [
   // Cancelled bookings are listed here even when their date is still ahead.
   { scope: "past", label: "Past & cancelled" },
 ];
-
-const MONTH = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", month: "short" });
 
 function groupByDay(bookings: Booking[]): { day: string; bookings: Booking[] }[] {
   const groups: { day: string; bookings: Booking[] }[] = [];
@@ -77,7 +75,7 @@ function DayGroup({ day, today, children }: { day: string; today: string; childr
     <section aria-labelledby={headingId}>
       <div className="mb-3 flex items-center gap-3">
         <span aria-hidden="true" className="flex w-10 shrink-0 flex-col overflow-hidden rounded-md border border-border bg-card text-center">
-          <span className="bg-primary text-[0.625rem] leading-4 font-semibold tracking-wide text-primary-foreground uppercase">{MONTH.format(new Date(`${day}T00:00:00Z`))}</span>
+          <span className="bg-primary text-[0.625rem] leading-4 font-semibold tracking-wide text-primary-foreground uppercase">{formatMonth(day)}</span>
           <span className="leading-6 font-semibold">{Number(day.slice(8))}</span>
         </span>
         <h3 id={headingId} className="flex flex-wrap items-center gap-x-2 font-semibold">

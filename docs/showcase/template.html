@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trail: a private prototype lab</title>
+<meta name="description" content="Trail is a private workspace where ideas become prototypes, prototypes are tested and findings become decisions. This page shows what is in it, and how far each thing has really got.">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: oklch(0.975 0.008 85);
+  --fg: oklch(0.2 0.012 70);
+  --card: oklch(0.995 0.004 85);
+  --muted: oklch(0.47 0.015 70);
+  --line: oklch(0.88 0.012 80);
+  --quiet: oklch(0.94 0.01 85);
+  --signal: oklch(0.52 0.15 42);
+}
+/*COVERS_LIGHT*/
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: oklch(0.165 0.006 70);
+    --fg: oklch(0.95 0.012 85);
+    --card: oklch(0.2 0.007 70);
+    --muted: oklch(0.72 0.012 80);
+    --line: oklch(0.31 0.009 70);
+    --quiet: oklch(0.25 0.008 70);
+    --signal: oklch(0.76 0.155 55);
+  }
+  /*COVERS_DARK*/
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 1rem/1.6 "Instrument Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+a { color: inherit; text-underline-offset: 0.2em; }
+.wrap { max-width: 69rem; margin: 0 auto; padding: 0 1.25rem; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+h1, h2, h3 { font-family: "Bricolage Grotesque", "Instrument Sans", ui-sans-serif, system-ui, sans-serif; letter-spacing: -0.02em; line-height: 1.1; margin: 0; text-wrap: balance; }
+p { margin: 0; text-wrap: pretty; }
+.note, .stage, .tags, dt, .back { font: 0.75rem/1rem ui-monospace, "JetBrains Mono", "Cascadia Mono", Menlo, monospace; font-variant-numeric: tabular-nums; color: var(--muted); }
+
+header.top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.25rem 0; }
+.mark { display: inline-flex; align-items: center; gap: 0.5rem; font: 650 1.25rem/1 "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif; letter-spacing: -0.03em; }
+.mark svg { width: 1.9rem; height: 0.7rem; color: var(--signal); }
+.back { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 0.25rem; }
+
+.hero { padding: 3rem 0 3.5rem; display: grid; gap: 1.25rem; max-width: 52rem; }
+.hero p { max-width: 44rem; }
+.hero h1 { font-size: clamp(2rem, 5.2vw, 3.25rem); font-weight: 650; }
+.hero h1 span { display: block; }
+.hero p { font-size: 1.125rem; color: var(--muted); }
+.facts { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; padding: 0; margin: 0.5rem 0 0; list-style: none; }
+.facts li { display: grid; }
+.facts b { font: 650 1.75rem/1.1 "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif; }
+
+section { padding: 2.5rem 0; border-top: 1px solid var(--line); }
+section > .head { display: grid; gap: 0.5rem; max-width: 44rem; margin-bottom: 1.75rem; }
+section h2 { font-size: 1.75rem; font-weight: 650; }
+section > .head p { color: var(--muted); }
+
+.grid { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); }
+.card { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 1rem; overflow: hidden; }
+.plate { aspect-ratio: 16 / 10; border-bottom: 1px solid var(--line); }
+.cover { display: block; width: 100%; height: 100%; }
+.body { display: grid; gap: 0.625rem; padding: 1.25rem; align-content: start; }
+.body h3 { font-size: 1.5rem; font-weight: 650; }
+.body > p { color: var(--muted); font-size: 0.95rem; }
+.stage { display: flex; align-items: center; gap: 0.5rem; color: var(--fg); }
+.steps { display: inline-flex; gap: 3px; }
+.steps i { width: 0.75rem; height: 0.375rem; border-radius: 2px; background: var(--line); }
+.steps i.on { background: var(--fg); }
+.tags { display: flex; flex-wrap: wrap; gap: 0.375rem; padding: 0; margin: 0.25rem 0 0; list-style: none; }
+.tags li { border: 1px solid var(--line); border-radius: 999px; padding: 0.125rem 0.5rem; }
+dl { display: grid; gap: 0.25rem; margin: 0.25rem 0 0; }
+dd { margin: 0 0 0.5rem; font-size: 0.9rem; }
+dd ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.25rem; }
+.mine { color: var(--fg); border-left: 2px solid var(--signal); padding-left: 0.75rem; }
+.mine .note { display: block; }
+.body p > a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+details { margin-top: 0.25rem; }
+summary { cursor: pointer; min-height: 2.75rem; display: inline-flex; align-items: center; font-size: 0.9rem; text-decoration: underline; text-underline-offset: 0.2em; }
+details img.tall { width: auto; max-width: 100%; max-height: 28rem; }
+details .note { margin-top: 0.5rem; }
+details img { display: block; width: 100%; height: auto; margin-top: 0.5rem; border: 1px solid var(--line); border-radius: 0.5rem; }
+
+.legend { display: grid; gap: 0.75rem; padding: 0; margin: 0; list-style: none; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.legend li { background: var(--quiet); border-radius: 0.75rem; padding: 0.875rem 1rem; font-size: 0.9rem; color: var(--muted); }
+.legend b { display: block; color: var(--fg); }
+.how { display: grid; gap: 1.25rem 2.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); padding: 0; margin: 0; list-style: none; }
+.how li { display: grid; gap: 0.25rem; align-content: start; }
+.how b { font-size: 1.05rem; }
+.how span { color: var(--muted); font-size: 0.95rem; }
+footer { padding: 2rem 0 3rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.9rem; display: grid; gap: 0.5rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <span class="mark">
+      <svg viewBox="0 0 38 14" aria-hidden="true" focusable="false"><circle cx="3" cy="7" r="2.2" fill="currentColor" opacity=".45"/><circle cx="12" cy="7" r="2.2" fill="currentColor" opacity=".7"/><circle cx="21" cy="7" r="2.2" fill="currentColor"/><rect x="28" y="1.5" width="8" height="11" rx="1.5" fill="currentColor"/></svg>
+      Trail
+    </span>
+    <a class="back" href="../">Back to the portfolio</a>
+  </header>
+
+  <main>
+    <div class="hero">
+      <h1><span>Ideas become prototypes.</span> <span>Prototypes are tested.</span> <span>Findings become decisions.</span></h1>
+      <p>Trail is a private workspace for trying an idea properly before it is built for real. The workspace itself needs a password, so this page shows what is in it, and how far each thing has really got.</p>
+      <ul class="facts">
+        <li><b>__COUNT__</b><span class="note">prototypes that run</span></li>
+        <li><b>5</b><span class="note">other projects, described</span></li>
+        <li><b>0</b><span class="note">deployed: nothing here is live</span></li>
+      </ul>
+    </div>
+
+<!--OWNER-->
+
+    <section aria-labelledby="stages">
+      <div class="head">
+        <h2 id="stages">How to read a stage</h2>
+        <p>Every project on this page carries one of five stages. None is rounded up.</p>
+      </div>
+      <ul class="legend">
+        <li><b>Research</b>A question is being studied. Nothing is built.</li>
+        <li><b>Concept</b>The idea is designed. There is no application code.</li>
+        <li><b>In development</b>Parts are built. It cannot be used end to end yet.</li>
+        <li><b>Working prototype</b>It runs and can be used where it was built. It is not a finished product.</li>
+        <li><b>Deployed</b>Hosted and in use. Nothing here has reached this.</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="runs">
+      <div class="head">
+        <h2 id="runs">Prototypes that run in Trail</h2>
+        <p>Each one is built in the same codebase under the same written rules: its own folder, its own documentation, a light and a dark theme, and a layout that works on a phone. They run on demo data.</p>
+      </div>
+      <div class="grid">
+<!--PROTOTYPES-->
+      </div>
+    </section>
+
+    <section aria-labelledby="others">
+      <div class="head">
+        <h2 id="others">Other projects</h2>
+        <p>Separate from Trail, each at its real stage. What exists and what does not are taken from each project's own documents.</p>
+      </div>
+      <div class="grid">
+<!--PROJECTS-->
+      </div>
+    </section>
+
+    <section aria-labelledby="how">
+      <div class="head">
+        <h2 id="how">How it is built</h2>
+      </div>
+      <ul class="how">
+        <li><b>One Next.js application</b><span>Next.js 16, React 19, TypeScript and Tailwind CSS, with a small design system of its own: warm ink and paper, one signal colour, three typefaces.</span></li>
+        <li><b>Private by default</b><span>Every page and every request is refused without a session, at two layers, and changes are accepted from one address only.</span></li>
+        <li><b>Checked in a real browser</b><span>More than two thousand automated browser checks run on every pull request, with unit, route and access tests. They run in Chromium only.</span></li>
+        <li><b>Reviewed by people, decided in writing</b><span>Each prototype has a guided review and a written record of why it exists and what was decided. A review never approves anything by itself.</span></li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <p>The artwork on each card is an original cover drawn for the project, not a screenshot. Screenshots are labelled as such.</p>
+    <p>Covers, stages and descriptions were exported from Trail. The workspace cannot be opened from this page.</p>
+  </footer>
+</div>
+</body>
+</html>

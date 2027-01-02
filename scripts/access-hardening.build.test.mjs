@@ -184,7 +184,7 @@ describe("access hardening", { concurrency: true }, () => {
           const login = await raw(server.url, "/login", { host });
           assert.equal(login.status, 200, host);
           assert.doesNotMatch(login.text, /action="\/api\/auth\/login"/, "no sign-in form without TRAIL_ORIGIN");
-          assert.match(login.text, /Sign-in isn(&#x27;|')t configured/);
+          assert.match(login.text, /Trail is closed because sign-in isn(&#x27;|')t set up on this server/);
         }
       }, { env: { TRAIL_ORIGIN: "" } });
     });

@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
 import { PARTS, hasCorner } from "@/components/nightwire/look.mjs";
 import { FONT_LABELS } from "./data";
 import { applies, clearLevel, countAt, homeOf, rangeOf, read, shareOverrides, write } from "./design.mjs";
@@ -38,14 +39,14 @@ export function Inspector({ doc, element, target, variant, inspected, scope, onS
           </div>
         )}
         {/* From xl: up the list beside the preview does this. */}
-        <select aria-label="Selected element" value={element?.id ?? ""} onChange={(event) => onSelect(event.target.value || null)} className="h-11 w-full rounded-lg border bg-background px-3 text-sm xl:hidden">
+        <NativeSelect label="Selected element" value={element?.id ?? ""} onChange={(event) => onSelect(event.target.value || null)} className="xl:hidden">
           <option value="">Nothing selected</option>
           {PART_IDS.map((id) => (
             <optgroup key={id} label={PART_NAMES[id].many}>
               {ELEMENTS.filter((other) => other.part === id).map((other) => <option key={other.id} value={other.id}>{other.label}</option>)}
             </optgroup>
           ))}
-        </select>
+        </NativeSelect>
       </div>
       {element && target && part ? (
         <>

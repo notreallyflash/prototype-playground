@@ -5,7 +5,7 @@ import { XIcon } from "lucide-react";
 import { usePersistentState } from "@/components/control-panel/use-persistent-state";
 import { Button } from "@/components/ui/button";
 import { PRESETS } from "./data";
-import { EMPTY_DESIGN, MAX_NAME, MAX_SAVED, cleanName, sameDoc, sanitizeSaved } from "./design.mjs";
+import { MAX_NAME, MAX_SAVED, cleanName, sameDoc, sanitizeSaved, startFrom } from "./design.mjs";
 import { PickButton } from "./pick-button";
 import type { Doc, SavedLook } from "./types";
 import type { Change } from "./use-design";
@@ -26,7 +26,7 @@ export function LookList({ doc, onChange }: { doc: Doc; onChange: Change }) {
       <h2 className="text-sm text-muted-foreground">Looks</h2>
       <div role="group" aria-label="Presets" className="grid grid-cols-2 gap-2">
         {PRESETS.map(({ id, label, look }) => {
-          const preset = { look, design: EMPTY_DESIGN };
+          const preset = startFrom(look);
           return <PickButton key={id} selected={sameDoc(preset, doc)} onClick={() => onChange(preset, label)}>{label}</PickButton>;
         })}
       </div>
@@ -43,7 +43,7 @@ export function LookList({ doc, onChange }: { doc: Doc; onChange: Change }) {
                 </>
               ) : (
                 <>
-                  <PickButton selected={sameDoc(look.doc, doc)} onClick={() => onChange(look.doc, look.name)} className="min-w-0 flex-1 truncate">{look.name}</PickButton>
+                  <PickButton selected={sameDoc(look.doc, doc)} onClick={() => onChange(startFrom(look.doc.look, look.doc.design), look.name)} className="min-w-0 flex-1 truncate">{look.name}</PickButton>
                   <Button variant="ghost" size="icon" className="size-11" aria-label={`Delete ${look.name}`} onClick={() => setDeleting(look.name)}>
                     <XIcon aria-hidden />
                   </Button>

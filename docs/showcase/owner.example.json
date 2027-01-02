@@ -1,0 +1,9 @@
+{
+  "confirmedByOwner": false,
+  "trail": "Your own words about your part in Trail.",
+  "projects": {
+    "stockroom": "One sentence, in your own words, about your part in this one.",
+    "loop": "One sentence, in your own words, about your part in this one."
+  },
+  "links": {}
+}

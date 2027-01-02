@@ -34,13 +34,15 @@ A visual workbench for Nightwire's components. Press an element in the live prev
 - **Colours**: ten of the design system's own, which follow the look and the theme, or a fixed one. Contrast is measured from the page, against the fill, and named when it is under 4.5:1. Fixed colours and overrides can go below it; the tokens alone can't.
 - **Undo**: every change is a step, up to 100, until the page is reloaded; a drag is one. Undo and Redo name the step, also on Ctrl+Z and Ctrl+Shift+Z (or Ctrl+Y). A property, a level or the whole design can each be reset, and those can be undone too.
 - **Original**: shows Nightwire as shipped, without changing anything. Editing turns it off.
+- **Reset a component**: "Reset 1 change" takes a component back to the look you started from: the preset, saved look or random look chosen last, or Nightwire's own. So with Ice chosen its buttons go back to round. The Reset at the bottom puts everything back to Nightwire as shipped.
 - **Looks**: a preset replaces the whole design. Up to 12 designs can be saved under a name in this browser. Saving and deleting them are not undo steps, so deleting asks first.
 - **Randomize**: new tokens and shapes, with overdue kept a warm red and the accent away from it. Component styles, overrides and the typeface stay.
 - **Shapes**: two layers behind the content, a line and a fill, are clipped; the component never is, so its focus outline stays whole. A triangle is only for checkboxes and week blocks, which hold no text.
 - **Week blocks**: a block stands for a kind of task, so it has variants and no override. On a phone they are drawn at half height, as in Nightwire.
 - **Touch**: shared heights can't go under 44px, and a checkbox of any size sits in a 44px button.
+- **Preview tasks**: examples dated from today in Kuwait. They move on with the day if the page is open at midnight, and are never saved.
 - **Light and dark**: check a design in each with Trail's theme selector. The preview follows the window's width, so check a phone's layout on a narrow window.
-- **Responsive**: controls sit in a side panel from `lg:` up. Below that they use the shared layout's `mobile="drawer"`, an **exception** to the default bottom sheet: a sheet would cover the preview you are editing.
+- **Responsive**: controls sit in a side panel from `lg:` up. Below that they use the shared layout's `mobile="drawer"`, an **exception** to the default bottom sheet: a sheet would cover the preview you are editing. On a phone, Controls, Reset and Randomize have their word under the icon, as in Motion Tuner.
 - **Headings**: one visually hidden `<h1>`, "Nightwire Tuner". The large "Nightwire" in the preview is plain text.
 - **Public page**: the Open Nightwire link shows only on the signed-in page.
 
@@ -52,7 +54,7 @@ None.
 
 ## Key Dependencies
 - Shared with Nightwire: `components/nightwire/` (theme, look, fonts, components), used unchanged
-- Shared: `components/control-panel/*`, `components/ui/button`, `components/ui/slider`
+- Shared: `components/control-panel/*`, `components/ui/button`, `components/ui/slider`, `components/ui/native-select`
 
 ## Component Tree
 ```
