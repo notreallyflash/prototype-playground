@@ -223,7 +223,7 @@ footer { padding: 2rem 0 3rem; border-top: 1px solid var(--line); color: var(--m
         <p>Meeting-room booking for teams. This prototype runs on demo data and isn't connected to the live Atrium.</p>
         
         <ul class="tags"><li>React</li><li>TypeScript</li></ul>
-        <dl><dt>Built</dt><dd><ul><li>Every room's day side by side, and one room's week.</li><li>Booking a free half hour, a confirmation, and finding or cancelling a booking.</li><li>A phone layout that lists free times as buttons.</li></ul></dd><dt>Its limits</dt><dd>A copy of an existing booking app's screens on invented data, in one browser. It is not connected to that app, and no real room is booked.</dd></dl>
+        <dl><dt>Built</dt><dd><ul><li>Every room's day side by side, and one room's week.</li><li>Booking a free half hour, a confirmation, and finding or cancelling a booking.</li><li>A phone layout that lists free times as buttons.</li></ul></dd><dt>Its limits</dt><dd>The booking screens of Atrium, a separate application with its own backend, copied here on invented data in one browser. It is not connected to that application: no sign-in, admin area, calendar or email, and no real room is booked.</dd></dl>
         <details><summary>Screenshot</summary><img src="shots/meeting-room-dark.webp" alt="Screenshot of Atrium as it runs in Trail." loading="lazy" width="1280" height="800"></details>
         
       </div>
@@ -272,9 +272,9 @@ footer { padding: 2rem 0 3rem; border-top: 1px solid var(--line); color: var(--m
         <h3>LaunchPad</h3>
         <p>Reads a PDF resume and shows the skills it finds, the keywords it misses and what to improve.</p>
         
-        <ul class="tags"><li>Python</li></ul>
-        <dl><dt>Exists</dt><dd><ul><li>A Python backend: PDF upload and text extraction.</li><li>Sector estimation from keyword lists, for Developer, Marketing and Finance roles.</li><li>Resume feedback: matched skills, missing keywords, a score and a short suggestion. The score is a simple keyword-based heuristic, not a validated ATS score.</li><li>Interview-preparation and cover-letter endpoints. They return templates.</li></ul></dd><dt>Not built yet</dt><dd><ul><li>An Android app.</li><li>Saving anything to a database.</li><li>Interview or cover-letter content written by an AI model.</li></ul></dd></dl>
-        <details><summary>Mock-up</summary><img class="tall" src="shots/launchpad.webp" alt="Mock-up of LaunchPad's phone app: a resume's score above the skills found in it." loading="lazy"><p class="note">A design, not a built app. The 28% in the picture is part of the design, not the result of a real resume.</p></details>
+        <ul class="tags"><li>Python</li><li>FastAPI</li><li>PyMuPDF</li></ul>
+        <dl><dt>Exists</dt><dd><ul><li>A backend prototype in Python: a PDF resume is uploaded and its text extracted.</li><li>Sector estimation by counting matches against keyword lists, for Developer, Marketing and Finance roles.</li><li>Resume feedback: matched skills, missing keywords, a score and a short suggestion. The score is a simple keyword count, not a validated ATS score.</li><li>Interview-preparation and cover-letter routes. They fill in templates; no AI model is called.</li></ul></dd><dt>Not built yet</dt><dd><ul><li>A phone app that can be shown: the public repository holds the backend only, and the picture below is a design.</li><li>Saving anything: a database client is set up, but nothing is stored or read.</li><li>Interview or cover-letter content written by an AI model.</li></ul></dd></dl>
+        <details><summary>Mock-up</summary><img class="tall" src="shots/launchpad.webp" alt="Mock-up of LaunchPad's phone app: a resume's score above the skills found in it." loading="lazy"><p class="note">A design for a phone app, not a screenshot of one. The 28% in the picture is part of the design, not the result of a real resume.</p></details>
         <p><a href="https://github.com/notreallyflash/LaunchPad" rel="noopener noreferrer">Backend on GitHub</a></p>
       </div>
     </article>
@@ -286,7 +286,7 @@ footer { padding: 2rem 0 3rem; border-top: 1px solid var(--line); color: var(--m
         <h3>Pebble</h3>
         <p>Keeps your own money private, and shares only chosen wallets and expenses with your family. The backend is being built; the apps aren't yet.</p>
         
-        
+        <ul class="tags"><li>Python</li><li>FastAPI</li><li>PostgreSQL</li></ul>
         <dl><dt>Exists</dt><dd><ul><li>A product definition, personas and user journeys.</li><li>Low-fidelity flows, approved.</li><li>One round of user research: a questionnaire with 10 responses, mostly from students.</li><li>Backend foundations: a local database stack, a backend skeleton, sign-in and sessions.</li></ul></dd><dt>Not built yet</dt><dd><ul><li>An Android app.</li><li>A hosted service.</li><li>Finished application tables: they are partly in progress.</li><li>Registration and password reset: they await review.</li></ul></dd></dl>
         
         
@@ -300,7 +300,7 @@ footer { padding: 2rem 0 3rem; border-top: 1px solid var(--line); color: var(--m
         <h3>EcoDrop</h3>
         <p>Guides someone through preparing a used phone before they sell, donate, repair or recycle it.</p>
         
-        
+        <ul class="tags"><li>Figma</li></ul>
         <dl><dt>Exists</dt><dd><ul><li>Desk research: the main research is done, with some questions open.</li><li>Product decisions: the scope of the first version is decided.</li><li>A clickable design prototype of five handover routes, for iPhone and Android. It is not yet accepted as finished.</li></ul></dd><dt>Not built yet</dt><dd><ul><li>Application code: there is no app to install.</li><li>Testing by hand, and research with real users. Neither has started.</li><li>A chosen technology, launch market or business model.</li></ul></dd></dl>
         
         

@@ -20,7 +20,7 @@ Without a file called `owner.json` in this folder, the page makes **no statement
 
 - `trail`: a paragraph shown as "My part in it".
 - `projects`: one sentence for any project, shown on its card as "My part".
-- `links`: a link for a project, for instance Loop's or Pebble's repository, which are public on GitHub but not linked from Trail.
+- `links`: a link for a project. None is added until the owner approves it; the page links only to LaunchPad's repository today.
 
 What each repository's history can and cannot support was reported to the owner directly on 2 January 2027.
 
@@ -40,10 +40,12 @@ The script starts a throwaway copy of Trail on this computer (port 3133, or `SHO
 The portfolio is a static site on GitHub Pages, in the repository `notreallyflash.github.io`, served from its `main` branch. Nothing there has been touched.
 
 1. Copy `index.html` and the `shots` folder into a new folder `trail/` in that repository. "Back to the portfolio" then leads to the portfolio's first page.
-2. Paste `portfolio-entry.html` into the portfolio's `index.html`, after Pebble's `<article>` in the work section. It uses that page's own classes and adds no style or script. Copy `docs/readme/social-preview.png` to the portfolio as `assets/trail.png`, or leave the picture block out.
+2. Paste the first block of `portfolio-entry.html` into the portfolio's `index.html`, after Pebble's `<article>` in the work section. It uses that page's own classes and adds no style or script. Copy `docs/readme/social-preview.png` to the portfolio as `assets/trail.png`, or leave the picture block out.
 3. Commit and push that repository. GitHub Pages serves the page at `/trail/` a minute or two later. No setting, domain or host changes.
 
 The Trail page keeps Trail's own look and follows the visitor's light or dark setting; the portfolio is dark only. Its first typeface, Instrument Sans, is one the portfolio already loads: add the portfolio's font `<link>` to this page's `<head>` to match.
+
+The second block of `portfolio-entry.html` is replacement text for the portfolio's LaunchPad entry, taken from LaunchPad's own README, for the owner to use or not.
 
 ## Before publishing, for the owner
 

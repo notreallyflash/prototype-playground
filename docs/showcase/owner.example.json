@@ -9,8 +9,5 @@
     "ecodrop": "DRAFT: for example, research and design; say if the original college project was a group's.",
     "veridian": "DRAFT: your part in the research plan."
   },
-  "links": {
-    "loop": ["Code on GitHub", "https://github.com/notreallyflash/loop"],
-    "pebble": ["Code on GitHub", "https://github.com/notreallyflash/pebble"]
-  }
+  "links": {}
 }

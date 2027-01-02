@@ -69,7 +69,7 @@ If someone asks why Stockroom is first: it was updated last.
 4. Change it to **6** and press **Book room**, then **Done**. The booking is on the schedule.
 5. Open **My Bookings** to show it there too. In the afternoon the schedule opens at the present time, so scroll up to reach it. Mention that cancelling takes two steps.
 
-**Be open about:** the screens come from Atrium, the company's booking app, but run here on invented data: the same made-up week of meetings and people repeats around today, and you book as an invented person, Layla Haddad. Nothing reaches Atrium, a calendar or email. Bookings are kept in this browser only, so nobody else sees them. Atrium's admin area isn't included.
+**Be open about:** the screens come from Atrium, the owner's own booking app, but run here on invented data: the same made-up week of meetings and people repeats around today, and you book as an invented person, Layla Haddad. Nothing reaches Atrium, a calendar or email. Bookings are kept in this browser only, so nobody else sees them. Atrium's admin area isn't included.
 
 ## 2. Stockroom
 

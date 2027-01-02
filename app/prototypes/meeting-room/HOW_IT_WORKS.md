@@ -1,7 +1,7 @@
 # Atrium
 
 ## What It Does
-Meeting-room booking for teams: see every room's day side by side, choose a free half hour, fill in the details and get a confirmation, then find or cancel the booking under My Bookings. These are the screens of the live Atrium, the company's own booking app, running inside Trail on invented demo data. This prototype isn't connected to it.
+Meeting-room booking for teams: see every room's day side by side, choose a free half hour, fill in the details and get a confirmation, then find or cancel the booking under My Bookings. These are the screens of the live Atrium, the owner's own separate booking app, running inside Trail on invented demo data. This prototype isn't connected to it.
 
 ## Architecture
 ```

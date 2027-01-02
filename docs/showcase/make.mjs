@@ -42,7 +42,7 @@ const FACTS = {
   "meeting-room": {
     tech: ["React", "TypeScript"],
     built: ["Every room's day side by side, and one room's week.", "Booking a free half hour, a confirmation, and finding or cancelling a booking.", "A phone layout that lists free times as buttons."],
-    limits: "A copy of an existing booking app's screens on invented data, in one browser. It is not connected to that app, and no real room is booked.",
+    limits: "The booking screens of Atrium, a separate application with its own backend, copied here on invented data in one browser. It is not connected to that application: no sign-in, admin area, calendar or email, and no real room is booked.",
   },
   "nightwire-tuner": {
     tech: ["React", "TypeScript", "CSS custom properties"],
@@ -79,23 +79,23 @@ const PROJECTS = [
   {
     slug: "launchpad", name: "LaunchPad", category: "Careers", stage: "In development",
     description: "Reads a PDF resume and shows the skills it finds, the keywords it misses and what to improve.",
-    tech: ["Python"],
-    picture: { file: "launchpad.webp", kind: "Mock-up", alt: "Mock-up of LaunchPad's phone app: a resume's score above the skills found in it.", note: "A design, not a built app. The 28% in the picture is part of the design, not the result of a real resume." },
-    exists: ["A Python backend: PDF upload and text extraction.", "Sector estimation from keyword lists, for Developer, Marketing and Finance roles.", "Resume feedback: matched skills, missing keywords, a score and a short suggestion. The score is a simple keyword-based heuristic, not a validated ATS score.", "Interview-preparation and cover-letter endpoints. They return templates."],
-    missing: ["An Android app.", "Saving anything to a database.", "Interview or cover-letter content written by an AI model."],
+    tech: ["Python", "FastAPI", "PyMuPDF"],
+    picture: { file: "launchpad.webp", kind: "Mock-up", alt: "Mock-up of LaunchPad's phone app: a resume's score above the skills found in it.", note: "A design for a phone app, not a screenshot of one. The 28% in the picture is part of the design, not the result of a real resume." },
+    exists: ["A backend prototype in Python: a PDF resume is uploaded and its text extracted.", "Sector estimation by counting matches against keyword lists, for Developer, Marketing and Finance roles.", "Resume feedback: matched skills, missing keywords, a score and a short suggestion. The score is a simple keyword count, not a validated ATS score.", "Interview-preparation and cover-letter routes. They fill in templates; no AI model is called."],
+    missing: ["A phone app that can be shown: the public repository holds the backend only, and the picture below is a design.", "Saving anything: a database client is set up, but nothing is stored or read.", "Interview or cover-letter content written by an AI model."],
     link: ["Backend on GitHub", "https://github.com/notreallyflash/LaunchPad"],
   },
   {
     slug: "pebble", name: "Pebble", category: "Personal and family finance", stage: "In development",
     description: "Keeps your own money private, and shares only chosen wallets and expenses with your family. The backend is being built; the apps aren't yet.",
-    tech: [],
+    tech: ["Python", "FastAPI", "PostgreSQL"],
     exists: ["A product definition, personas and user journeys.", "Low-fidelity flows, approved.", "One round of user research: a questionnaire with 10 responses, mostly from students.", "Backend foundations: a local database stack, a backend skeleton, sign-in and sessions."],
     missing: ["An Android app.", "A hosted service.", "Finished application tables: they are partly in progress.", "Registration and password reset: they await review."],
   },
   {
     slug: "ecodrop", name: "EcoDrop", category: "Sustainability", stage: "Concept",
     description: "Guides someone through preparing a used phone before they sell, donate, repair or recycle it.",
-    tech: [],
+    tech: ["Figma"],
     exists: ["Desk research: the main research is done, with some questions open.", "Product decisions: the scope of the first version is decided.", "A clickable design prototype of five handover routes, for iPhone and Android. It is not yet accepted as finished."],
     missing: ["Application code: there is no app to install.", "Testing by hand, and research with real users. Neither has started.", "A chosen technology, launch market or business model."],
   },

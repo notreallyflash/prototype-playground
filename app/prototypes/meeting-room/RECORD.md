@@ -1,7 +1,7 @@
 # Atrium: record
 
 ## Purpose
-Meeting-room booking for teams: see every room's day side by side, choose a free half hour, fill in the details, get a confirmation, and find or cancel the booking later. These are the screens of Atrium, the company's own booking app, running inside Trail on invented demo data. This prototype is not connected to it.
+Meeting-room booking for teams: see every room's day side by side, choose a free half hour, fill in the details, get a confirmation, and find or cancel the booking later. These are the screens of Atrium, the owner's own separate booking app (an independent personal project, as the owner stated on 2 January 2027; an earlier wording here called it the company's, which was wrong), running inside Trail on invented demo data. This prototype is not connected to it.
 
 ## Problem or question
 Can a product that already exists be tried inside Trail, safely, without launching it, linking to it or touching it? (C-28)
