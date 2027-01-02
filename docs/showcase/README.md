@@ -16,7 +16,7 @@ No review or finding, no record's text, no decision, no roadmap, no entry number
 
 Without a file called `owner.json` in this folder, the page makes **no statement about who did what**. That is how it is generated today.
 
-`owner.example.json` shows the file's shape with drafts marked DRAFT. To use it, the owner copies it to `owner.json`, rewrites every sentence, removes what is not true, and sets `"confirmedByOwner": true`. The script refuses the file until then. It can hold:
+`owner.example.json` shows the file's shape with placeholders and no statement of its own. To use it, the owner copies it to `owner.json`, writes each sentence, and sets `"confirmedByOwner": true`. The script refuses the file until then. It can hold:
 
 - `trail`: a paragraph shown as "My part in it".
 - `projects`: one sentence for any project, shown on its card as "My part".
