@@ -65,5 +65,5 @@ Findings reach this record by hand. After a review, copy its summary as Markdown
 No decision has been made about this prototype's future.
 
 - Owner: agree or replace the success test above.
-- Owner: decide whether showing free times at rest should be proposed to the people who run the live Atrium. Nothing has been proposed to them.
+- Owner: decide whether showing free times at rest should go into the live Atrium. Nothing has been changed there.
 - Then: one guided review by someone who has not seen it, and the agreed findings added here.

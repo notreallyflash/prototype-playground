@@ -7,9 +7,9 @@ How to keep Trail running for the supervisor demonstration on Thursday 31 Decemb
 | | |
 |---|---|
 | **Open** | `http://localhost:3132` (not `127.0.0.1`, and not port 3000) |
-| **Runs from** | `C:\Users\HP\Projects\Trail\worktrees\project-covers` |
+| **Runs from** | `<Trail folder>\worktrees\project-covers` |
 | **Version** | The 31 December release: the final commit of branch `feat/trail-kuwait-localization` (covers and the gallery redesign, C-37), build ID `ZS-hPAaT9D9XYfJelAqpk` (in `.next\BUILD_ID`) |
-| **Settings** | `C:\Users\HP\Projects\Trail\main\.env.local`, for the password hash and session secret only |
+| **Settings** | `<Trail folder>\main\.env.local`, for the password hash and session secret only |
 | **Window** | None: it was started in the background. Go by the check below |
 | **Address Trail accepts changes from** | `TRAIL_ORIGIN`, which must be exactly `http://localhost:3132`. It is set when Trail is started. The settings file still names port 3000, so it must be set again at every start |
 | **Start command** | See [Start Trail after a restart](#start-trail-after-a-restart). Plain `npm start` is wrong here: it uses port 3000 |
@@ -49,12 +49,14 @@ To check that it answers, this should print `200`:
 
 ## Start Trail after a restart
 
+`<Trail folder>` is the folder on the demonstration computer that holds Trail's checkouts (`main` and `worktrees`). Put its full path in place of it below.
+
 Trail does not start with Windows. Once the check above says the port is free:
 
 ```powershell
-cd C:\Users\HP\Projects\Trail\worktrees\project-covers
+cd "<Trail folder>\worktrees\project-covers"
 $env:TRAIL_ORIGIN = "http://localhost:3132"
-node --env-file=C:\Users\HP\Projects\Trail\main\.env.local .\node_modules\next\dist\bin\next start -H 127.0.0.1 -p 3132
+node --env-file="<Trail folder>\main\.env.local" .\node_modules\next\dist\bin\next start -H 127.0.0.1 -p 3132
 ```
 
 Wait for `Ready`, a few seconds. Leave that window open: closing it stops Trail. No build is needed.

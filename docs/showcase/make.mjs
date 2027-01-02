@@ -80,9 +80,10 @@ const PROJECTS = [
     slug: "launchpad", name: "LaunchPad", category: "Careers", stage: "In development",
     description: "Reads a PDF resume and shows the skills it finds, the keywords it misses and what to improve.",
     tech: ["Python", "FastAPI", "PyMuPDF"],
-    picture: { file: "launchpad.webp", kind: "Mock-up", alt: "Mock-up of LaunchPad's phone app: a resume's score above the skills found in it.", note: "A design for a phone app, not a screenshot of one. The 28% in the picture is part of the design, not the result of a real resume." },
+    picture: { file: "launchpad.webp", kind: "Mock-up", alt: "Mock-up of LaunchPad's phone app: a resume's score above the skills found in it.", note: "A design mock-up, not a screenshot of a running app. The 28% in the picture is part of the design, not the result of a real resume." },
     exists: ["A backend prototype in Python: a PDF resume is uploaded and its text extracted.", "Sector estimation by counting matches against keyword lists, for Developer, Marketing and Finance roles.", "Resume feedback: matched skills, missing keywords, a score and a short suggestion. The score is a simple keyword count, not a validated ATS score.", "Interview-preparation and cover-letter routes. They fill in templates; no AI model is called."],
-    missing: ["A phone app that can be shown: the public repository holds the backend only, and the picture below is a design.", "Saving anything: a database client is set up, but nothing is stored or read.", "Interview or cover-letter content written by an AI model."],
+    missing: ["Saving anything: a database client is set up, but nothing is stored or read.", "Interview or cover-letter content written by an AI model."],
+    unverified: ["An Android client. The project's README refers to one, but the public repository holds the backend only, so it is neither shown nor checked here. The picture below is a design mock-up."],
     link: ["Backend on GitHub", "https://github.com/notreallyflash/LaunchPad"],
   },
   {
@@ -206,7 +207,7 @@ async function main() {
         <p>${esc(p.description)}</p>
         ${mine(p.slug)}
         ${tags(p.tech)}
-        <dl><dt>Exists</dt><dd>${list(p.exists)}</dd><dt>Not built yet</dt><dd>${list(p.missing)}</dd></dl>
+        <dl><dt>Exists</dt><dd>${list(p.exists)}</dd><dt>Not built yet</dt><dd>${list(p.missing)}</dd>${p.unverified ? `<dt>Not verified here</dt><dd>${list(p.unverified)}</dd>` : ""}</dl>
         ${p.picture ? `<details><summary>${p.picture.kind}</summary><img class="tall" src="shots/${p.picture.file}" alt="${esc(p.picture.alt)}" loading="lazy"${size}>${p.picture.note ? `<p class="note">${esc(p.picture.note)}</p>` : ""}</details>` : ""}
         ${link(owner.links[p.slug] ?? p.link)}
       </div>
