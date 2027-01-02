@@ -391,7 +391,8 @@ export async function nightwireDailyChecks(browser, url, { check, withPage }) {
     ),
 
     // Stopped a second before midnight, so neither the 30-second check nor a return to the tab can be what moves the day on.
-    open({ timezoneId: "America/New_York", clock: (page) => page.clock.install({ time: new Date("2026-12-31T20:59:35Z") }) }, [{ title: "Now", due: 0 }, { title: "Soon", due: 1 }], async (page) => {
+    // The clock starts three minutes early and runs while the page loads: on a busy computer a 24-second start was used up before the stop, and stopping in the past throws.
+    open({ timezoneId: "America/New_York", clock: (page) => page.clock.install({ time: new Date("2026-12-31T20:57:00Z") }) }, [{ title: "Now", due: 0 }, { title: "Soon", due: 1 }], async (page) => {
       const saved = await tasks(page);
       const first = () => page.locator("[data-day]").first().getAttribute("data-day");
       await page.clock.pauseAt(new Date("2026-12-31T20:59:59Z"));
