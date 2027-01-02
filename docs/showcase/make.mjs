@@ -79,11 +79,11 @@ const PROJECTS = [
   {
     slug: "launchpad", name: "LaunchPad", category: "Careers", stage: "In development",
     description: "Reads a PDF resume and shows the skills it finds, the keywords it misses and what to improve.",
-    tech: ["Python", "FastAPI", "PyMuPDF"],
+    tech: ["Python", "FastAPI", "PyMuPDF", "Kotlin"],
     picture: { file: "launchpad.webp", kind: "Mock-up", alt: "Mock-up of LaunchPad's phone app: a resume's score above the skills found in it.", note: "A design mock-up, not a screenshot of a running app. The 28% in the picture is part of the design, not the result of a real resume." },
     exists: ["A backend prototype in Python: a PDF resume is uploaded and its text extracted.", "Sector estimation by counting matches against keyword lists, for Developer, Marketing and Finance roles.", "Resume feedback: matched skills, missing keywords, a score and a short suggestion. The score is a simple keyword count, not a validated ATS score.", "Interview-preparation and cover-letter routes. They fill in templates; no AI model is called."],
-    missing: ["Saving anything: a database client is set up, but nothing is stored or read.", "Interview or cover-letter content written by an AI model."],
-    unverified: ["An Android client. The project's README refers to one, but the public repository holds the backend only, so it is neither shown nor checked here. The picture below is a design mock-up."],
+    missing: ["Saving anything from the backend: a database client is set up, but nothing is stored or read.", "Interview or cover-letter content written by an AI model."],
+    unverified: ["An Android client written in Kotlin. Its source has sign-up and sign-in, a screen that sends a PDF resume to the backend and shows the score, the skills found and the keywords missing, a cover letter that can be saved as a PDF, and a list of saved applications kept on the phone. That source is not in the public repository, and it was read, not built or run, for this page. The picture below is a design mock-up."],
     link: ["Backend on GitHub", "https://github.com/notreallyflash/LaunchPad"],
   },
   {

@@ -86,7 +86,7 @@ export const PROJECTS: Project[] = [
       note: "The 28% in the picture is part of the design. It is not the result of a real resume.",
     },
     link: { label: "Backend on GitHub", href: "https://github.com/notreallyflash/LaunchPad" },
-    about: "A resume review and career-preparation prototype. An Android app is planned; the repository contains the Python backend only.",
+    about: "A resume review and career-preparation prototype: a Python backend, and an Android client written in Kotlin. The public repository contains the backend only.",
     exists: [
       "PDF upload and text extraction.",
       "Sector estimation from keyword lists, for Developer, Marketing and Finance roles.",
@@ -95,8 +95,8 @@ export const PROJECTS: Project[] = [
       "A separate ESCO skill recognizer. It is not connected to the backend.",
     ],
     missing: [
-      "An Android app.",
-      "Saving anything to a database.",
+      "The Android client in the public repository: its Kotlin source exists but is not published, and it has not been built or run for this page.",
+      "Saving anything to a database from the backend.",
       "Interview or cover-letter content written by an AI model: those endpoints return templates.",
       "A connection between the skill recognizer and the backend.",
     ],
